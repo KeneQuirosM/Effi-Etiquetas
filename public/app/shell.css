@@ -141,7 +141,7 @@ body.coord-activo .vista[data-vista="panel"] #panel-sin-sesion { display: none; 
 .vista-error { max-width: 520px; margin: 48px auto; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
 /* Los módulos dentro del shell no muestran su cabecera propia (el shell ya
    tiene encabezado y navegación) */
-.vista-modulo .app-header, .vista-modulo .mk-header { display: none !important; }
+
 
 /* ══ RESPONSIVE ══ */
 @media screen and (max-width: 1279px) {
@@ -321,3 +321,27 @@ body.coord-activo .vista[data-vista="panel"] #panel-sin-sesion { display: none; 
   background-repeat: no-repeat; background-position: right 12px center; background-size: 20px; font: inherit; font-size: 14px; color: var(--ds-on-surface);
 }
 .coord-tabs { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
+
+/* ══ MÓDULOS NATIVOS dentro del shell ══
+ * El fondo y el alto de la página del módulo los pone el shell; las barras
+ * fijas inferiores de Conteos, Recepción y Cierre empiezan después del riel. */
+body.app .vista.vista-modulo { background: transparent; min-height: 0; padding: 0; margin: 0; display: block; }
+body.app .vista.vista-modulo[hidden] { display: none !important; }
+@media screen and (min-width: 1024px) {
+  body.app .vista.vista-modulo .bottom-bar { left: 264px; }
+}
+body.app .vista.vista-modulo .app-header { display: none !important; }
+/* Mercado: su cabecera tiene el "¿Quién eres?" y las pestañas; solo se quitan volver y título */
+body.app .vista.vista-modulo .mk-header .mk-back,
+body.app .vista.vista-modulo .mk-header .mk-titles { display: none !important; }
+@media print {
+  body.app:not(.print-single):not(.print-bulk) .rail,
+  body.app:not(.print-single):not(.print-bulk) .rail-velo,
+  body.app:not(.print-single):not(.print-bulk) .topbar,
+  body.app:not(.print-single):not(.print-bulk) .page-head { display: none !important; }
+  body.app:not(.print-single):not(.print-bulk) { display: block !important; background: #fff !important; }
+  body.app:not(.print-single):not(.print-bulk) .vistas { padding: 0 !important; }
+}
+/* Mercado dentro del shell: su cabecera es una tarjeta bajo el encabezado de página */
+body.app .vista.vista-modulo .mk-header { position: static; border: 1px solid var(--ds-outline-variant); border-radius: var(--radius-lg); overflow: hidden; margin-bottom: 16px; }
+body.app .vista.vista-modulo .mk-header-row { min-height: 0; padding: 12px 16px 0; }

@@ -1,3 +1,11 @@
+/* Vista "cierre": el código del módulo corre dentro de montar(entorno) para
+ * poder abrirse en el shell de la SPA (con document, window y temporizadores
+ * acotados a su vista) y también como página independiente, igual que antes.
+ * El cuerpo de la función es el código original del módulo. */
+(function () {
+function montar(entorno) {
+const { document, window, setInterval, clearInterval, setTimeout, clearTimeout, location, history } = entorno;
+// ───────────────────────────── código del módulo ─────────────────────────────
 /* ── CIERRE DE BODEGA ──────────────────────────────────
  * Pantalla pública (sin sesión), pensada para el celular, que reemplaza la
  * hoja impresa "Checklist de cierre de bodega". Un cierre por día y bodega:
@@ -822,4 +830,14 @@ function confeti() {
   cargarPersonas();
   cargarHistorial();
   revisarDispositivo();
+})();
+
+// ─────────────────────────────────────────────────────────────────────────────
+return { compartirWhatsApp, copiarMensaje, volverAlInicio };   // funciones que usan los onclick del HTML
+}
+(globalThis.EffiVistas = globalThis.EffiVistas || {})['cierre'] = montar;
+// Página independiente (/cierre/...): arranca sola con el documento real
+if (!globalThis.__EFFI_SHELL__) {
+  Object.assign(globalThis, montar({ document, window, setInterval, clearInterval, setTimeout, clearTimeout, location, history }));
+}
 })();

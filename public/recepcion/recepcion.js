@@ -1,3 +1,11 @@
+/* Vista "recepcion": el código del módulo corre dentro de montar(entorno) para
+ * poder abrirse en el shell de la SPA (con document, window y temporizadores
+ * acotados a su vista) y también como página independiente, igual que antes.
+ * El cuerpo de la función es el código original del módulo. */
+(function () {
+function montar(entorno) {
+const { document, window, setInterval, clearInterval, setTimeout, clearTimeout, location, history } = entorno;
+// ───────────────────────────── código del módulo ─────────────────────────────
 /* ── RECEPCIÓN DE MERCANCÍA ─────────────────────────────
  * Pantalla pública (sin sesión de coordinador), hermana de Conteos, para
  * registrar desde el celular cada llegada de mercadería que antes se
@@ -380,4 +388,14 @@ function nuevaRecepcion() {
   cargarTiendas();
   cargarPersonas();
   revisarDispositivo();   // canjea el QR de vinculación si viene en la URL
+})();
+
+// ─────────────────────────────────────────────────────────────────────────────
+return { compartirSinGuardar, compartirWhatsApp, copiarMensaje, nuevaRecepcion, quitarFoto };   // funciones que usan los onclick del HTML
+}
+(globalThis.EffiVistas = globalThis.EffiVistas || {})['recepcion'] = montar;
+// Página independiente (/recepcion/...): arranca sola con el documento real
+if (!globalThis.__EFFI_SHELL__) {
+  Object.assign(globalThis, montar({ document, window, setInterval, clearInterval, setTimeout, clearTimeout, location, history }));
+}
 })();

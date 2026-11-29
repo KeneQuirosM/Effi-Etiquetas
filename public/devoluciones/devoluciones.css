@@ -418,34 +418,34 @@
         /* ══ LOG DE AUDITORÍA ══ */
         .log-wrap {
             margin-top: 16px;
-            background: #0d1b2e;
+            background: var(--ds-surface-container-low);
             border-radius: var(--radius-lg);
             overflow: hidden;
-            border: 1px solid rgba(255,255,255,.04);
+            border: 1px solid var(--ds-outline-variant);
         }
         .log-head {
-            padding: 9px 16px; border-bottom: 1px solid rgba(255,255,255,.06);
+            padding: 9px 16px; border-bottom: 1px solid var(--ds-outline-variant);
             display: flex; align-items: center; gap: 8px;
         }
         .log-head-lbl {
             font-family: var(--mono); font-size: .6rem; font-weight: 500;
             letter-spacing: .1em; text-transform: uppercase;
-            color: rgba(255,255,255,.5); /* antes .25 (contraste 2.25:1) -> ahora 5.17:1, pasa AA */
+            color: var(--ds-on-surface-variant); /* antes .25 (contraste 2.25:1) -> ahora 5.17:1, pasa AA */
         }
         .log-body { padding: 10px 14px; max-height: 140px; overflow-y: auto; }
         .log-body::-webkit-scrollbar { width: 3px; }
-        .log-body::-webkit-scrollbar-thumb { background: rgba(255,255,255,.08); border-radius: 99px; }
+        .log-body::-webkit-scrollbar-thumb { background: var(--ds-outline-variant); border-radius: 99px; }
         .log-row {
             font-family: var(--mono); font-size: 12px; line-height: 1.6;
-            color: rgba(255,255,255,.78); /* antes .55 a ~8.3px; ahora 12px y mayor contraste */
+            color: var(--ds-on-surface); /* antes .55 a ~8.3px; ahora 12px y mayor contraste */
             padding: 3px 0;
-            border-bottom: 1px solid rgba(255,255,255,.03);
+            border-bottom: 1px solid var(--ds-surface-container-high);
         }
         .log-row:last-child { border-bottom: none; }
-        .log-ts  { color: rgba(255,255,255,.62); } /* antes .15 (contraste 1.4:1 aprox.) -> ahora 4.86:1, pasa AA */
-        .log-ok  { color: #4caf50; }
-        .log-er  { color: #ef5350; }
-        .log-gu  { color: var(--brand-300); }
+        .log-ts  { color: var(--ds-on-surface-variant); } /* antes .15 (contraste 1.4:1 aprox.) -> ahora 4.86:1, pasa AA */
+        .log-ok  { color: var(--ds-success); }
+        .log-er  { color: var(--ds-error); }
+        .log-gu  { color: var(--ds-primary); }
 
         /* ══ TOAST — igual que manifiesto ══ */
         .toast-container {

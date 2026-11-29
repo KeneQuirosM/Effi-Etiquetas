@@ -4,7 +4,10 @@
 import * as bus from './nucleo/bus.js';
 import { crearRouter } from './nucleo/router.js';
 import * as vistas from './nucleo/vistas.js';
-import { vistaModulo, MODULOS } from './modulos.js';
+import { vistaModulo, MODULOS, alCambiarParametros } from './modulos.js';
+
+// Los módulos cargados dentro del shell no arrancan solos (ver montar() en cada uno)
+globalThis.__EFFI_SHELL__ = true;
 
 const $ = id => document.getElementById(id);
 
@@ -330,6 +333,14 @@ bus.on('sesion:cambio', on => {
 // Rutas que necesitan el inventario recién cargado
 bus.on('inventario:actualizado', () => {
   if (router.actual?.ruta === 'masiva') vistaMasiva.activar();
+});
+
+// Un módulo cambió su URL propia (p. ej. Mercado abre un corte): llevarla al hash
+alCambiarParametros((id, params) => {
+  if (router.actual?.ruta !== id) return;
+  const limpios = {};
+  if (id === 'mercado' && /^\d+$/.test(params.corte || '')) limpios.corte = params.corte;
+  router.sincronizar({ params: limpios });
 });
 
 // ── Arranque ──────────────────────────────────────────────────────────────

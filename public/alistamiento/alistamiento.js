@@ -1,3 +1,11 @@
+/* Vista "alistamiento": el código del módulo corre dentro de montar(entorno) para
+ * poder abrirse en el shell de la SPA (con document, window y temporizadores
+ * acotados a su vista) y también como página independiente, igual que antes.
+ * El cuerpo de la función es el código original del módulo. */
+(function () {
+function montar(entorno) {
+const { document, window, setInterval, clearInterval, setTimeout, clearTimeout, location, history } = entorno;
+// ───────────────────────────── código del módulo ─────────────────────────────
 /* ══ MÓDULO ALISTAMIENTO ══
  * Compara un Excel (fuente de verdad de qué guías se despachan) contra un
  * PDF con todas las etiquetas de guías, y genera un PDF filtrado que solo
@@ -786,3 +794,13 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) load
 loadGroupPrintSetting();
 
 loadLogs();
+
+// ─────────────────────────────────────────────────────────────────────────────
+return {  };   // funciones que usan los onclick del HTML
+}
+(globalThis.EffiVistas = globalThis.EffiVistas || {})['alistamiento'] = montar;
+// Página independiente (/alistamiento/...): arranca sola con el documento real
+if (!globalThis.__EFFI_SHELL__) {
+  Object.assign(globalThis, montar({ document, window, setInterval, clearInterval, setTimeout, clearTimeout, location, history }));
+}
+})();

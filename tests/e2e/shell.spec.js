@@ -1,0 +1,98 @@
+// Comportamiento del shell: fugas al navegar, contratos de API iguales dentro
+// y fuera del shell, permisos por perfil y cambios sin guardar.
+import { test, expect } from '@playwright/test';
+import { prepararPagina, conSesion, conCDNSimulados, sinPeticionesProhibidas, PERFILES, CONFIG } from './api-simulada.js';
+
+async function metricas(page, cdp) {
+  await cdp.send('HeapProfiler.collectGarbage');
+  const { metrics } = await cdp.send('Performance.getMetrics');
+  const m = Object.fromEntries(metrics.map(x => [x.name, x.value]));
+  return { listeners: m.JSEventListeners, nodos: m.Nodes, documentos: m.Documents, heap: m.JSHeapUsedSize };
+}
+
+test('navegar muchas veces entre módulos no acumula listeners, nodos ni documentos', async ({ page }) => {
+  await prepararPagina(page, { config: { ...CONFIG, mostrar_btn_devoluciones: 'true' } });
+  await conCDNSimulados(page);
+  await page.addInitScript(() => localStorage.setItem('effi_mercado_quien_v1', 'Persona Uno'));
+  await page.goto('/#/generador');
+  await page.waitForFunction(() => document.querySelectorAll('#select-tienda option').length > 1);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Performance.enable');
+  const rutas = ['conteos', 'recepcion', 'cierre', 'devoluciones', 'alistamiento', 'mercado', 'masiva', 'rotulo', 'generador'];
+  const ciclo = async () => {
+    for (const r of rutas) {
+      await page.evaluate(r => { location.hash = '#/' + r; }, r);
+      await expect(page.locator(`.vista[data-vista="${r}"]`)).toBeVisible();
+      await expect(page.locator(`.vista[data-vista="${r}"] .vista-cargando`)).toHaveCount(0, { timeout: 10000 });
+    }
+  };
+  await ciclo(); await ciclo();
+  const a = await metricas(page, cdp);
+  for (let i = 0; i < 8; i++) await ciclo();
+  const b = await metricas(page, cdp);
+  console.log('métricas ciclo 2 → 10', a, b);
+  expect(b.documentos, 'documentos').toBeLessThanOrEqual(a.documentos);
+  expect(b.listeners - a.listeners, 'listeners nuevos tras 8 ciclos').toBeLessThanOrEqual(20);
+  expect(b.nodos / a.nodos, 'nodos DOM').toBeLessThan(1.15);
+  expect(b.heap / a.heap, 'heap JS').toBeLessThan(1.3);
+});
+
+test('Conteos envía exactamente lo mismo dentro del shell que en su página', async ({ page }) => {
+  const cuerpos = [];
+  const llenarYGuardar = async (raiz) => {
+    const q = s => page.locator(`${raiz} ${s}`);
+    await q('#f-tienda').selectOption('1');
+    await q('#f-contado').selectOption({ index: 1 });
+    await q('#f-mesa').selectOption({ index: 1 });
+    await q('#f-inicio').fill('08:00');
+    await q('#f-cierre').fill('08:30');
+    await q('#f-codigo').fill('4829');
+    await q('#f-cantidad').fill('12');
+    await q('#f-cajas').fill('2');
+    await q('#f-sin-lote').check();
+    await q('#f-sin-venc').check();
+    await q('#btn-guardar').click();
+    await expect.poll(() => cuerpos.length).toBeGreaterThan(0);
+  };
+  const rutas = { 'POST /api/conteos': ({ cuerpo }) => { cuerpos.push(cuerpo); return { status: 201, body: { conteo: { id: 1, fecha: '2026-11-29', creado_en: '2026-11-29T14:00:00Z', producto_nombre: 'AUDIFONOS' } } }; } };
+  await prepararPagina(page, { rutas });
+  await page.goto('/conteos/conteos.html');
+  await expect.poll(() => page.locator('#f-tienda option').count()).toBeGreaterThan(1);
+  await llenarYGuardar('body');
+  const fuera = cuerpos.pop();
+
+  await page.evaluate(() => localStorage.removeItem('effi_conteos_borrador_v1'));
+  await page.goto('/#/conteos');
+  await expect.poll(() => page.locator('[data-vista="conteos"] #f-tienda option').count()).toBeGreaterThan(1);
+  await llenarYGuardar('[data-vista="conteos"]');
+  const dentro = cuerpos.pop();
+  expect(dentro).toEqual(fuera);
+  await sinPeticionesProhibidas(page);
+});
+
+test('bodeguero: el riel oculta lo que su perfil no permite', async ({ page }) => {
+  await prepararPagina(page, { perfil: PERFILES.bodeguero });
+  await conSesion(page, PERFILES.bodeguero);
+  await page.goto('/#/panel');
+  await expect(page.locator('#rol-operario')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#nav-btn-reporte')).toBeHidden();
+  await expect(page.locator('#nav-btn-panel')).toBeVisible();
+  await expect(page.locator('.tab-btn[data-tab="tab-users"]')).toBeHidden();
+  await expect(page.locator('.tab-btn[data-tab="tab-conteos"]')).toBeVisible();
+  await expect(page.locator('.tab-btn[data-tab="tab-add-item"]')).toBeHidden();
+});
+
+test('sin sesión el panel pide iniciar sesión y al cerrar sesión vuelve al generador', async ({ page }) => {
+  await prepararPagina(page);
+  await page.goto('/#/panel');
+  await expect(page.locator('#pin-overlay')).toHaveClass(/show/);
+  await page.fill('#coord-email', 'admin@prueba.test');
+  await page.fill('#coord-password', 'x');
+  await page.click('#pin-submit');
+  await expect(page.locator('#coord-panel')).toBeVisible();
+  await expect(page).toHaveURL(/#\/panel/);
+  await page.click('#rol-operario');
+  await page.locator('dialog .ui-confirm-aceptar, dialog button:has-text("Cerrar sesión")').first().click();
+  await expect(page).toHaveURL(/#\/generador/);
+  await expect(page.locator('#nav-btn-panel')).toBeHidden();
+});

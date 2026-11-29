@@ -36,7 +36,7 @@ export function jwtFalso(minutos = 60) {
 }
 
 const PERMITIDOS = [/^http:\/\/(127\.0\.0\.1|localhost):\d+\//, /^https:\/\/fonts\.(googleapis|gstatic)\.com\//,
-  /^https:\/\/(cdn\.sheetjs\.com|cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net)\//, /^data:|^blob:/];
+  /^https:\/\/(cdn\.sheetjs\.com|cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net)\//, /^https:\/\/effi\.com\.co\/public\/images\//, /^data:|^blob:/];
 
 export async function prepararPagina(page, { config = CONFIG, tiendas = TIENDAS, perfil = PERFILES.administrador, rutas = {} } = {}) {
   const prohibidas = [];
@@ -64,8 +64,34 @@ export async function prepararPagina(page, { config = CONFIG, tiendas = TIENDAS,
       case 'GET /api/users?accion=yo': return json(200, perfil);
       case 'GET /api/conteos?accion=opciones': return json(200, { mesas: 4, personas: ['Persona Uno', 'Persona Dos'] });
       case 'GET /api/dispositivos?accion=estado': return json(200, { vinculado: true, nombre: 'Equipo prueba', exigir: false });
+      case 'GET /api/conteos?accion=cierres': return json(200, { hoy: '2026-11-29', cierres: [] });
+      case 'GET /api/mercado?accion=inicio': return json(200, { config: {}, inventarios: [], ubicaciones: {}, cargas: [] });
+      case 'GET /api/mercado?accion=cortes': return json(200, { cortes: [], mas: false });
       default: return json(200, {});
     }
+  });
+}
+
+// Librerías de CDN (bloqueadas en el entorno de pruebas): se sirven stubs y se
+// quita la SRI de las páginas de los módulos solo dentro de las pruebas.
+const STUBS = {
+  'cdn.sheetjs.com': 'window.XLSX = window.XLSX || { utils: {}, read() { return { SheetNames: [], Sheets: {} }; } };',
+  'pdf.js': 'window.pdfjsLib = window.pdfjsLib || { GlobalWorkerOptions: {}, getDocument() { return { promise: Promise.reject(new Error("stub")) }; } };',
+  'pdf-lib': 'window.PDFLib = window.PDFLib || {};',
+  'exceljs': 'window.ExcelJS = window.ExcelJS || {};',
+  'tesseract': 'window.Tesseract = window.Tesseract || {};',
+};
+export async function conCDNSimulados(page) {
+  await page.route(/^https:\/\/(cdn\.sheetjs\.com|cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net)\//, route => {
+    const url = route.request().url();
+    const clave = Object.keys(STUBS).find(k => url.includes(k));
+    if (url.endsWith('.css')) return route.fulfill({ contentType: 'text/css', body: '' });
+    return route.fulfill({ contentType: 'text/javascript', body: clave ? STUBS[clave] : '' });
+  });
+  await page.route(/\/(conteos|recepcion|cierre|devoluciones|alistamiento|reporte|mercado|manifiesto)\/[^/]+\.html(\?.*)?$/, async route => {
+    const r = await route.fetch();
+    const html = (await r.text()).replace(/\s+integrity="[^"]*"/g, '');
+    return route.fulfill({ response: r, body: html });
   });
 }
 

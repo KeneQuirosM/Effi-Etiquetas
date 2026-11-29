@@ -1,3 +1,11 @@
+/* Vista "reporte": el código del módulo corre dentro de montar(entorno) para
+ * poder abrirse en el shell de la SPA (con document, window y temporizadores
+ * acotados a su vista) y también como página independiente, igual que antes.
+ * El cuerpo de la función es el código original del módulo. */
+(function () {
+function montar(entorno) {
+const { document, window, setInterval, clearInterval, setTimeout, clearTimeout, location, history } = entorno;
+// ───────────────────────────── código del módulo ─────────────────────────────
 guardProtectedPage(); // protección de ruta — redirige a / sin sesión activa
 
 let DATA = [];
@@ -809,3 +817,13 @@ const zone = document.getElementById('fileZone');
 zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
 zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
 zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('dragover'); if(e.dataTransfer.files[0]) procesarArchivo(e.dataTransfer.files[0]); });
+
+// ─────────────────────────────────────────────────────────────────────────────
+return { collapseAll, expandAll, exportarExcelBonito, generarPDF, handleExcelUpload, setAllExclusion, toggleExclusionPanel, toggleLowOnly, toggleExcludeStore, toggleGroup };   // funciones que usan los onclick del HTML
+}
+(globalThis.EffiVistas = globalThis.EffiVistas || {})['reporte'] = montar;
+// Página independiente (/reporte/...): arranca sola con el documento real
+if (!globalThis.__EFFI_SHELL__) {
+  Object.assign(globalThis, montar({ document, window, setInterval, clearInterval, setTimeout, clearTimeout, location, history }));
+}
+})();

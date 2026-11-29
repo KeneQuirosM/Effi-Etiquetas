@@ -1,3 +1,11 @@
+/* Vista "mercado": el código del módulo corre dentro de montar(entorno) para
+ * poder abrirse en el shell de la SPA (con document, window y temporizadores
+ * acotados a su vista) y también como página independiente, igual que antes.
+ * El cuerpo de la función es el código original del módulo. */
+(function () {
+function montar(entorno) {
+const { document, window, setInterval, clearInterval, setTimeout, clearTimeout, location, history } = entorno;
+// ───────────────────────────── código del módulo ─────────────────────────────
 /* ── MERCADO Y ALISTAMIENTO ────────────────────────────────
  * Reemplaza la hoja "PACKING / CORTE". El Excel se procesa aquí
  * (mercado-core.js); /api/mercado guarda en la base cortes (mercado,
@@ -1526,3 +1534,13 @@ if (typeof activarPestanas === 'function') {
     panelDe: t => document.getElementById('panel-' + t.dataset.tab)
   });
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+return {  };   // funciones que usan los onclick del HTML
+}
+(globalThis.EffiVistas = globalThis.EffiVistas || {})['mercado'] = montar;
+// Página independiente (/mercado/...): arranca sola con el documento real
+if (!globalThis.__EFFI_SHELL__) {
+  Object.assign(globalThis, montar({ document, window, setInterval, clearInterval, setTimeout, clearTimeout, location, history }));
+}
+})();
