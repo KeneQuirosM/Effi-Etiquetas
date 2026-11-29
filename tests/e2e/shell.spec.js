@@ -96,3 +96,23 @@ test('sin sesión el panel pide iniciar sesión y al cerrar sesión vuelve al ge
   await expect(page).toHaveURL(/#\/generador/);
   await expect(page.locator('#nav-btn-panel')).toBeHidden();
 });
+
+test('la etiqueta se imprime completa aunque la vista visible sea otra (estación)', async ({ page }) => {
+  const { elegir, medirEtiqueta, pdfEtiqueta, finImpresion, decodificarQR } = await import('./impresion-util.js');
+  const base = (await import('./linea-base/impresion-4x6.json', { with: { type: 'json' } })).default['estandar-con-qr'];
+  await prepararPagina(page);
+  await conSesion(page);
+  await page.goto('/#/panel/impresion');
+  await page.waitForFunction(() => document.querySelectorAll('#select-tienda option').length > 1);
+  await expect(page.locator('#vista-generador')).toBeHidden();
+  await elegir(page, { tienda: 1, producto: '4829', formato: 'estandar' });
+  const m = await medirEtiqueta(page);
+  const paginas = await pdfEtiqueta(page);
+  const qr = await decodificarQR(page);
+  await finImpresion(page);
+  expect(paginas).toEqual(base.paginas);
+  expect(m.etiqueta).toEqual(base.etiqueta);
+  expect(m.partes['#view-id']).toEqual(base.partes['#view-id']);
+  expect(qr).toBe('A-04-2');
+  await expect(page.locator('#vista-generador')).toBeHidden();
+});
