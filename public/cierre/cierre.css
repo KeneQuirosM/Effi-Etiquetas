@@ -563,3 +563,29 @@ body {
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .001ms !important; animation-delay: 0s !important; transition-duration: .001ms !important; }
 }
+
+/* ══ Cabecera con el estilo claro del Design System (mockup "Cierre de Bodega") ══ */
+.hero {
+    color: var(--ds-on-surface);
+    background: var(--ds-surface-container-lowest);
+    border: 1px solid var(--ds-outline-variant);
+    border-radius: var(--radius-lg);
+    box-shadow: none;
+}
+.hero::after { display: none; }
+.ring-track { stroke: var(--ds-surface-container-high); }
+.ring-bar { stroke: var(--ds-primary); }
+.ring.lleno .ring-bar { stroke: var(--ds-success); }
+.ring.fallas .ring-bar { stroke: var(--ds-warning); }
+.ring-text strong { font-family: var(--font-mono); font-size: 28px; color: var(--ds-primary); }
+.ring-text span { font-family: var(--font-mono); color: var(--ds-on-surface-variant); opacity: 1; }
+.hero-dia { font-family: var(--font-display); font-size: 24px; font-weight: 600; letter-spacing: -.2px; }
+.hero-fecha, .hero-sub { color: var(--ds-on-surface-variant); opacity: 1; }
+.pill { background: var(--ds-secondary-container); color: var(--ds-on-secondary-container); }
+.pill.ok { background: var(--ds-success-container); color: var(--ds-on-success-container); }
+.pill.warn { background: var(--ds-warning-container); color: var(--ds-on-warning-container); }
+.pill.falta { background: var(--ds-error-container); color: var(--ds-on-error-container); }
+.pill.info { background: var(--ds-secondary-container); color: var(--ds-on-secondary-container); }
+/* Textos largos (p. ej. "Televisores apagados/desconectados") no empujan los botones fuera de la fila */
+.item-texto { min-width: 0; overflow-wrap: anywhere; }
+.item .seg { flex-shrink: 0; }
