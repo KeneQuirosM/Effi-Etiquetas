@@ -287,7 +287,7 @@
     font-size: 0.7rem;
     font-weight: 700;
     padding: 2px 8px;
-    border-radius: 10px;
+    border-radius: var(--radius-md);
     display: none;
   }
   .exclusion-badge.visible { display: inline-block; }

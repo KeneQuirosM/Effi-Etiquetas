@@ -16,7 +16,7 @@ for (const a of ANCHOS) {
       await page.addInitScript(() => localStorage.setItem('effi_mercado_quien_v1', 'Persona Uno'));
       if (r.startsWith('panel') || r === 'reporte' || process.env.E2E_SESION) await conSesion(page);
       await page.setViewportSize({ width: a.w, height: a.h });
-      await page.goto('/#/' + (r === 'login' || r === 'menu' ? 'generador' : r));
+      await page.goto('/#/' + (['login', 'menu', 'estados'].includes(r) ? 'generador' : r));
       await page.waitForFunction(() => document.querySelectorAll('#select-tienda option').length > 1);
       if (r === 'generador') {
         await page.evaluate(() => { const s = document.getElementById('select-tienda'); s.value = '1'; s.dispatchEvent(new Event('change')); const p = document.getElementById('select-producto'); p.value = '4829'; p.dispatchEvent(new Event('change')); });
@@ -26,6 +26,13 @@ for (const a of ANCHOS) {
       }
       if (r === 'login') await page.click('#btn-coord-toggle');
       if (r === 'menu' && a.w < 1024) await page.click('#topbar-menu');
+      if (r === 'estados') await page.evaluate(() => {
+        showOfflineBanner('No hay conexión con el servidor. Se muestra la copia guardada en este equipo.');
+        notify('Etiqueta enviada a imprimir', 'success', 0);
+        notify('No se pudo guardar el producto', 'error', 0, { texto: 'Reintentar', alHacer() {} });
+        notify('Revisa la cantidad antes de guardar', 'warn', 0);
+        confirmar({ titulo: '¿Eliminar la tienda?', mensaje: 'Se borran también sus productos. No se puede deshacer.', aceptar: 'Eliminar', peligro: true });
+      });
       await page.waitForTimeout(1200);
       await page.screenshot({ path: `${process.env.E2E_CAPTURAS_DIR || 'test-capturas'}/${r.replace(/\//g, '-')}-${a.n}.png`, fullPage: true });
       await sinPeticionesProhibidas(page);

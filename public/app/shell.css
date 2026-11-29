@@ -345,3 +345,7 @@ body.app .vista.vista-modulo .mk-header .mk-titles { display: none !important; }
 /* Mercado dentro del shell: su cabecera es una tarjeta bajo el encabezado de página */
 body.app .vista.vista-modulo .mk-header { position: static; border: 1px solid var(--ds-outline-variant); border-radius: var(--radius-lg); overflow: hidden; margin-bottom: 16px; }
 body.app .vista.vista-modulo .mk-header-row { min-height: 0; padding: 12px 16px 0; }
+.vista[data-vista="masiva"] .bulk-item > span:last-child { color: var(--ds-on-surface); opacity: 1; }
+.vista[data-vista="masiva"] .bulk-item .b-id { opacity: 1; font-size: 14px; }
+/* Botón principal deshabilitado: el mismo cobalto atenuado que en el generador */
+.vista[data-vista="masiva"] #bulk-print-btn:disabled { background: var(--ds-primary); border-color: var(--ds-primary); color: var(--ds-on-primary); opacity: var(--disabled-opacity); }

@@ -595,16 +595,21 @@ const THEMES={
     '--beam': '#2a3848',
     '--body-bg': '#0b0e11',
     '--scanline': 'rgba(242,169,0,0.03)',
+    '--header-bg': 'rgba(9,11,15,.97)', '--header-shadow': '0 2px 20px rgba(0,0,0,.5)', '--overlay': 'rgba(0,0,0,.75)',
+    '--sf-mono':"'Share Tech Mono',monospace",'--sf-cond':"'Barlow Condensed',sans-serif",'--sf-disp':"'Rajdhani',sans-serif",
       },
+  // Claro: valores del Design System de la suite (cobalto, superficies frías)
   light:{
-    '--bg':'#f0f4f8','--bg2':'#e8edf5','--bg3':'#ffffff','--panel':'#ffffff',
-    '--border':'#d0d8e8','--border2':'#b8c4d8',
-    '--accent':'#d4820a','--cyan':'#0095b8','--green':'#007a42',
-    '--red':'#cc1133','--yellow':'#b87800',
-    '--text':'#2a3548','--dim':'#56647f','--focus-ring':'#1d4ed8',   // AA: antes #7a8aaa (3.0:1)
-   '--bright':'#0a1428',
-    '--steel':'#e8edf5','--beam':'#d8e0f0',
-    '--body-bg':'#f0f4f8','--scanline':'rgba(0,0,0,.015)',
+    '--bg':'#fbf8ff','--bg2':'#f4f2fc','--bg3':'#ffffff','--panel':'#ffffff',
+    '--border':'#e3e1eb','--border2':'#c4c5d5',
+    '--accent':'#00288e','--cyan':'#1e40af','--green':'#15803d',
+    '--red':'#ba1a1a','--yellow':'#b45309',
+    '--text':'#1a1b22','--dim':'#444653','--focus-ring':'#1e40af',
+   '--bright':'#00288e',
+    '--steel':'#eeedf7','--beam':'#e3e1eb',
+    '--body-bg':'#fbf8ff','--scanline':'transparent',
+    '--header-bg':'#ffffff','--header-shadow':'none','--overlay':'rgba(26,27,34,.4)',
+    '--sf-mono':"'Spline Sans Mono',ui-monospace,monospace",'--sf-cond':"'Instrument Sans',system-ui,sans-serif",'--sf-disp':"'Afacad Flux','Instrument Sans',sans-serif",
   },
   dalton:{
     '--bg':'#0a0c14','--bg2':'#0d1020','--bg3':'#111828','--panel':'#0f1420',
@@ -615,6 +620,8 @@ const THEMES={
    '--bright':'#e8f0ff',
     '--steel':'#141c34','--beam':'#1e2d55',
     '--body-bg':'#0a0c14','--scanline':'rgba(0,0,0,.05)',
+    '--header-bg':'rgba(9,11,15,.97)','--header-shadow':'0 2px 20px rgba(0,0,0,.5)','--overlay':'rgba(0,0,0,.75)',
+    '--sf-mono':"'Share Tech Mono',monospace",'--sf-cond':"'Barlow Condensed',sans-serif",'--sf-disp':"'Rajdhani',sans-serif",
   }
 };
 
@@ -630,7 +637,9 @@ function applyTheme(theme){
   const styleTag=document.getElementById('sf-scanline-style')||document.createElement('style');
   styleTag.id='sf-scanline-style';
   if(theme==='light'){
-    styleTag.textContent='body::before{background-image:linear-gradient(rgba(0,100,200,.012) 1px,transparent 1px),linear-gradient(90deg,rgba(0,100,200,.012) 1px,transparent 1px)!important;}body::after{display:none!important;}';
+    styleTag.textContent='body::before{background-image:linear-gradient(rgba(0,100,200,.012) 1px,transparent 1px),linear-gradient(90deg,rgba(0,100,200,.012) 1px,transparent 1px)!important;}body::after{display:none!important;}'
+      // Tipografía del Design System (más ancha que Barlow Condensed): sin el espaciado amplio entre letras
+      +'body *{letter-spacing:.01em!important;}';
   } else if(theme==='dalton'){
     styleTag.textContent=`.s-full{background:rgba(77,184,255,.15)!important;border-color:rgba(77,184,255,.5)!important}.s-partial{background:rgba(245,200,66,.15)!important;border-color:rgba(245,200,66,.5)!important}.s-reserved{background:rgba(200,160,255,.15)!important;border-color:rgba(200,160,255,.5)!important}.s-blocked{background:repeating-linear-gradient(45deg,rgba(245,200,66,.1),rgba(245,200,66,.1) 4px,transparent 4px,transparent 8px)!important;border-color:rgba(245,200,66,.5)!important}`;
   } else {

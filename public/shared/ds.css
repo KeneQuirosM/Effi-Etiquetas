@@ -232,3 +232,23 @@
   .ui-skeleton { animation: none; }
   .ui-btn, .ui-input, .ui-select, .ui-radio-card, .ui-tabs > *, .ui-segmentado > * { transition: none; }
 }
+
+/* Variantes con los nombres de componentes.css (confirmar.js y los módulos
+   las usan): ds.css carga después y su .ui-btn base las anulaba */
+.ui-btn-primario { background: var(--ds-primary); border-color: var(--ds-primary); color: var(--ds-on-primary); }
+.ui-btn-primario:hover:not(:disabled) { background: var(--ds-primary-container); border-color: var(--ds-primary-container); }
+.ui-btn-peligro { background: var(--ds-error); border-color: var(--ds-error); color: #fff; }
+.ui-btn-peligro:hover:not(:disabled) { background: #93000a; border-color: #93000a; }
+.ui-btn-secundario { background: var(--ds-surface-container-lowest); border-color: var(--ds-outline-variant); color: var(--ds-on-surface); }
+
+/* Diálogo de confirmación (confirmar.js) con las medidas del Design System */
+.ui-confirm { border: 1px solid var(--ds-outline-variant); border-radius: var(--radius-xl); box-shadow: var(--shadow-lg); }
+.ui-confirm::backdrop { background: rgba(26, 27, 34, .4); }
+.ui-confirm-titulo { font-family: var(--font-display); font-size: 22px; line-height: 28px; font-weight: 600; color: var(--ds-on-surface); }
+
+/* Banner "sin conexión" de index.js (estilo en línea): colores de advertencia */
+#offline-banner {
+  background: var(--ds-warning-container) !important; color: var(--ds-on-warning-container) !important;
+  border-bottom: 1px solid var(--warning-border); --focus-ring: var(--ds-primary) !important;
+}
+#offline-banner button { background: var(--ds-surface-container-lowest) !important; color: var(--ds-on-surface) !important; border: 1px solid var(--ds-outline-variant) !important; border-radius: var(--radius-md) !important; }

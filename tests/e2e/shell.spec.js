@@ -127,3 +127,22 @@ test('sin sesión, Reporte pide iniciar sesión sin recargar la app', async ({ p
   await page.fill('#coord-email', 'a@b.c'); await page.fill('#coord-password', 'x'); await page.click('#pin-submit');
   await expect(page).toHaveURL(/#\/reporte/);
 });
+
+test('StockForge en tema claro: la cabecera tiene contraste AA', async ({ page }) => {
+  await prepararPagina(page);
+  await page.addInitScript(() => localStorage.setItem('sf_theme', 'light'));
+  await page.goto('/stockforge/almacen4.html');
+  await page.waitForTimeout(800);
+  const r = await page.evaluate(() => {
+    const rgb = c => (c.match(/[\d.]+/g) || []).map(Number);
+    const lum = ([r, g, b]) => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };
+    const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+    const h = document.querySelector('header');
+    const fondo = rgb(getComputedStyle(h).backgroundColor);
+    const textos = [...h.querySelectorAll('*')].filter(e => e.childNodes.length && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && e.offsetWidth > 0)
+      .map(e => ({ t: e.textContent.trim().slice(0, 20), c: ratio(rgb(getComputedStyle(e).color), fondo) }));
+    return { fondo, peor: textos.sort((a, b) => a.c - b.c)[0] };
+  });
+  expect(r.fondo.slice(0, 3)).toEqual([255, 255, 255]);
+  expect(r.peor.c, `peor contraste: ${r.peor.t}`).toBeGreaterThanOrEqual(4.5);
+});

@@ -47,6 +47,9 @@ function vistaIframe(id) {
       const iframe = document.createElement('iframe');
       iframe.className = 'vista-modulo-iframe';
       iframe.title = m.titulo;
+      // StockForge dentro del shell arranca en su tema claro (el del Design
+      // System) si la persona nunca eligió uno; oscuro y daltónico siguen en Ajustes
+      try { if (id === 'almacen' && !localStorage.getItem('sf_theme')) localStorage.setItem('sf_theme', 'light'); } catch {}
       iframe.src = `${m.url}?embebido=1`;
       // Mismo origen: dentro del shell se oculta la cabecera propia del módulo
       // (el shell ya muestra título y navegación) y "Volver" vuelve al generador.

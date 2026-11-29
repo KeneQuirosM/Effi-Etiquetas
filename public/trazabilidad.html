@@ -415,19 +415,19 @@ tbody tr.row-warn:hover td { background: var(--warning-bg); filter: brightness(.
 .badge-err { background: var(--danger-bg); color: var(--danger-text); border-color: var(--danger-border); }
 
 /* ══ LOG DE AUDITORÍA ══ */
-.log-wrap { margin-top: 4px; background: #0d1b2e; border-radius: var(--radius-lg); overflow: hidden; border: 1px solid rgba(255,255,255,.04); }
-.log-head { padding: 9px 16px; border-bottom: 1px solid rgba(255,255,255,.06); display: flex; align-items: center; gap: 8px; }
-.log-head-lbl { font-family: var(--mono); font-size: .6rem; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; color: rgba(255,255,255,.5); }
+.log-wrap { margin-top: 4px; background: var(--neutral-100); border-radius: var(--radius-lg); overflow: hidden; border: 1px solid #c4c5d5; }
+.log-head { padding: 9px 16px; border-bottom: 1px solid #c4c5d5; display: flex; align-items: center; gap: 8px; }
+.log-head-lbl { font-family: var(--mono); font-size: .6rem; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; color: var(--neutral-600); }
 .log-body { padding: 10px 14px; max-height: 160px; overflow-y: auto; }
 .log-body::-webkit-scrollbar { width: 3px; }
 .log-body::-webkit-scrollbar-thumb { background: rgba(255,255,255,.08); border-radius: 99px; }
-.log-row { font-family: var(--mono); font-size: 12px; line-height: 1.6; color: rgba(255,255,255,.78); padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,.03); }
+.log-row { font-family: var(--mono); font-size: 12px; line-height: 1.6; color: var(--neutral-800); padding: 3px 0; border-bottom: 1px solid var(--neutral-200); }
 .log-row:last-child { border-bottom: none; }
-.log-ts { color: rgba(255,255,255,.62); }
-.log-ok { color: #4caf50; }
-.log-warn { color: #ffb74d; }
-.log-er { color: #ef5350; }
-.log-gu { color: var(--brand-300); }
+.log-ts { color: var(--neutral-600); }
+.log-ok { color: var(--success-mid); }
+.log-warn { color: var(--warning-mid); }
+.log-er { color: var(--danger-mid); }
+.log-gu { color: var(--brand-800); }
 
 /* ══ TOAST ══ */
 .toast-container { position: fixed; top: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
