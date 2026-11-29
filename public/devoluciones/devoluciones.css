@@ -501,3 +501,22 @@
             .metric-value { font-size: 1.4rem; }
             .scan-fields { grid-template-columns: 1fr; }
         }
+
+/* ══ Tarjetas de métricas con el estilo KPI del Design System (mockup) ══
+   Fondo blanco, borde de 1 px, etiqueta 12 px y cifra mono de 28 px; el
+   color de cada estado queda en la cifra y el ícono. */
+.metric-card,
+.metric-card.total, .metric-card.correct, .metric-card.warning,
+.metric-card.repeat, .metric-card.repetidas, .metric-card.danger, .metric-card.error, .metric-card.nomanif {
+  background: var(--ds-surface-container-lowest);
+  border: 1px solid var(--ds-outline-variant);
+  border-radius: var(--radius-lg);
+  color: var(--ds-on-surface);
+  box-shadow: none;
+}
+.metric-card:hover { transform: none; box-shadow: none; border-color: var(--ds-outline); }
+.metric-value { font-family: var(--font-mono); font-size: 28px; line-height: 32px; font-weight: 700; letter-spacing: .5px; font-variant-numeric: tabular-nums; }
+.metric-label { font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: .2px; color: var(--ds-on-surface-variant); opacity: 1; }
+.metric-card.total .metric-icon { color: var(--ds-primary); }
+.metric-card.correct .metric-value, .metric-card.correct .metric-icon { color: var(--ds-success); }
+.metric-card.warning .metric-value, .metric-card.warning .metric-icon { color: var(--ds-warning); }

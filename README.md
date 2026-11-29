@@ -11,7 +11,7 @@ Suite web para gestión de inventario, etiquetas de bodega, almacén físico, ma
 
 ## Módulos
 
-Cada módulo es una página independiente (HTML + JS + CSS propios). Solo comparten el código de `public/shared/`. Todos se abren desde el menú lateral del generador de etiquetas.
+La aplicación es una SPA: `index.html` tiene el menú lateral persistente y cada módulo se abre dentro de ella sin recargar la página (rutas `#/generador`, `#/conteos`, `#/panel/configuracion`…; Atrás, Adelante y recargar funcionan). Cada módulo sigue siendo además una página independiente (HTML + JS + CSS propios) en su misma URL, para los celulares vinculados y los marcadores. Solo comparten el código de `public/shared/` y el shell de `public/app/`. El diseño sigue el Design System de los mockups (cobalto, Afacad Flux / Instrument Sans / Spline Sans Mono); lo impreso no cambió.
 
 ### 1. Generador de Etiquetas y Panel de Coordinador (`/`)
 - Selección de tienda y producto con búsqueda en tiempo real
@@ -290,6 +290,12 @@ vercel dev
 ```
 
 Abre `http://localhost:3000`. No hay build ni linter: `vercel dev` sirve `/public` y `/api` en el mismo origen contra un proyecto real de Supabase.
+
+Pruebas de la interfaz (Playwright, sin red ni Supabase: la API se simula con datos sintéticos y cualquier petición a un servidor externo hace fallar la prueba). Incluyen la regresión de la etiqueta 4×6, la impresión masiva y el rótulo contra la línea base de `tests/e2e/linea-base/`:
+
+```bash
+npx playwright test
+```
 
 Pruebas del cálculo de Mercado y Alistamiento (no necesitan Supabase):
 

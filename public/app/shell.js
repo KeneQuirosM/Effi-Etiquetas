@@ -124,7 +124,8 @@ const vistaGenerador = {
       const sid = $('select-id');
       $('gen-resumen-id').textContent = sid.options[sid.selectedIndex]?.text?.replace(/[^\d]/g, '') || '';
     };
-    ['select-tienda', 'select-producto', 'select-id', 'select-formato'].forEach(id => ctx.escuchar($(id), 'change', resumen));
+    // Después de que index.js sincronice producto e ID
+    ['select-tienda', 'select-producto', 'select-id', 'select-formato'].forEach(id => ctx.escuchar($(id), 'change', () => setTimeout(resumen, 0)));
   },
 };
 

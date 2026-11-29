@@ -43,11 +43,23 @@ function vistaIframe(id) {
   const m = MODULOS[id];
   return {
     id,
-    montar(raiz) {
+    montar(raiz, ctx) {
       const iframe = document.createElement('iframe');
       iframe.className = 'vista-modulo-iframe';
       iframe.title = m.titulo;
       iframe.src = `${m.url}?embebido=1`;
+      // Mismo origen: dentro del shell se oculta la cabecera propia del módulo
+      // (el shell ya muestra título y navegación) y "Volver" vuelve al generador.
+      iframe.addEventListener('load', () => {
+        try {
+          const d = iframe.contentDocument, w = iframe.contentWindow;
+          if (!d || w.location.origin !== location.origin) return;
+          const st = d.createElement('style');
+          st.textContent = '.app-header { display: none !important; }';
+          d.head.appendChild(st);
+          w.goBackToApp = () => { location.hash = '#/generador'; };
+        } catch (e) { console.warn('[shell] no se pudo adaptar el iframe', e); }
+      }, { signal: ctx.signal });
       raiz.appendChild(iframe);
     },
   };
