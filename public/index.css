@@ -508,11 +508,11 @@ body {
 .btn-save-item:hover { opacity: 1 !important; }
 
 .section-label {
-  font-size: 10.5px;
+  font-size: 14px;
+  line-height: 18px;
   font-weight: 600;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: .6px;
+  color: var(--ds-on-surface);
+  letter-spacing: .1px;
   margin-bottom: 8px;
   margin-top: 4px;
 }
@@ -522,30 +522,32 @@ body {
   display: none;
   position: fixed;
   inset: 0;
-  background: rgba(7,16,74,.5);
-  backdrop-filter: blur(4px);
+  background: rgba(26,27,34,.4);
   z-index: 1000;
   align-items: center;
   justify-content: center;
+  padding: 16px;
 }
 #pin-overlay.show { display: flex; }
 
 .pin-modal {
-  background: white;
+  background: var(--ds-surface-container-lowest);
+  border: 1px solid var(--ds-outline-variant);
   border-radius: var(--radius-xl);
-  padding: 36px 32px;
-  width: 320px;
-  text-align: center;
-  box-shadow: 0 24px 60px rgba(13,27,110,.25);
-  animation: popIn .2s ease;
+  padding: 32px;
+  width: min(400px, 100%);
+  text-align: left;
+  box-shadow: var(--shadow-lg);
+  animation: popIn .18s var(--ease-enter);
 }
 @keyframes popIn {
   from { transform: scale(.92); opacity: 0; }
   to   { transform: scale(1);   opacity: 1; }
 }
 
-.pin-modal h2 { font-size: 16px; font-weight: 700; color: var(--primary); margin-bottom: 6px; }
-.pin-modal p  { font-size: 13px; color: var(--muted); margin-bottom: 20px; }
+.pin-modal h2 { font-family: var(--font-display); font-size: 24px; line-height: 30px; font-weight: 600; color: var(--ds-on-surface); margin-bottom: 4px; }
+.pin-modal p  { font-size: 14px; line-height: 20px; color: var(--ds-on-surface-variant); margin-bottom: 24px; }
+.pin-modal .pin-logo { width: 40px; height: 40px; border-radius: var(--radius-md); background: var(--ds-primary); color: var(--ds-on-primary); margin-bottom: 16px; }
 
 .pin-dots { display: flex; justify-content: center; gap: 10px; margin-bottom: 20px; }
 .pin-dot {
@@ -582,6 +584,8 @@ body {
 
 .btn-cancel-pin {
   margin-top: 8px;
+  min-height: 40px;
+  border-radius: var(--radius-md);
   width: 100%;
   padding: 10px;
   background: none;

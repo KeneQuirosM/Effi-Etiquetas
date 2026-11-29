@@ -25,29 +25,24 @@
 
 <!-- LOGIN OVERLAY -->
 <div id="pin-overlay">
-  <div class="pin-modal">
-    <h2 id="pin-titulo">Modo Coordinador</h2>
-    <p>Inicia sesión para acceder</p>
+  <div class="pin-modal" role="dialog" aria-modal="true" aria-labelledby="pin-titulo">
+    <span class="pin-logo" data-icono="admin_panel_settings" data-tam="22"></span>
+    <h2 id="pin-titulo">Modo coordinador</h2>
+    <p>Inicia sesión con tu correo y contraseña para abrir el panel.</p>
     <!-- Formulario real: Enter envía desde cualquier campo y los gestores de
          contraseñas reconocen usuario/contraseña. novalidate: los mensajes
          los muestra checkPin, no los globos del navegador. -->
     <form id="pin-form" onsubmit="event.preventDefault(); checkPin();" novalidate>
-    <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px;text-align:left">
-      <div>
-        <label for="coord-email" style="font-size:11px;font-weight:600;color:var(--muted);display:block;margin-bottom:4px;letter-spacing:.6px;text-transform:uppercase;">Email</label>
-        <input id="coord-email" name="email" type="email" autocomplete="username" placeholder="coordinador@efficommerce.com"
-          style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:var(--radius-md);font-size:13px;font-family:var(--sans);outline:none;transition:border-color .18s"
-          onfocus="this.style.borderColor='var(--primary)'" onblur="this.style.borderColor='var(--border)'">
+      <div class="ui-field" style="margin-bottom:16px">
+        <label for="coord-email">Correo</label>
+        <input id="coord-email" name="email" type="email" class="ui-input" autocomplete="username" placeholder="coordinador@efficommerce.com">
       </div>
-      <div>
-        <label for="coord-password" style="font-size:11px;font-weight:600;color:var(--muted);display:block;margin-bottom:4px;letter-spacing:.6px;text-transform:uppercase;">Contraseña</label>
-        <input id="coord-password" name="password" type="password" autocomplete="current-password" placeholder="••••••••"
-          style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:var(--radius-md);font-size:13px;font-family:var(--sans);outline:none;transition:border-color .18s"
-          onfocus="this.style.borderColor='var(--primary)'" onblur="this.style.borderColor='var(--border)'">
+      <div class="ui-field" style="margin-bottom:24px">
+        <label for="coord-password">Contraseña</label>
+        <input id="coord-password" name="password" type="password" class="ui-input" autocomplete="current-password" placeholder="••••••••">
       </div>
-    </div>
-    <button type="submit" class="btn-action btn-primary" id="pin-submit" style="width:100%;justify-content:center">Iniciar Sesión</button>
-    <div class="pin-error" id="pin-error" role="alert"></div>
+      <button type="submit" class="ui-btn ui-btn-primary ui-btn-block" id="pin-submit" style="min-height:44px">Iniciar sesión</button>
+      <div class="pin-error" id="pin-error" role="alert"></div>
     </form>
     <button type="button" class="btn-cancel-pin" onclick="closePinModal()">Cancelar</button>
   </div>

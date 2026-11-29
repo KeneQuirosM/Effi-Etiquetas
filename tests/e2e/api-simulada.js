@@ -66,6 +66,18 @@ export async function prepararPagina(page, { config = CONFIG, tiendas = TIENDAS,
       case 'GET /api/dispositivos?accion=estado': return json(200, { vinculado: true, nombre: 'Equipo prueba', exigir: false });
       case 'GET /api/conteos?accion=cierres': return json(200, { hoy: '2026-11-29', cierres: [] });
       case 'GET /api/mercado?accion=inicio': return json(200, { config: {}, inventarios: [], ubicaciones: {}, cargas: [] });
+      case 'GET /api/users': return json(200, { usuarios: [
+        { id: 'u1', email: 'admin@prueba.test', nombre: 'Ana Admin', rol: 'administrador', creado_en: '2026-10-01T12:00:00Z', ultimo_acceso: '2026-11-29T13:00:00Z' },
+        { id: 'u2', email: 'bodega@prueba.test', nombre: 'Beto Bodega', rol: 'bodeguero', creado_en: '2026-10-02T12:00:00Z' } ] });
+      case 'GET /api/users?accion=permisos': return json(200, { permisos: { coordinador: PERFILES.administrador.permisos, bodeguero: PERFILES.bodeguero.permisos } });
+      case 'GET /api/users?accion=inactividad': return json(200, { inactividad: { coordinador: 0, bodeguero: 0 }, opciones: [0, 5, 10, 15, 30, 60] });
+      case 'GET /api/users?accion=bitacora': return json(200, { registros: [], mas: false });
+      case 'GET /api/conteos': return json(200, { conteos: [], truncado: false, sheets: { activo: false } });
+      case 'GET /api/conteos?accion=recepciones': return json(200, { recepciones: [], truncado: false, ahora: new Date().toISOString() });
+      case 'GET /api/conteos?accion=cierres_panel': return json(200, { cierres: [] });
+      case 'GET /api/conteos?accion=por_imprimir': return json(200, { conteos: [], ultimo_id: 0, ahora: new Date().toISOString() });
+      case 'GET /api/devoluciones': return json(200, { dias: [] });
+      case 'GET /api/dispositivos': return json(200, { dispositivos: [], exigir: false });
       case 'GET /api/mercado?accion=cortes': return json(200, { cortes: [], mas: false });
       default: return json(200, {});
     }
