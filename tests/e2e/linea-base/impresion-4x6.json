@@ -1,0 +1,335 @@
+{
+  "estandar-con-qr": {
+    "etiqueta": {
+      "w": 384,
+      "h": 576
+    },
+    "partes": {
+      ".label-header": {
+        "x": 29,
+        "y": 29,
+        "w": 326,
+        "h": 72,
+        "fs": "16px",
+        "ff": "Inter",
+        "fw": "400",
+        "texto": "Efficommerce\nLOGÍSTICA INTERNA\nA-04-2"
+      },
+      "#label-logo-img": null,
+      "#label-logo-text": {
+        "x": 29,
+        "y": 29,
+        "w": 240,
+        "h": 68,
+        "fs": "16px",
+        "ff": "Inter",
+        "fw": "400",
+        "texto": "Efficommerce\nLOGÍSTICA INTERNA"
+      },
+      "#label-qr-area": {
+        "x": 302,
+        "y": 24,
+        "w": 58,
+        "h": 75,
+        "fs": "16px",
+        "ff": "Inter",
+        "fw": "400",
+        "texto": "A-04-2"
+      },
+      "#view-name": {
+        "x": 29,
+        "y": 254,
+        "w": 326,
+        "h": 65,
+        "fs": "29.3333px",
+        "ff": "Inter",
+        "fw": "700",
+        "texto": "AUDIFONOS BLUETOOTH PRO X2"
+      },
+      ".label-notes": null,
+      ".label-fragil": null,
+      ".label-lote": null,
+      ".label-footer": {
+        "x": 29,
+        "y": 462,
+        "w": 326,
+        "h": 85,
+        "fs": "16px",
+        "ff": "Inter",
+        "fw": "400",
+        "texto": "TIENDA PRUEBA NORTE\n\nID: 4829"
+      },
+      "#view-tienda": {
+        "x": 170,
+        "y": 551,
+        "w": 185,
+        "h": 20,
+        "fs": "16px",
+        "ff": "Inter",
+        "fw": "400",
+        "texto": "TIENDA PRUEBA NORTE"
+      },
+      "#view-id": {
+        "x": 158,
+        "y": 466,
+        "w": 174,
+        "h": 81,
+        "fs": "66.6667px",
+        "ff": "Inter",
+        "fw": "700",
+        "texto": "4829"
+      },
+      "#label-numeracion": null
+    },
+    "qr": "A-04-2",
+    "paginas": [
+      {
+        "w": 288,
+        "h": 432
+      }
+    ]
+  },
+  "estandar-nombre-largo": {
+    "etiqueta": {
+      "w": 384,
+      "h": 576
+    },
+    "partes": {
+      ".label-header": {
+        "x": 29,
+        "y": 29,
+        "w": 326,
+        "h": 72,
+        "fs": "16px",
+        "ff": "Inter",
+        "fw": "400",
+        "texto": "Efficommerce\nLOGÍSTICA INTERNA\nC-02-4"
+      },
+      "#label-logo-img": null,
+      "#label-logo-text": {
+        "x": 29,
+        "y": 29,
+        "w": 240,
+        "h": 68,
+        "fs": "16px",
+        "ff": "Inter",
+        "fw": "400",
+        "texto": "Efficommerce\nLOGÍSTICA INTERNA"
+      },
+      "#label-qr-area": {
+        "x": 302,
+        "y": 24,
+        "w": 58,
+        "h": 75,
+        "fs": "16px",
+        "ff": "Inter",
+        "fw": "400",
+        "texto": "C-02-4"
+      },
+      "#view-name": {
+        "x": 29,
+        "y": 258,
+        "w": 326,
+        "h": 57,
+        "fs": "17.3333px",
+        "ff": "Inter",
+        "fw": "700",
+        "texto": "TECLADO MECANICO 75% RGB CON NOMBRE MUY LARGO PARA PROBAR AJUSTE"
+      },
+      ".label-notes": null,
+      ".label-fragil": null,
+      ".label-lote": null,
+      ".label-footer": {
+        "x": 29,
+        "y": 462,
+        "w": 326,
+        "h": 85,
+        "fs": "16px",
+        "ff": "Inter",
+        "fw": "400",
+        "texto": "TIENDA PRUEBA SUR\n\nID: 5590"
+      },
+      "#view-tienda": {
+        "x": 192,
+        "y": 551,
+        "w": 163,
+        "h": 20,
+        "fs": "16px",
+        "ff": "Inter",
+        "fw": "400",
+        "texto": "TIENDA PRUEBA SUR"
+      },
+      "#view-id": {
+        "x": 159,
+        "y": 466,
+        "w": 171,
+        "h": 81,
+        "fs": "66.6667px",
+        "ff": "Inter",
+        "fw": "700",
+        "texto": "5590"
+      },
+      "#label-numeracion": null
+    },
+    "qr": "C-02-4",
+    "paginas": [
+      {
+        "w": 288,
+        "h": 432
+      }
+    ]
+  },
+  "solo-notas": {
+    "etiqueta": {
+      "w": 384,
+      "h": 576
+    },
+    "partes": {
+      ".label-header": {
+        "x": 29,
+        "y": 29,
+        "w": 326,
+        "h": 72,
+        "fs": "16px",
+        "ff": "Inter",
+        "fw": "400",
+        "texto": "Efficommerce\nLOGÍSTICA INTERNA\nB-11-1"
+      },
+      "#label-logo-img": null,
+      "#label-logo-text": {
+        "x": 29,
+        "y": 29,
+        "w": 240,
+        "h": 68,
+        "fs": "16px",
+        "ff": "Inter",
+        "fw": "400",
+        "texto": "Efficommerce\nLOGÍSTICA INTERNA"
+      },
+      "#label-qr-area": {
+        "x": 302,
+        "y": 24,
+        "w": 58,
+        "h": 75,
+        "fs": "16px",
+        "ff": "Inter",
+        "fw": "400",
+        "texto": "B-11-1"
+      },
+      "#view-name": null,
+      ".label-notes": {
+        "x": 29,
+        "y": 127,
+        "w": 326,
+        "h": 420,
+        "fs": "16px",
+        "ff": "Inter",
+        "fw": "400",
+        "texto": "OBSERVACIÓN\tFECHA"
+      },
+      ".label-fragil": null,
+      ".label-lote": null,
+      ".label-footer": null,
+      "#view-tienda": null,
+      "#view-id": null,
+      "#label-numeracion": null
+    },
+    "qr": null,
+    "paginas": [
+      {
+        "w": 288,
+        "h": 432
+      }
+    ]
+  },
+  "fragil": {
+    "etiqueta": {
+      "w": 384,
+      "h": 576
+    },
+    "partes": {
+      ".label-header": {
+        "x": 29,
+        "y": 29,
+        "w": 326,
+        "h": 72,
+        "fs": "16px",
+        "ff": "Inter",
+        "fw": "400",
+        "texto": "Efficommerce\nLOGÍSTICA INTERNA"
+      },
+      "#label-logo-img": null,
+      "#label-logo-text": {
+        "x": 29,
+        "y": 29,
+        "w": 240,
+        "h": 68,
+        "fs": "16px",
+        "ff": "Inter",
+        "fw": "400",
+        "texto": "Efficommerce\nLOGÍSTICA INTERNA"
+      },
+      "#label-qr-area": null,
+      "#view-name": null,
+      ".label-notes": null,
+      ".label-fragil": {
+        "x": 29,
+        "y": 111,
+        "w": 326,
+        "h": 436,
+        "fs": "16px",
+        "ff": "Inter",
+        "fw": "400",
+        "texto": "TIENDA PRUEBA NORTE\nFRÁGIL\nFRAGIL\nNO MOJAR\nESTE LADO ARRIBA\nMANEJAR CON CUIDADO"
+      },
+      ".label-lote": null,
+      ".label-footer": null,
+      "#view-tienda": null,
+      "#view-id": null,
+      "#label-numeracion": null
+    },
+    "qr": null,
+    "paginas": [
+      {
+        "w": 288,
+        "h": 432
+      }
+    ]
+  },
+  "numeracion": {
+    "etiqueta": {
+      "w": 384,
+      "h": 576
+    },
+    "partes": {
+      ".label-header": null,
+      "#label-logo-img": null,
+      "#label-logo-text": null,
+      "#label-qr-area": null,
+      "#view-name": null,
+      ".label-notes": null,
+      ".label-fragil": null,
+      ".label-lote": null,
+      ".label-footer": null,
+      "#view-tienda": null,
+      "#view-id": null,
+      "#label-numeracion": {
+        "x": 29,
+        "y": 29,
+        "w": 326,
+        "h": 518,
+        "fs": "16px",
+        "ff": "Inter",
+        "fw": "400",
+        "texto": "3104\n3104\n3104\n3104\n3104\n3104\n3104\n3104\n3104\n3104\n3104\n3104\n3104\n3104\n3104\n3104\n"
+      }
+    },
+    "qr": null,
+    "paginas": [
+      {
+        "w": 288,
+        "h": 432
+      }
+    ]
+  }
+}

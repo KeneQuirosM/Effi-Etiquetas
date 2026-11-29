@@ -1,0 +1,85 @@
+// API simulada para las pruebas E2E (datos sintéticos, sin red).
+// prepararPagina(page, { config, perfil, rutas }) intercepta /api/* y aborta
+// cualquier petición a un host que no sea el servidor local, la fuente de
+// Google Fonts o los CDN de solo lectura que la app ya usa.
+import { expect } from '@playwright/test';
+
+export const TIENDAS = {
+  tiendas: [
+    { id: 1, nombre: 'TIENDA PRUEBA NORTE', inventario: [
+      { id: '4829', producto: 'AUDIFONOS BLUETOOTH PRO X2', ubicacion: 'A-04-2', _dbId: 101 },
+      { id: '3104', producto: 'CAFETERA ESPRESSO 15 BAR', ubicacion: 'B-11-1', _dbId: 102 },
+      { id: '77', producto: 'CEPILLO <img src=x onerror="window.__xss=1"> FACIAL', _dbId: 103 },
+    ] },
+    { id: 2, nombre: 'TIENDA PRUEBA SUR', inventario: [
+      { id: '5590', producto: 'TECLADO MECANICO 75% RGB CON NOMBRE MUY LARGO PARA PROBAR AJUSTE', ubicacion: 'C-02-4', _dbId: 201 },
+    ] },
+  ],
+};
+
+export const CONFIG = { mostrar_ubicacion: 'true', decoracion_tema: 'ninguna' };
+
+const PERMISOS_TODOS = ['tab-add-item','tab-add-tienda','tab-manage','tab-devol','tab-conteos','tab-impresion','tab-recepciones','tab-cierres',
+  'cfg-logos','cfg-qr','cfg-grupo','cfg-nav','cfg-decoracion','cfg-conteos','cfg-disp','cfg-feriados','cfg-json',
+  'nav-masiva','nav-almacen','nav-devoluciones','nav-manifiestos','nav-rotulo','nav-alistamiento','nav-conteos','nav-recepcion',
+  'nav-cierre','nav-trazabilidad','nav-reporte','nav-mercado','mercado-gestion','almacen-editar'];
+
+export const PERFILES = {
+  administrador: { email: 'admin@prueba.test', nombre: 'Ana Admin', rol: 'administrador', permisos: Object.fromEntries(PERMISOS_TODOS.map(k => [k, true])), inactividad_min: 0 },
+  bodeguero: { email: 'bodega@prueba.test', nombre: 'Beto Bodega', rol: 'bodeguero', inactividad_min: 0,
+    permisos: Object.fromEntries(PERMISOS_TODOS.map(k => [k, k.startsWith('nav-') && k !== 'nav-reporte' || k === 'tab-conteos' || k === 'tab-impresion'])) },
+};
+
+export function jwtFalso(minutos = 60) {
+  const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
+  return `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: 'u1', exp: Math.floor(Date.now() / 1000) + minutos * 60 })}.firma`;
+}
+
+const PERMITIDOS = [/^http:\/\/(127\.0\.0\.1|localhost):\d+\//, /^https:\/\/fonts\.(googleapis|gstatic)\.com\//,
+  /^https:\/\/(cdn\.sheetjs\.com|cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net)\//, /^data:|^blob:/];
+
+export async function prepararPagina(page, { config = CONFIG, tiendas = TIENDAS, perfil = PERFILES.administrador, rutas = {} } = {}) {
+  const prohibidas = [];
+  const llamadas = [];
+  page.__prohibidas = prohibidas;
+  page.__llamadas = llamadas;
+  await page.route('**/*', async route => {
+    const url = route.request().url();
+    if (!PERMITIDOS.some(re => re.test(url))) { prohibidas.push(url); return route.abort(); }
+    const u = new URL(url);
+    if (!u.pathname.startsWith('/api/') || !/^(127\.0\.0\.1|localhost)$/.test(u.hostname)) return route.continue();
+    const metodo = route.request().method();
+    const accion = u.searchParams.get('accion') || '';
+    const clave = `${metodo} ${u.pathname}${accion ? '?accion=' + accion : ''}`;
+    let cuerpo = null;
+    try { cuerpo = route.request().postDataJSON(); } catch { cuerpo = route.request().postData(); }
+    llamadas.push({ clave, cuerpo, url });
+    const json = (status, data) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
+    if (rutas[clave]) { const r = await rutas[clave]({ u, cuerpo, metodo }); return json(r.status ?? 200, r.body ?? r); }
+    switch (clave) {
+      case 'GET /api/tiendas': return json(200, tiendas);
+      case 'GET /api/config': return json(200, config);
+      case 'POST /api/auth': return json(200, { token: jwtFalso(), refresh_token: 'r1', expires_at: 0, user: { email: perfil.email } });
+      case 'POST /api/refresh': return json(200, { token: jwtFalso(), refresh_token: 'r2' });
+      case 'GET /api/users?accion=yo': return json(200, perfil);
+      case 'GET /api/conteos?accion=opciones': return json(200, { mesas: 4, personas: ['Persona Uno', 'Persona Dos'] });
+      case 'GET /api/dispositivos?accion=estado': return json(200, { vinculado: true, nombre: 'Equipo prueba', exigir: false });
+      default: return json(200, {});
+    }
+  });
+}
+
+export async function sinPeticionesProhibidas(page) {
+  expect(page.__prohibidas, 'peticiones a hosts no permitidos').toEqual([]);
+}
+
+/** Abre la app con sesión de coordinador ya guardada (evita el login en cada prueba). */
+export async function conSesion(page, perfil = PERFILES.administrador) {
+  await page.addInitScript(([tok, p]) => {
+    try {
+      localStorage.setItem('effi_coord_session_v1', tok);
+      localStorage.setItem('effi_coord_refresh_v1', 'r1');
+      localStorage.setItem('effi_coord_perfil_v1', JSON.stringify(p));
+    } catch {}
+  }, [jwtFalso(), { rol: perfil.rol, permisos: perfil.permisos, nombre: perfil.nombre, inactividadMin: 0 }]);
+}
