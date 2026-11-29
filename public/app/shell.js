@@ -236,6 +236,14 @@ const router = crearRouter({
   },
   async alCambiar(destino) {
     cerrarCajon();
+    // Reporte es solo para coordinadores: sin sesión se pide iniciarla
+    // (su página independiente redirigiría a "/" y recargaría la app)
+    if (destino.ruta === 'reporte' && !sesionActiva() && !(typeof hasActiveSession === 'function' && hasActiveSession())) {
+      rutaTrasLogin = destino;
+      router.reemplazar({ ruta: 'generador' });
+      openPinModal();
+      return;
+    }
     pintarRuta(destino);
     try {
       await vistas.activar(destino.ruta, destino);

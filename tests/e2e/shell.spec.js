@@ -116,3 +116,14 @@ test('la etiqueta se imprime completa aunque la vista visible sea otra (estació
   expect(qr).toBe('A-04-2');
   await expect(page.locator('#vista-generador')).toBeHidden();
 });
+
+test('sin sesión, Reporte pide iniciar sesión sin recargar la app', async ({ page }) => {
+  await prepararPagina(page);
+  await page.goto('/#/generador');
+  await page.evaluate(() => { window.__marca = 1; location.hash = '#/reporte'; });
+  await expect(page.locator('#pin-overlay')).toHaveClass(/show/);
+  await expect(page).toHaveURL(/#\/generador/);
+  expect(await page.evaluate(() => window.__marca)).toBe(1);
+  await page.fill('#coord-email', 'a@b.c'); await page.fill('#coord-password', 'x'); await page.click('#pin-submit');
+  await expect(page).toHaveURL(/#\/reporte/);
+});

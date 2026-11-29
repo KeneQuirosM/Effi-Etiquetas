@@ -16,7 +16,7 @@ for (const a of ANCHOS) {
       await page.addInitScript(() => localStorage.setItem('effi_mercado_quien_v1', 'Persona Uno'));
       if (r.startsWith('panel') || r === 'reporte' || process.env.E2E_SESION) await conSesion(page);
       await page.setViewportSize({ width: a.w, height: a.h });
-      await page.goto('/#/' + (r === 'login' ? 'generador' : r));
+      await page.goto('/#/' + (r === 'login' || r === 'menu' ? 'generador' : r));
       await page.waitForFunction(() => document.querySelectorAll('#select-tienda option').length > 1);
       if (r === 'generador') {
         await page.evaluate(() => { const s = document.getElementById('select-tienda'); s.value = '1'; s.dispatchEvent(new Event('change')); const p = document.getElementById('select-producto'); p.value = '4829'; p.dispatchEvent(new Event('change')); });
@@ -25,6 +25,7 @@ for (const a of ANCHOS) {
         await page.evaluate(() => { const s = document.getElementById('bulk-select-tienda'); s.value = s.options[1].value; s.dispatchEvent(new Event('change')); });
       }
       if (r === 'login') await page.click('#btn-coord-toggle');
+      if (r === 'menu' && a.w < 1024) await page.click('#topbar-menu');
       await page.waitForTimeout(1200);
       await page.screenshot({ path: `${process.env.E2E_CAPTURAS_DIR || 'test-capturas'}/${r.replace(/\//g, '-')}-${a.n}.png`, fullPage: true });
       await sinPeticionesProhibidas(page);

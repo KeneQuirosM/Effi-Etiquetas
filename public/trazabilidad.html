@@ -18,7 +18,7 @@
 <title>Efficommerce | Trazabilidad</title>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js" integrity="sha384-gx12pQMMYnabkTgbCHqqrT65RwDnXI/f/dU2H9JUmT0KUeiMF5bf+yroQBmX0Nuk" crossorigin="anonymous"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Afacad+Flux:wght@600;700&family=Instrument+Sans:wght@400;500;600;700&family=Spline+Sans+Mono:wght@400;500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
 <style>
 /* ══ TOKENS — copiados de /shared/tokens.css + alistamiento.css.
@@ -26,26 +26,27 @@
    que no puede depender de hojas de estilo con rutas absolutas ("/shared/..."),
    por eso todo el sistema visual va inline en este único .html. ══ */
 :root {
-    --brand-900: #07104a; --brand-800: #0d1b6e; --brand-700: #1227a0;
-    --brand-500: #2a47d4; --brand-300: #7a9df3; --brand-100: #dde6fd; --brand-50: #f0f4fe;
+    --brand-900: #001a5e; --brand-800: #00288e; --brand-700: #1e40af;
+    --brand-500: #3755c3; --brand-300: #b8c4ff; --brand-100: #dde1ff; --brand-50: #f4f2fc;
 
-    --success-bg: #e8f5e9; --success-text: #1b5e20; --success-mid: #2e7d32; --success-border: #a5d6a7;
-    --warning-bg: #fff8e1; --warning-text: #b33f00; --warning-mid: #f57f17; --warning-border: #ffe082;
-    --danger-bg: #fce4ec; --danger-text: #880e4f; --danger-mid: #c62828; --danger-border: #f48fb1;
+    --success-bg: #dcfce7; --success-text: #14532d; --success-mid: #15803d; --success-border: #bbf7d0;
+    --warning-bg: #fef3c7; --warning-text: #78350f; --warning-mid: #b45309; --warning-border: #fde68a;
+    --danger-bg: #ffdad6; --danger-text: #93000a; --danger-mid: #ba1a1a; --danger-border: #ffb4ab;
 
-    --neutral-50: #f8f9fb; --neutral-100: #f1f3f7; --neutral-200: #e2e6ef;
-    --neutral-400: #5a6482; --neutral-600: #5a6482; --neutral-800: #1e2540;
+    --neutral-50: #fbf8ff; --neutral-100: #f4f2fc; --neutral-200: #e3e1eb;
+    --neutral-400: #444653; --neutral-600: #444653; --neutral-800: #1a1b22;
 
-    --mono: 'IBM Plex Mono', monospace;
-    --sans: 'Inter', system-ui, sans-serif;
+    --mono: 'Spline Sans Mono', 'IBM Plex Mono', monospace;
+    --sans: 'Instrument Sans', 'Inter', system-ui, sans-serif;
+    --display: 'Afacad Flux', 'Instrument Sans', 'Inter', system-ui, sans-serif;
 
     --shadow-xs: 0 1px 3px rgba(13,27,110,.06);
     --shadow-sm: 0 2px 8px rgba(13,27,110,.09);
     --shadow-md: 0 4px 16px rgba(13,27,110,.11);
     --shadow-lg: 0 8px 28px rgba(13,27,110,.13);
 
-    --radius-sm: 6px; --radius-md: 10px; --radius-lg: 14px; --radius-xl: 18px;
-    --transition: all .18s ease;
+    --radius-sm: 4px; --radius-md: 8px; --radius-lg: 12px; --radius-xl: 16px;
+    --transition: all .1s ease-out;
 
     --text-base: 14px; --text-md: 15px; --weight-semibold: 600;
     --space-3: 12px; --space-4: 16px; --space-8: 32px;
@@ -56,7 +57,7 @@
 
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible,
 textarea:focus-visible, [tabindex]:focus-visible, [role="button"]:focus-visible {
-    outline: 2px solid #2a9fd6; outline-offset: 2px;
+    outline: 2px solid #1e40af; outline-offset: 2px;
 }
 
 body {
