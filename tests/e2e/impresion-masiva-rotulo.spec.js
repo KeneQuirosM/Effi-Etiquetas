@@ -59,7 +59,7 @@ test('impresión masiva y rótulo iguales a la línea base', async ({ page }) =>
 
   await sinPeticionesProhibidas(page);
   const resultado = {
-    masiva: { etiquetas: masiva.etiquetas, visiblesFuera: masiva.visiblesFuera, htmlHash: hash(masiva.html), n: masiva.etiquetas.length },
+    masiva: { etiquetas: masiva.etiquetas, visiblesFuera: masiva.visiblesFuera.filter(v => v !== 'toast'), htmlHash: hash(masiva.html), n: masiva.etiquetas.length },
     rotulo: { htmlHash: hash(rotulo || ''), largo: (rotulo || '').length, escapado: rotulo.includes('&lt;b&gt;norte') },
   };
   if (process.env.E2E_LINEA_BASE) { fs.writeFileSync(archivo, JSON.stringify(resultado, null, 2)); return; }

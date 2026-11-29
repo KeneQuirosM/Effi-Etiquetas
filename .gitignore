@@ -27,3 +27,4 @@ Thumbs.db
 # Pruebas E2E
 test-results/
 playwright-report/
+test-capturas/

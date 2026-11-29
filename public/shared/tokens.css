@@ -1,5 +1,7 @@
 /* ══ SISTEMA DE DISEÑO EFFICOMMERCE ═════════════════════
- * Fuente única de los valores visuales de la suite. Las 10 pantallas lo
+ * Fuente única de los valores visuales de la suite (Design System del
+ * mockup "Efficommerce Logistics": cobalto, superficies frías, Afacad Flux /
+ * Instrument Sans / Spline Sans Mono, radios 8/12). Las 10 pantallas lo
  * cargan; los módulos no redefinen estos nombres (solo alias como
  * --sans: var(--font-sans) donde su CSS ya usaba otro nombre).
  * Excepción: trazabilidad.html lleva una copia porque debe funcionar
@@ -8,92 +10,118 @@
  * comparte aquí el foco, la tipografía base de controles, los avisos y
  * el diálogo de confirmación.
  */
+/* ── Tipografías del Design System, autoalojadas (funcionan sin red) ── */
+@font-face { font-family: 'Afacad Flux'; font-style: normal; font-weight: 100 1000; font-display: swap; src: url('/fonts/afacad-flux.woff2') format('woff2'); }
+@font-face { font-family: 'Instrument Sans'; font-style: normal; font-weight: 400 700; font-display: swap; src: url('/fonts/instrument-sans.woff2') format('woff2'); }
+@font-face { font-family: 'Spline Sans Mono'; font-style: normal; font-weight: 300 700; font-display: swap; src: url('/fonts/spline-sans-mono.woff2') format('woff2'); }
+
 :root {
-  /* ── Marca ── */
-  --brand-900:  #07104a;
-  --brand-800:  #0d1b6e;   /* primario: cabeceras, botón principal */
-  --brand-700:  #1227a0;   /* primario en hover / presionado */
-  --brand-500:  #2a47d4;   /* acento: enlaces, indicadores, progreso */
-  --brand-300:  #7a9df3;
-  --brand-100:  #dde6fd;
-  --brand-50:   #f0f4fe;
+  /* ── Marca (cobalto del mockup) ── */
+  --brand-900:  #001a5e;
+  --brand-800:  #00288e;   /* primario: botón principal, elemento activo, marca */
+  --brand-700:  #1e40af;   /* primario en hover / presionado (primary-container) */
+  --brand-500:  #3755c3;   /* acento: enlaces, indicadores, progreso */
+  --brand-300:  #b8c4ff;
+  --brand-100:  #dde1ff;   /* secondary-container: fondo del elemento activo */
+  --brand-50:   #f4f2fc;
 
   /* ── Semánticos ── (-bg fondo, -text texto AA sobre su -bg, -mid ícono/borde fuerte) */
-  --success-bg:     #e8f5e9;
-  --success-text:   #1b5e20;
-  --success-mid:    #2e7d32;
-  --success-border: #a5d6a7;
+  --success-bg:     #dcfce7;
+  --success-text:   #14532d;
+  --success-mid:    #15803d;
+  --success-border: #bbf7d0;
 
-  --warning-bg:     #fff8e1;
-  --warning-text:   #b33f00;   /* AA: antes #e65100 (3.6:1 sobre --warning-bg) */
-  --warning-mid:    #f57f17;
-  --warning-border: #ffe082;
+  --warning-bg:     #fef3c7;
+  --warning-text:   #78350f;
+  --warning-mid:    #b45309;
+  --warning-border: #fde68a;
 
-  --danger-bg:      #fce4ec;
-  --danger-text:    #880e4f;
-  --danger-mid:     #c62828;
-  --danger-border:  #f48fb1;
+  --danger-bg:      #ffdad6;
+  --danger-text:    #93000a;
+  --danger-mid:     #ba1a1a;
+  --danger-border:  #ffb4ab;
 
-  --purple-bg:   #f3e5f5;   /* "repetidas" en Manifiesto */
+  --purple-bg:   #f3e8ff;   /* "repetidas" en Manifiesto */
   --purple-text: #4a148c;
   --purple-mid:  #7b1fa2;
 
-  /* ── Grises ── */
-  --neutral-0:   #ffffff;
-  --neutral-50:  #f8f9fb;
-  --neutral-100: #f1f3f7;
-  --neutral-200: #e2e6ef;
-  --neutral-300: #c9d0de;   /* bordes de controles */
-  --neutral-400: #5a6482;   /* = 600 desde la corrección de contraste AA */
-  --neutral-600: #5a6482;
-  --neutral-800: #1e2540;
+  /* ── Neutros (superficies frías del mockup) ── */
+  --neutral-0:   #ffffff;   /* surface-container-lowest: tarjetas */
+  --neutral-50:  #fbf8ff;   /* surface / background */
+  --neutral-100: #f4f2fc;   /* surface-container-low: riel, encabezados de tabla */
+  --neutral-200: #e3e1eb;   /* surface-container-highest */
+  --neutral-300: #c4c5d5;   /* outline-variant: bordes de 1 px */
+  --neutral-400: #444653;   /* on-surface-variant */
+  --neutral-600: #444653;
+  --neutral-800: #1a1b22;   /* on-surface */
 
   /* ── Roles (usar estos en componentes nuevos) ── */
-  --color-bg:            var(--neutral-100);
+  --color-bg:            var(--neutral-50);
   --color-surface:       var(--neutral-0);
-  --color-surface-alt:   var(--neutral-50);
+  --color-surface-alt:   var(--neutral-100);
   --color-text:          var(--neutral-800);
   --color-text-muted:    var(--neutral-600);
-  --color-border:        var(--neutral-200);
-  --color-border-strong: var(--neutral-300);
+  --color-border:        var(--neutral-300);
+  --color-border-strong: #757684;
   --color-primary:       var(--brand-800);
   --color-primary-hover: var(--brand-700);
   --color-on-primary:    #ffffff;
   --color-accent:        var(--brand-500);
 
-  /* ── Tipografía ── */
-  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  --text-xs:   11px;
-  --text-sm:   12px;
-  --text-base: 14px;
-  --text-md:   15px;
-  --text-lg:   17px;   /* título de cabecera de módulo */
-  --text-xl:   20px;
-  --text-2xl:  26px;   /* cifras de métricas */
+  /* ── Roles del Design System (nombres del mockup, Material 3) ── */
+  --ds-primary: #00288e;              --ds-on-primary: #ffffff;
+  --ds-primary-container: #1e40af;    --ds-on-primary-container: #ffffff;
+  --ds-secondary: #525c87;            --ds-secondary-container: #dde1ff;
+  --ds-on-secondary-container: #242e56;
+  --ds-tertiary: #802a00;             --ds-tertiary-container: #ffdbce;
+  --ds-error: #ba1a1a;                --ds-error-container: #ffdad6;  --ds-on-error-container: #93000a;
+  --ds-success: #15803d;              --ds-success-container: #dcfce7; --ds-on-success-container: #14532d;
+  --ds-warning: #b45309;              --ds-warning-container: #fef3c7; --ds-on-warning-container: #78350f;
+  --ds-surface: #fbf8ff;              --ds-surface-dim: #dad9e3;
+  --ds-surface-container-lowest: #ffffff;
+  --ds-surface-container-low: #f4f2fc;
+  --ds-surface-container: #eeedf7;
+  --ds-surface-container-high: #e8e7f1;
+  --ds-surface-container-highest: #e3e1eb;
+  --ds-on-surface: #1a1b22;           --ds-on-surface-variant: #444653;
+  --ds-outline: #757684;              --ds-outline-variant: #c4c5d5;
+  --ds-inverse-surface: #2f3037;      --ds-inverse-on-surface: #f1f0fa;  --ds-inverse-primary: #b8c4ff;
+
+  /* ── Tipografía (Afacad Flux · Instrument Sans · Spline Sans Mono) ── */
+  --font-sans: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Afacad Flux', 'Instrument Sans', system-ui, sans-serif;
+  --font-mono: 'Spline Sans Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --text-xs:   12px;   /* label-sm */
+  --text-sm:   13px;
+  --text-base: 14px;   /* body-md, label-lg */
+  --text-md:   16px;   /* title-md */
+  --text-lg:   20px;   /* headline-md */
+  --text-xl:   24px;   /* headline-lg: título de página */
+  --text-2xl:  28px;   /* mono-lg: cifras de métricas */
+  --text-display: 40px;
   --weight-regular:  400;
   --weight-medium:   500;
   --weight-semibold: 600;
   --weight-bold:     700;
   --leading-tight:  1.25;
-  --leading-normal: 1.5;
+  --leading-normal: 1.45;
 
   /* ── Espaciado (base 4 px) ── */
   --space-1: 4px;   --space-2: 8px;   --space-3: 12px;  --space-4: 16px;
   --space-5: 20px;  --space-6: 24px;  --space-8: 32px;  --space-10: 40px;
 
   /* ── Radios ── */
-  --radius-sm:   6px;    /* insignias, chips, controles pequeños */
-  --radius-md:   10px;   /* botones, campos */
-  --radius-lg:   14px;   /* tarjetas */
-  --radius-xl:   18px;   /* contenedores de página, modales */
-  --radius-pill: 999px;
+  --radius-sm:   4px;
+  --radius-md:   8px;    /* botones, campos */
+  --radius-lg:   12px;   /* tarjetas y paneles */
+  --radius-xl:   16px;   /* modales */
+  --radius-pill: 9999px;
 
-  /* ── Sombras (tinte de marca) ── */
-  --shadow-xs: 0 1px 3px rgba(13,27,110,.07);
-  --shadow-sm: 0 2px 8px rgba(13,27,110,.09);
-  --shadow-md: 0 4px 16px rgba(13,27,110,.11);
-  --shadow-lg: 0 8px 28px rgba(13,27,110,.14);
+  /* ── Sombras (el mockup usa escalones de superficie y bordes, casi sin sombra) ── */
+  --shadow-xs: 0 1px 2px rgba(26,27,34,.05);
+  --shadow-sm: 0 1px 3px rgba(26,27,34,.08);
+  --shadow-md: 0 4px 12px rgba(26,27,34,.08);
+  --shadow-lg: 0 12px 32px rgba(26,27,34,.14);
 
   /* ── Bordes ── */
   --border-width: 1px;
@@ -106,11 +134,14 @@
   --control-h:    40px;
   --control-h-lg: 48px;   /* formularios de celular (Conteos, Recepción) */
 
-  /* ── Interacción ── */
-  --transition:        all .18s ease;
-  --hover-bg:          var(--neutral-50);
+  /* ── Interacción (100 ms, mecánico) ── */
+  --ease-state: cubic-bezier(0, 0, .2, 1);
+  --ease-enter: cubic-bezier(.2, 0, 0, 1);
+  --ease-exit:  cubic-bezier(.3, 0, 1, 1);
+  --transition:        all .1s var(--ease-state);
+  --hover-bg:          var(--neutral-100);
   --pressed-scale:     .98;
-  --disabled-opacity:  .5;
+  --disabled-opacity:  .45;
 
   /* ── Capas ── */
   --z-header: 20;
@@ -133,7 +164,7 @@ button, input, select, textarea { font-family: inherit; }
  * Color por superficie para >= 3:1 (WCAG 1.4.11): azul sobre fondos claros,
  * ámbar sobre barras y paneles oscuros (ver --focus-ring más abajo).
  */
-:root { --focus-ring: #1d4ed8; }
+:root { --focus-ring: #1e40af; }
 .sidebar, .app-header, .mk-header, body > header, .bulk-modal-header,
 .rotulo-modal-header, .modal-header, #__notify_container { --focus-ring: #ffd54f; }
 
@@ -161,4 +192,119 @@ button, input, select, textarea { font-family: inherit; }
 .scan-sound input:focus-visible + .scan-sound-track {
   outline: 3px solid var(--focus-ring) !important;
   outline-offset: 2px !important;
+}
+
+/* ── IMPRESIÓN CONGELADA ──
+ * Lo que sale en papel (hojas de Mercado, reportes, cierres) conserva los
+ * valores anteriores al rediseño: el Design System nuevo es solo de pantalla. */
+@media print {
+  :root {
+    /* ── Marca ── */
+    --brand-900:  #07104a;
+    --brand-800:  #0d1b6e;   /* primario: cabeceras, botón principal */
+    --brand-700:  #1227a0;   /* primario en hover / presionado */
+    --brand-500:  #2a47d4;   /* acento: enlaces, indicadores, progreso */
+    --brand-300:  #7a9df3;
+    --brand-100:  #dde6fd;
+    --brand-50:   #f0f4fe;
+
+    /* ── Semánticos ── (-bg fondo, -text texto AA sobre su -bg, -mid ícono/borde fuerte) */
+    --success-bg:     #e8f5e9;
+    --success-text:   #1b5e20;
+    --success-mid:    #2e7d32;
+    --success-border: #a5d6a7;
+
+    --warning-bg:     #fff8e1;
+    --warning-text:   #b33f00;   /* AA: antes #e65100 (3.6:1 sobre --warning-bg) */
+    --warning-mid:    #f57f17;
+    --warning-border: #ffe082;
+
+    --danger-bg:      #fce4ec;
+    --danger-text:    #880e4f;
+    --danger-mid:     #c62828;
+    --danger-border:  #f48fb1;
+
+    --purple-bg:   #f3e5f5;   /* "repetidas" en Manifiesto */
+    --purple-text: #4a148c;
+    --purple-mid:  #7b1fa2;
+
+    /* ── Grises ── */
+    --neutral-0:   #ffffff;
+    --neutral-50:  #f8f9fb;
+    --neutral-100: #f1f3f7;
+    --neutral-200: #e2e6ef;
+    --neutral-300: #c9d0de;   /* bordes de controles */
+    --neutral-400: #5a6482;   /* = 600 desde la corrección de contraste AA */
+    --neutral-600: #5a6482;
+    --neutral-800: #1e2540;
+
+    /* ── Roles (usar estos en componentes nuevos) ── */
+    --color-bg:            var(--neutral-100);
+    --color-surface:       var(--neutral-0);
+    --color-surface-alt:   var(--neutral-50);
+    --color-text:          var(--neutral-800);
+    --color-text-muted:    var(--neutral-600);
+    --color-border:        var(--neutral-200);
+    --color-border-strong: var(--neutral-300);
+    --color-primary:       var(--brand-800);
+    --color-primary-hover: var(--brand-700);
+    --color-on-primary:    #ffffff;
+    --color-accent:        var(--brand-500);
+
+    /* ── Tipografía ── */
+    --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --text-xs:   11px;
+    --text-sm:   12px;
+    --text-base: 14px;
+    --text-md:   15px;
+    --text-lg:   17px;   /* título de cabecera de módulo */
+    --text-xl:   20px;
+    --text-2xl:  26px;   /* cifras de métricas */
+    --weight-regular:  400;
+    --weight-medium:   500;
+    --weight-semibold: 600;
+    --weight-bold:     700;
+    --leading-tight:  1.25;
+    --leading-normal: 1.5;
+
+    /* ── Espaciado (base 4 px) ── */
+    --space-1: 4px;   --space-2: 8px;   --space-3: 12px;  --space-4: 16px;
+    --space-5: 20px;  --space-6: 24px;  --space-8: 32px;  --space-10: 40px;
+
+    /* ── Radios ── */
+    --radius-sm:   6px;    /* insignias, chips, controles pequeños */
+    --radius-md:   10px;   /* botones, campos */
+    --radius-lg:   14px;   /* tarjetas */
+    --radius-xl:   18px;   /* contenedores de página, modales */
+    --radius-pill: 999px;
+
+    /* ── Sombras (tinte de marca) ── */
+    --shadow-xs: 0 1px 3px rgba(13,27,110,.07);
+    --shadow-sm: 0 2px 8px rgba(13,27,110,.09);
+    --shadow-md: 0 4px 16px rgba(13,27,110,.11);
+    --shadow-lg: 0 8px 28px rgba(13,27,110,.14);
+
+    /* ── Bordes ── */
+    --border-width: 1px;
+    /* (no se llama --border: index.css y StockForge ya usan ese nombre como color) */
+    --border-line:        var(--border-width) solid var(--color-border);
+    --border-line-strong: var(--border-width) solid var(--color-border-strong);
+
+    /* ── Controles (botones y campos) ── */
+    --control-h-sm: 32px;
+    --control-h:    40px;
+    --control-h-lg: 48px;   /* formularios de celular (Conteos, Recepción) */
+
+    /* ── Interacción ── */
+    --transition:        all .18s ease;
+    --hover-bg:          var(--neutral-50);
+    --pressed-scale:     .98;
+    --disabled-opacity:  .5;
+
+    /* ── Capas ── */
+    --z-header: 20;
+    --z-modal:  1000;
+    --z-toast:  99999;
+  }
 }
