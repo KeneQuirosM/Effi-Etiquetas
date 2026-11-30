@@ -50,7 +50,7 @@ const montarDecoracion = {
     luces.innerHTML = '<svg viewBox="0 0 264 20" preserveAspectRatio="none"><path d="M0 4 Q132 24 264 4" fill="none" stroke="rgba(244,196,96,.35)" stroke-width="1" vector-effect="non-scaling-stroke"/>' + bombillas + '</svg>';
     rail.prepend(luces);
 
-    // Mensaje discreto: en el pie del riel y junto al estado del encabezado
+    // Mensaje discreto, solo en el pie del riel
     const estrella = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 2l2.4 6.9H22l-6 4.6 2.3 7.1L12 16.3 5.7 20.6 8 13.5 2 8.9h7.6Z" fill="currentColor"/></svg>';
     const pie = rail.querySelector('.rail-pie');
     if (pie) {
@@ -58,13 +58,6 @@ const montarDecoracion = {
       msg.className = 'xmas-mensaje';
       msg.innerHTML = estrella + '<span>Feliz Navidad</span>';
       pie.prepend(msg);
-    }
-    const acc = document.getElementById('page-head-acc');
-    if (acc) {
-      const badge = document.createElement('span');
-      badge.className = 'ui-badge xmas-badge';
-      badge.innerHTML = estrella + '<span>Feliz Navidad</span>';
-      acc.prepend(badge);
     }
   },
 

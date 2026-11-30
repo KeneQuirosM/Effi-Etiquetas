@@ -156,7 +156,9 @@ test('Navidad: se monta una vez, no bloquea clics, respeta movimiento reducido y
   await expect(page.locator('body')).toHaveClass(/navidad/);
   for (const r of ['masiva', 'rotulo', 'conteos', 'generador']) await page.evaluate(r => { location.hash = '#/' + r; }, r);
   await expect(page.locator('#page-titulo')).toHaveText('Generador de etiquetas');
-  for (const sel of ['.xmas-snow', '.xmas-luces', '.xmas-mensaje', '.xmas-badge']) await expect(page.locator(sel)).toHaveCount(1);
+  for (const sel of ['.xmas-snow', '.xmas-luces', '.xmas-mensaje']) await expect(page.locator(sel)).toHaveCount(1);
+  // "Feliz Navidad" solo en el pie del riel, no repetido en el encabezado
+  await expect(page.locator('.xmas-badge')).toHaveCount(0);
   expect(await page.evaluate(() => ['.xmas-snow', '.xmas-luces'].map(s => getComputedStyle(document.querySelector(s)).pointerEvents))).toEqual(['none', 'none']);
   // Los enlaces del riel siguen recibiendo el clic aunque haya nieve encima
   await page.click('.rail a[data-ruta="masiva"]');

@@ -157,7 +157,7 @@
 button, input, select, textarea { font-family: inherit; }
 
 /* ── FOCO VISIBLE GLOBAL ────────────────────────────────
- * Un anillo de 3 px en todo control enfocado con teclado (:focus-visible: con
+ * Un anillo de 2 px (separado 2 px) en todo control enfocado con teclado (:focus-visible: con
  * mouse no aparece). Va con !important porque 24 reglas de los módulos
  * ponen outline:none con la misma especificidad y cargan después, y eso
  * dejaba campos y botones sin indicador de foco (WCAG 2.4.7).
@@ -165,11 +165,11 @@ button, input, select, textarea { font-family: inherit; }
  * ámbar sobre barras y paneles oscuros (ver --focus-ring más abajo).
  */
 :root { --focus-ring: #1e40af; }
-.sidebar, .app-header, .mk-header, body > header, .bulk-modal-header,
+.sidebar, .app-header, body > header, .bulk-modal-header,
 .rotulo-modal-header, .modal-header, #__notify_container { --focus-ring: #ffd54f; }
 
 :is(button, a, input, select, textarea, summary, [tabindex], [role="button"], [role="tab"]):focus-visible {
-  outline: 3px solid var(--focus-ring) !important;
+  outline: 2px solid var(--focus-ring) !important;
   outline-offset: 2px !important;
 }
 
@@ -190,7 +190,7 @@ button, input, select, textarea { font-family: inherit; }
    dibuja en la parte visible del interruptor */
 .switch-toggle:has(input:focus-visible) .switch-track,
 .scan-sound input:focus-visible + .scan-sound-track {
-  outline: 3px solid var(--focus-ring) !important;
+  outline: 2px solid var(--focus-ring) !important;
   outline-offset: 2px !important;
 }
 

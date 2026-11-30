@@ -734,7 +734,7 @@ function lockCoord(motivo) {
   const btn = document.getElementById('btn-coord-toggle');
   btn.classList.remove('active');
   document.getElementById('coord-icon').textContent = '';
-  document.getElementById('coord-label').textContent = 'Modo Coordinador';
+  document.getElementById('coord-label').textContent = 'Modo coordinador';
   document.getElementById('coord-panel').classList.remove('visible');
   if (motivo === 'inactividad') notify('Sesión cerrada por inactividad', 'warn', 8000);
   else notify('Sesión de coordinador cerrada');
@@ -2915,19 +2915,19 @@ async function saveGroupPrintToggle(value) {
  * se ve solo con sesión de coordinador Y el interruptor encendido).
  */
 const NAV_BOTONES = {
-  masiva:       { clave: 'mostrar_btn_masiva',       nombre: 'Impresión Masiva',        defecto: true },
-  almacen:      { clave: 'mostrar_btn_almacen',      nombre: 'Gestión de Almacén',      defecto: true },
-  devoluciones: { clave: 'mostrar_btn_devoluciones', nombre: 'Gestión de Devoluciones', defecto: false },
-  manifiestos:  { clave: 'mostrar_btn_manifiestos',  nombre: 'Gestión de Manifiestos',  defecto: true },
+  masiva:       { clave: 'mostrar_btn_masiva',       nombre: 'Impresión masiva',        defecto: true },
+  almacen:      { clave: 'mostrar_btn_almacen',      nombre: 'Gestión de almacén',      defecto: true },
+  devoluciones: { clave: 'mostrar_btn_devoluciones', nombre: 'Gestión de devoluciones', defecto: false },
+  manifiestos:  { clave: 'mostrar_btn_manifiestos',  nombre: 'Gestión de manifiestos',  defecto: true },
   rotulo:       { clave: 'mostrar_btn_rotulo',       nombre: 'Rótulo A4',               defecto: true },
   alistamiento: { clave: 'mostrar_btn_alistamiento', nombre: 'Alistamiento',            defecto: true },
   conteos:      { clave: 'mostrar_btn_conteos',      nombre: 'Conteos',                 defecto: true },
-  recepcion:    { clave: 'mostrar_btn_recepcion',    nombre: 'Recepción de Mercancía',  defecto: true },
-  cierre:       { clave: 'mostrar_btn_cierre',       nombre: 'Cierre de Bodega',        defecto: true },
+  recepcion:    { clave: 'mostrar_btn_recepcion',    nombre: 'Recepción de mercancía',  defecto: true },
+  cierre:       { clave: 'mostrar_btn_cierre',       nombre: 'Cierre de bodega',        defecto: true },
   trazabilidad: { clave: 'mostrar_btn_trazabilidad', nombre: 'Trazabilidad',            defecto: false },
   reporte:      { clave: 'mostrar_btn_reporte',      nombre: 'Reporte',                 defecto: true },
   // Público como Conteos (sin sesión); se puede ocultar en Configuración > Botones del menú
-  mercado:      { clave: 'mostrar_btn_mercado',      nombre: 'Mercado y Alistamiento',  defecto: true }
+  mercado:      { clave: 'mostrar_btn_mercado',      nombre: 'Mercado y alistamiento',  defecto: true }
 };
 const navButtonsVisibles = Object.fromEntries(Object.entries(NAV_BOTONES).map(([k, b]) => [k, b.defecto]));
 
@@ -3033,7 +3033,7 @@ function aplicarPerfil() {
     document.getElementById(`nav-btn-${k}`)?.classList.toggle('rol-oculto', conSesion && !puede(`nav-${k}`));
   });
   const badge = document.getElementById('coord-badge');
-  if (badge) badge.textContent = (conSesion && perfil ? ROL_NOMBRES[perfil.rol] : 'Administrador').toUpperCase();
+  if (badge) badge.textContent = (conSesion && perfil ? ROL_NOMBRES[perfil.rol] : 'Administrador');
   const saludo = document.getElementById('coord-saludo');
   if (saludo) {
     const nombre = conSesion && perfil?.nombre;
@@ -3090,8 +3090,8 @@ document.addEventListener('visibilitychange', refrescarPerfil);
 function permisosUI() {
   return [
     { titulo: 'Pestañas del panel', items: [
-      ['tab-add-item', 'Agregar Producto'], ['tab-add-tienda', 'Nueva Tienda'],
-      ['tab-manage', 'Gestionar Inventario'], ['tab-devol', 'Devoluciones'],
+      ['tab-add-item', 'Agregar producto'], ['tab-add-tienda', 'Nueva tienda'],
+      ['tab-manage', 'Gestionar inventario'], ['tab-devol', 'Devoluciones'],
       ['tab-conteos', 'Conteos'], ['tab-impresion', 'Impresión'], ['tab-recepciones', 'Recepciones'],
       ['tab-cierres', 'Cierres de bodega']
     ] },
@@ -3104,12 +3104,12 @@ function permisosUI() {
     ] },
     { titulo: 'Botones del menú lateral', items:
       Object.entries(NAV_BOTONES).map(([k, b]) => [`nav-${k}`, b.nombre]) },
-    { titulo: 'Mercado y Alistamiento', items: [
+    { titulo: 'Mercado y alistamiento', items: [
       ['mercado-gestion', 'Subir cortes, asignar y configurar']
     ] },
-    // Guardar en StockForge exige además "Nueva Tienda" y "Gestionar Inventario"
+    // Guardar en StockForge exige además "Nueva tienda" y "Gestionar inventario"
     // (el guardado crea tiendas y cambia la ubicación de los productos)
-    { titulo: 'Gestión de Almacén (StockForge)', items: [
+    { titulo: 'Gestión de almacén (StockForge)', items: [
       ['almacen-editar', 'Editar y guardar el almacén']
     ] }
   ];

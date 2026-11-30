@@ -7,7 +7,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="manifest" href="/icons/site.webmanifest" crossorigin="use-credentials">
-  <title>Comparativo de Manifiesto </title>
+  <title>Comparativo de manifiesto </title>
   <link rel="stylesheet" href="/shared/tokens.css">
 <link rel="stylesheet" href="/shared/componentes.css">
 <link rel="stylesheet" href="/shared/ds.css">
@@ -22,7 +22,7 @@
 <div id="noManifestadasModal" class="modal">
   <div class="modal-content">
     <div class="modal-header">
-      <h3>Guías No Manifestadas</h3>
+      <h3>Guías No manifestadas</h3>
       <button type="button" class="close" aria-label="Cerrar" onclick="cerrarModalNoManifestadas()">&times;</button>
     </div>
     <div class="modal-body">
@@ -41,7 +41,7 @@
 <div id="historialModal" class="modal">
   <div class="modal-content">
     <div class="modal-header">
-      <h3>Historial de Documentos</h3>
+      <h3>Historial de documentos</h3>
       <button type="button" class="close" aria-label="Cerrar" onclick="cerrarModalHistorial()">&times;</button>
     </div>
     <div class="modal-body">
@@ -71,7 +71,7 @@
 <div id="confirmModal" class="modal">
   <div class="modal-content" style="max-width: 400px;">
     <div class="modal-header">
-      <h3>Confirmar Eliminación</h3>
+      <h3>Confirmar eliminación</h3>
       <button type="button" class="close" aria-label="Cerrar" onclick="cerrarConfirmModal()">&times;</button>
     </div>
     <div class="modal-body">
@@ -95,7 +95,7 @@
 <div id="confirmExportModal" class="modal">
   <div class="modal-content" style="max-width: 420px;">
     <div class="modal-header">
-      <h3>Confirmar Generación de Reporte</h3>
+      <h3>Confirmar generación de reporte</h3>
       <button type="button" class="close" aria-label="Cerrar" onclick="cerrarConfirmExportModal()">&times;</button>
     </div>
     <div class="modal-body">
@@ -119,7 +119,7 @@
 <div id="repetidasModal" class="modal">
   <div class="modal-content">
     <div class="modal-header">
-      <h3>Guías Repetidas</h3>
+      <h3>Guías repetidas</h3>
       <button type="button" class="close" aria-label="Cerrar" onclick="cerrarModalRepetidas()">&times;</button>
     </div>
     <div class="modal-body">
@@ -138,7 +138,7 @@
 <div id="faltantesModal" class="modal">
   <div class="modal-content">
     <div class="modal-header">
-      <h3>Guías Faltantes</h3>
+      <h3>Guías faltantes</h3>
       <button type="button" class="close" aria-label="Cerrar" onclick="this.closest('.modal').style.display='none'">&times;</button>
     </div>
     <div class="modal-body">
@@ -190,7 +190,7 @@
     <section class="dashboard-section" role="main">
       <div class="section-header">
         <i class="fas fa-chart-line"></i>
-        <h2>Panel de Control - Comparativo de Manifiesto</h2>
+        <h2>Panel de control - Comparativo de Manifiesto</h2>
       </div>
 
       <div class="dashboard-content">
@@ -233,7 +233,7 @@
           <div class="input-group">
             <label for="fileInput">
               <i class="fas fa-file-excel"></i>
-              Cargar Manifiesto (.xls/.xlsx)
+              Cargar manifiesto (.xls/.xlsx)
             </label>
             <div class="file-input-container">
               <input
@@ -254,7 +254,7 @@
           <div class="input-group">
             <label for="scanInput">
               <i class="fas fa-barcode"></i>
-              Escanear Guía
+              Escanear guía
             </label>
             <div class="scan-field" id="scanField">
               <input type="text" id="scanInput" placeholder="Escanea aquí..." onkeydown="onScanEnter(event)" />
@@ -290,7 +290,7 @@
             <div class="metric-icon"><i class="fas fa-clipboard-list"></i></div>
             <div class="metric-content">
               <div class="metric-value" id="dashTotal">0</div>
-              <div class="metric-label">Total en Manifiesto</div>
+              <div class="metric-label">Total en manifiesto</div>
             </div>
           </div>
           <div class="metric-card correct">
@@ -318,7 +318,7 @@
             <div class="metric-icon"><i class="fas fa-times-circle"></i></div>
             <div class="metric-content">
               <div class="metric-value" id="dashNoManif">0</div>
-              <div class="metric-label">No Manifestadas</div>
+              <div class="metric-label">No manifestadas</div>
             </div>
           </button>
         </div>
@@ -326,7 +326,7 @@
         <!-- Barra de progreso -->
         <div class="progress-container">
           <div class="progress-header">
-            <div class="progress-title">Progreso de Escaneo</div>
+            <div class="progress-title">Progreso de escaneo</div>
             <div class="progress-percentage" id="progressPercentage">0%</div>
           </div>
           <div class="progress-bar">
@@ -370,9 +370,9 @@
               <thead>
                 <tr>
                   <th>#</th>
-                  <th>Número de Guía</th>
+                  <th>Número de guía</th>
                   <th>Estado</th>
-                  <th>Hora Escaneo</th>
+                  <th>Hora de escaneo</th>
                   <th style="text-align:center;">Observaciones</th>
                 </tr>
               </thead>
@@ -389,10 +389,10 @@
 
         <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;">
           <button class="action-btn primary" onclick="openComparativoWindow()">
-            <i class="fas fa-eye"></i> Ver Reporte Comparativo
+            <i class="fas fa-eye"></i> Ver reporte comparativo
           </button>
           <button class="action-btn" onclick="abrirModalHistorial()">
-            <i class="fas fa-history"></i> Ver Historial
+            <i class="fas fa-history"></i> Ver historial
           </button>
         </div>
 

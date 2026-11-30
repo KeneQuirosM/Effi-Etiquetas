@@ -16,9 +16,9 @@
 }
 
 :root {
-  /* Radios, sombras, transición y fuentes: shared/tokens.css (aquí solo alias) */    
+  /* Radios, sombras, transición y fuentes: shared/tokens.css (aquí solo alias) */
 
-  --font: var(--font-sans); 
+  --font: var(--font-sans);
 }
 
 /* ── BASE ── */
@@ -138,7 +138,7 @@ input[type="text"]::placeholder { color: var(--neutral-400); }
 /* Selects Empleado / Transportadora: apariencia unificada con chevron propio */
 /* Campo estándar de la suite: 40 px, radio 10 */
 .input-row-3 select {
-  
+
   padding: 0 36px 0 12px;
   border: 1px solid #cfd4e0;
   border-radius: var(--radius-md);
@@ -156,7 +156,7 @@ input[type="text"]::placeholder { color: var(--neutral-400); }
 .input-row-3 select:focus { border-color: var(--brand-500); }
 /* Mensajero: misma altura y borde que los selects de la fila */
 .input-row-3 input[type="text"] {
-  
+
   padding: 0 12px;
   border: 1px solid #cfd4e0;
   border-radius: var(--radius-md);
@@ -200,8 +200,6 @@ input[type="text"]::placeholder { color: var(--neutral-400); }
 
 .file-input-button:hover {
   background: var(--brand-700);
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-sm);
 }
 
 .file-input-label {
@@ -247,7 +245,7 @@ input[type="text"]::placeholder { color: var(--neutral-400); }
   overflow: hidden;
 }
 
-.metric-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); }
+.metric-card:hover { }
 
 /* Solo tres colores con significado; Total y Repetidas van en neutro */
 .metric-card.total,
@@ -275,7 +273,7 @@ input[type="text"]::placeholder { color: var(--neutral-400); }
 
 .metric-label {
   margin-top: 4px;
-  font-size: 11.5px;
+  font-size: 12px;
   opacity: .85;
   font-weight: 400;
   line-height: 1.3;
@@ -348,7 +346,7 @@ input[type="text"]::placeholder { color: var(--neutral-400); }
   padding: 11px 22px;
   border: 1.5px solid var(--neutral-200);
   border-radius: var(--radius-md);
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 500;
   font-family: var(--font);
   cursor: pointer;
@@ -361,8 +359,6 @@ input[type="text"]::placeholder { color: var(--neutral-400); }
 .action-btn:hover {
   background: var(--neutral-50);
   border-color: var(--neutral-400);
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-sm);
 }
 
 .action-btn.primary {
@@ -486,7 +482,7 @@ input[type="text"]::placeholder { color: var(--neutral-400); }
   color: var(--brand-800);
   border: 1px solid var(--brand-100);
   border-radius: 99px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -508,7 +504,6 @@ input[type="text"]::placeholder { color: var(--neutral-400); }
 }
 .btn-copy:hover {
   background: var(--brand-100);
-  transform: translateY(-1px);
 }
 
 /* ── LISTAS EN MODALES ── */
@@ -576,10 +571,10 @@ input[type="text"]::placeholder { color: var(--neutral-400); }
 }
 
 .btn-marcar  { background: var(--success-mid); color: white; }
-.btn-marcar:hover  { background: #1b5e20; transform: translateY(-1px); }
+.btn-marcar:hover  { background: #1b5e20; }
 
 .btn-eliminar { background: var(--danger-mid); color: white; }
-.btn-eliminar:hover { background: #7f0000; transform: translateY(-1px); }
+.btn-eliminar:hover { background: #7f0000; }
 
 .btn-action.secondary { background: var(--neutral-600); color: white; }
 .btn-action.secondary:hover { background: var(--neutral-800); }
@@ -607,7 +602,7 @@ input[type="text"]::placeholder { color: var(--neutral-400); }
   color: var(--brand-800);
   line-height: 1;
 }
-.stat-label { font-size: 11px; color: var(--neutral-400); margin-top: 2px; }
+.stat-label { font-size: 12px; color: var(--neutral-400); margin-top: 2px; }
 
 .btn-clear {
   margin-left: auto;
@@ -617,7 +612,7 @@ input[type="text"]::placeholder { color: var(--neutral-400); }
   border: 1px solid #f5c2ce;
   border-radius: var(--radius-md);
   cursor: pointer;
-  font-size: 12.5px;
+  font-size: 13px;
   font-family: var(--font);
   font-weight: 500;
   transition: var(--transition);
@@ -648,15 +643,15 @@ input[type="text"]::placeholder { color: var(--neutral-400); }
 .historial-tipo {
   padding: 2px 8px;
   border-radius: 99px;
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 .historial-tipo.comparativo { background: var(--success-bg); color: var(--success-text); }
 .historial-tipo.guia        { background: var(--warning-bg); color: var(--warning-text); }
 .historial-tipo.manifiesto  { background: var(--brand-50);   color: var(--brand-800); }
 
-.historial-fecha { font-size: 11px; color: var(--neutral-400); }
-.historial-nombre { font-weight: 600; color: var(--neutral-800); margin-bottom: 4px; font-size: 13.5px; }
+.historial-fecha { font-size: 12px; color: var(--neutral-400); }
+.historial-nombre { font-weight: 600; color: var(--neutral-800); margin-bottom: 4px; font-size: 14px; }
 .historial-datos  { font-size: 12px; color: var(--neutral-600); line-height: 1.4; }
 
 /* ── TOAST NOTIFICATIONS ── */
@@ -770,7 +765,7 @@ input[type="text"]::placeholder { color: var(--neutral-400); }
     .guias-table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 13.5px;
+      font-size: 14px;
       background: white;
     }
     .guias-table thead th {
@@ -779,8 +774,6 @@ input[type="text"]::placeholder { color: var(--neutral-400); }
       padding: 12px 14px;
       text-align: left;
       font-size: 12px;
-      text-transform: uppercase;
-      letter-spacing: .5px;
       white-space: nowrap;
     }
     .guias-table tbody tr {
@@ -837,7 +830,7 @@ input[type="text"]::placeholder { color: var(--neutral-400); }
       padding: 6px 10px;
       border: 1.5px solid #dde3f0;
       border-radius: 6px;
-      font-size: 12.5px;
+      font-size: 13px;
       font-weight: 600;
       font-family: var(--font);
       cursor: pointer;
@@ -873,7 +866,6 @@ input[type="text"]::placeholder { color: var(--neutral-400); }
     }
     .btn-exportar-excel:hover {
       transform: none;
-      box-shadow: none;
       background: var(--success-text);
     }
 
@@ -1152,7 +1144,7 @@ input[type="text"]::placeholder { color: var(--neutral-400); }
   color: var(--ds-on-surface);
   box-shadow: none;
 }
-.metric-card:hover { transform: none; box-shadow: none; border-color: var(--ds-outline); }
+.metric-card:hover { transform: none; border-color: var(--ds-outline); }
 .metric-value { font-family: var(--font-mono); font-size: 28px; line-height: 32px; font-weight: 700; letter-spacing: .5px; font-variant-numeric: tabular-nums; }
 .metric-label { font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: .2px; color: var(--ds-on-surface-variant); opacity: 1; }
 .metric-card.total .metric-icon { color: var(--ds-primary); }

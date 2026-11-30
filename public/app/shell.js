@@ -14,7 +14,7 @@ const $ = id => document.getElementById(id);
 // ── Registro de rutas ─────────────────────────────────────────────────────
 const RUTAS = {
   generador: { titulo: 'Generador de etiquetas', sub: 'Configura el rótulo y valida la vista previa antes de imprimir.', movil: 'Etiquetas · Bodega' },
-  masiva: { titulo: 'Impresión Masiva', sub: 'Elige una tienda y cuántas etiquetas imprimir de cada producto.', movil: 'Impresión masiva' },
+  masiva: { titulo: 'Impresión masiva', sub: 'Elige una tienda y cuántas etiquetas imprimir de cada producto.', movil: 'Impresión masiva' },
   rotulo: { titulo: 'Rótulo A4', sub: 'Diseña e imprime rótulos de estantería en hoja Carta o A4.', movil: 'Rótulo A4' },
   panel: { titulo: 'Panel de coordinador', sub: 'Inventario, configuración, usuarios y seguimiento de la bodega.', movil: 'Panel de coordinador' },
   ...Object.fromEntries(Object.entries(MODULOS).map(([k, m]) => [k, { titulo: m.titulo, sub: m.sub, movil: m.movil || m.titulo, modulo: true }])),

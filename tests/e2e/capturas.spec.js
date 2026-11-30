@@ -15,16 +15,31 @@ for (const a of ANCHOS) {
     test(`captura ${r} ${a.n}`, async ({ page }) => {
       await prepararPagina(page, { config: { ...CONFIG, mostrar_btn_devoluciones: 'true', mostrar_btn_trazabilidad: 'true', ...(process.env.E2E_TEMA ? { decoracion_tema: process.env.E2E_TEMA } : {}) } });
       await conCDNSimulados(page);
+      // Mercado con corte: la biblioteca real de Excel (copia local del devDependency, sin red)
+      if (r.startsWith('mercado-') && r !== 'mercado-quien') {
+        await page.route(/^https:\/\/cdn\.sheetjs\.com\//, route => route.fulfill({ contentType: 'text/javascript', path: 'node_modules/xlsx/dist/xlsx.full.min.js' }));
+      }
       await page.addInitScript(() => localStorage.setItem('effi_mercado_quien_v1', 'Persona Uno'));
       if (r.startsWith('panel') || r === 'reporte' || process.env.E2E_SESION) await conSesion(page);
       await page.setViewportSize({ width: a.w, height: a.h });
-      await page.goto('/#/' + (['login', 'menu', 'estados'].includes(r) ? 'generador' : r));
+      await page.goto('/#/' + (['login', 'menu', 'estados'].includes(r) ? 'generador' : r.startsWith('mercado-') ? 'mercado' : r));
       await page.waitForFunction(() => document.querySelectorAll('#select-tienda option').length > 1);
       if (r === 'generador') {
         await page.evaluate(() => { const s = document.getElementById('select-tienda'); s.value = '1'; s.dispatchEvent(new Event('change')); const p = document.getElementById('select-producto'); p.value = '4829'; p.dispatchEvent(new Event('change')); });
       }
       if (r === 'masiva') {
         await page.evaluate(() => { const s = document.getElementById('bulk-select-tienda'); s.value = s.options[1].value; s.dispatchEvent(new Event('change')); });
+      }
+      // Mercado con un corte cargado (fixture anonimizado) y la pestaña pedida: mercado-corte, mercado-asignacion, mercado-persona, mercado-quien
+      if (r.startsWith('mercado-')) {
+        const vista = r.slice(8);
+        if (vista === 'quien') {
+          await page.click('#btn-quien');
+        } else {
+          await page.setInputFiles('#file-corte', 'tests/fixtures/CORTE041102.xlsx');
+          await page.waitForSelector('#corte-contenido:not([hidden])', { timeout: 15000 });
+          if (vista !== 'corte') await page.click(`.mk-tab[data-tab="${vista}"]`);
+        }
       }
       if (r === 'login') await page.click('#btn-coord-toggle');
       if (r === 'menu' && a.w < 1024) await page.click('#topbar-menu');
