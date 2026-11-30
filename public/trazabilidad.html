@@ -451,6 +451,10 @@ tbody tr.row-warn:hover td { background: var(--warning-bg); filter: brightness(.
   th { background: #f4f2fc; color: #1a1b22; font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: .2px; text-transform: none; border-bottom: 1px solid #c4c5d5; }
   th[data-key]:hover { background: #e8e7f1; }
 }
+
+/* Refinamiento: zonas de carga más compactas y sin ícono decorativo grande */
+.dropzone { padding: 16px 14px; border-width: 1.5px; border-color: #c4c5d5; background: #ffffff; }
+.dropzone > .dropzone-icon { display: none; }
 </style>
 </head>
 <body>
@@ -745,7 +749,7 @@ tbody tr.row-warn:hover td { background: var(--warning-bg); filter: brightness(.
                 <span class="log-head-lbl">Auditoría</span>
             </div>
             <div class="log-body">
-                <div id="logEntries" style="font-family:var(--mono);font-size:12px;color:rgba(255,255,255,.78);">
+                <div id="logEntries" style="font-family:var(--mono);font-size:12px;color:#444653;">
                     Sin registros
                 </div>
             </div>

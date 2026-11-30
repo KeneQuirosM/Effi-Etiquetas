@@ -1169,3 +1169,36 @@ input[type="text"]::placeholder { color: var(--neutral-400); }
   }
 
 }
+
+/* ══ Refinamiento: métricas en una franja compacta y progreso sin tarjeta ══
+   Una sola superficie con los contadores en línea (sin íconos decorativos ni
+   tarjetas por cifra); el bloque de entrada en blanco, sin doble caja. */
+.metrics-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 0;
+  background: var(--ds-surface-container-lowest); border: 1px solid var(--ds-outline-variant); border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.metric-card, .metric-card.total, .metric-card.correct, .metric-card.warning, .metric-card.repeat, .metric-card.danger {
+  border: 0 !important; border-radius: 0 !important; background: transparent !important;
+  padding: 10px 16px !important; gap: 0 !important; flex-direction: column !important; align-items: flex-start !important; text-align: left !important;
+}
+.metric-card + .metric-card { border-left: 1px solid var(--ds-surface-container-high) !important; }
+.metric-icon { display: none !important; }
+.metric-value { font-size: 20px !important; line-height: 24px !important; }
+.metric-label { font-size: 12px; }
+.progress-container { background: none !important; border: 0 !important; box-shadow: none !important; padding: 4px 0 0 !important; }
+.progress-header { margin-bottom: 6px; }
+.progress-title { font-size: 13px; font-weight: 500; color: var(--ds-on-surface-variant); }
+.progress-percentage { font-size: 16px !important; }
+.progress-bar { height: 6px; }
+.input-card { background: var(--ds-surface-container-lowest); border-color: var(--ds-outline-variant); }
+@media (max-width: 480px) {
+  .metrics-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .metric-card { padding: 8px 10px !important; }
+  .metric-card:nth-child(4) { border-left: 0 !important; }
+  .metric-card:nth-child(n+4) { border-top: 1px solid var(--ds-surface-container-high) !important; }
+}
+@media (max-width: 480px) {
+  /* 5 cifras: 3 arriba y 2 abajo, sin que la última ocupe toda la fila */
+  .metric-card:last-child:nth-child(odd) { grid-column: auto; }
+}

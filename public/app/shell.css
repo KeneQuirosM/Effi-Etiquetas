@@ -428,3 +428,97 @@ body.app:is([data-ruta="manifiestos"], [data-ruta="almacen"], [data-ruta="trazab
   #coord-panel { padding: 0 16px 16px; }
   .coord-tabs { margin: 0 -16px 16px; }
 }
+
+/* ══ REFINAMIENTO: menos elementos, más claridad ══════════════════════════
+ * Un solo título por pantalla, sin subtítulos que expliquen lo evidente ni
+ * la insignia "Sistema activo" (el estado ya está en el pie del riel; aquí
+ * solo aparece si hay un problema). Espaciados más compactos. */
+.page-head { min-height: 56px; padding: 12px 24px; }
+.page-sub:empty { display: none; }
+.page-titulo { font-size: 22px; line-height: 28px; }
+#estado-sistema.ui-badge-exito { display: none; }
+.vistas { padding: 24px; }
+@media screen and (max-width: 1023px) {
+  .page-head { padding: 12px 12px 8px; }
+  .page-titulo { font-size: 20px; line-height: 26px; }
+  .vistas { padding: 12px; }
+  /* En celular el título ya está en la barra superior */
+  body.app:not([data-ruta="panel"]) .page-head { display: none; }
+}
+.topbar-sub:empty { display: none; }
+@media screen and (max-width: 1023px) {
+  .topbar { min-height: 56px; padding: 8px 12px; }
+  .topbar-nombre { font-size: 20px; line-height: 24px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .topbar-estado.ui-badge-exito { display: none; }
+}
+
+/* ── Impresión masiva: una barra (tienda, búsqueda a todo el ancho, imprimir),
+   contadores en línea y la lista como protagonista ── */
+.masiva { gap: 0; }
+.masiva-barra { display: grid; grid-template-columns: minmax(200px, 280px) minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.masiva-barra .ui-select, .masiva-barra .ui-input { min-height: 40px; }
+.masiva-barra .bulk-search { width: auto; max-width: none; }
+.masiva-barra #bulk-print-btn { min-height: 40px; min-width: 128px; }
+.vista[data-vista="masiva"] .masiva-resumen {
+  display: flex; align-items: center; gap: 4px; padding: 8px 0; margin: 0; border: 0; background: none;
+  font-size: 13px; color: var(--ds-on-surface-variant);
+}
+.vista[data-vista="masiva"] .masiva-resumen > span:first-child { margin-right: auto; font-variant-numeric: tabular-nums; }
+.masiva-lista { border: 1px solid var(--ds-outline-variant); border-radius: var(--radius-lg); background: var(--ds-surface-container-lowest); overflow: hidden; }
+.vista[data-vista="masiva"] .masiva-cab { padding: 8px 16px; grid-template-columns: 88px minmax(0, 1fr) 128px; }
+.vista[data-vista="masiva"] .bulk-item { min-height: 48px; padding: 6px 16px; grid-template-columns: 88px minmax(0, 1fr) 128px; }
+.vista[data-vista="masiva"] .bulk-item:last-child { border-bottom: 0; }
+.vista[data-vista="masiva"] .bulk-qty-btn { width: 32px; height: 32px; }
+.vista[data-vista="masiva"] .bulk-qty-input { height: 32px; width: 40px; }
+@media screen and (max-width: 767px) {
+  .masiva-barra { grid-template-columns: minmax(0, 1fr); }
+  /* Imprimir siempre a mano, en una barra fija abajo */
+  .masiva-barra #bulk-print-btn {
+    position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 25; min-height: 48px;
+    box-shadow: 0 4px 16px rgba(0, 40, 142, .25);
+  }
+  .vista[data-vista="masiva"] { padding-bottom: 72px; }
+  .vista[data-vista="masiva"] .masiva-cab, .vista[data-vista="masiva"] .bulk-item { grid-template-columns: 56px minmax(0, 1fr) auto; gap: 8px; padding-left: 12px; padding-right: 12px; }
+}
+.masiva-barra #bulk-print-btn { min-height: 40px; }
+@media screen and (max-width: 767px) { .masiva-barra #bulk-print-btn { min-height: 48px; } }
+
+/* ── Generador: sin encabezado de tarjeta ni divisores, formatos compactos,
+   vista previa sin píldoras ── */
+.gen-form-cab { display: none; }
+.gen-form { gap: 16px; padding: 20px; }
+.gen-accion { border-top: 0; padding-top: 4px; }
+.ui-radio-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ui-radio-card { min-height: 44px; flex-direction: row; align-items: center; gap: 8px; padding: 8px 12px; }
+.ui-radio-card .rc-sub, .ui-radio-card .rc-dot { display: none; }
+.ui-radio-card .rc-titulo { margin: 0; font-size: 14px; }
+.gen-escenario { padding: 24px; gap: 16px; }
+.gen-escenario-cab { justify-content: flex-start; }
+.gen-escenario-tit .ui-title { display: none; }
+#gen-formato-pill { display: none; }
+.gen-escenario-tit .ui-pill-mono { border: 0; background: none; padding: 0; font-size: 12px; color: var(--ds-on-surface-variant); }
+.gen-grid { gap: 24px; }
+
+/* ── Rótulo: grupos como secciones con título pequeño, sin cajas ── */
+.vista[data-vista="rotulo"] .rotulo-grupo { border: 0; border-radius: 0; padding: 0; gap: 10px; }
+.vista[data-vista="rotulo"] .rotulo-grupo + .rotulo-grupo { padding-top: 16px; border-top: 1px solid var(--ds-surface-container-high); }
+.vista[data-vista="rotulo"] .rotulo-grupo legend { float: left; width: 100%; padding: 0 0 4px; font-size: 13px; color: var(--ds-on-surface-variant); }
+.vista[data-vista="rotulo"] .rotulo-col-controles { padding: 20px; gap: 16px; }
+.vista[data-vista="rotulo"] .rotulo-col-preview { padding: 24px; gap: 16px; }
+.vista[data-vista="rotulo"] .rotulo-slider-principal { border: 0; background: none; padding: 0; }
+.vista[data-vista="rotulo"] .rotulo-escenario-cab .ui-title { font-size: 13px; color: var(--ds-on-surface-variant); font-weight: 500; }
+.vista[data-vista="rotulo"] .rotulo-escenario-cab .ui-pill-mono { border: 0; background: none; padding: 0; color: var(--ds-on-surface-variant); }
+
+/* ── Panel de coordinador: sin tarjeta exterior; las pestañas son la cabecera ── */
+.vista[data-vista="panel"] #coord-panel { background: none; border: 0; border-radius: 0; padding: 0; }
+.vista[data-vista="panel"] .coord-tabs { margin: 0 0 20px; padding: 0; }
+@media screen and (max-width: 640px) {
+  .vista[data-vista="panel"] #coord-panel { padding: 0; }
+  .vista[data-vista="panel"] .coord-tabs { margin: 0 -12px 16px; padding: 0 4px; }
+}
+.vista[data-vista="rotulo"] .rotulo-col-preview { top: 80px; }
+@media screen and (max-width: 1023px) {
+  /* Panel en celular: el título ya está en la barra superior; queda solo el saludo */
+  body.app[data-ruta="panel"] .page-titulo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  body.app[data-ruta="panel"] .page-head { min-height: 0; padding: 8px 12px 0; border-bottom: 0; }
+}

@@ -293,45 +293,28 @@
       <section class="vista" data-vista="masiva" id="vista-masiva" hidden>
 <div id="bulk-overlay">
   <div class="masiva">
-    <div class="masiva-top">
-      <div class="ui-kpi">
-        <div><div class="ui-kpi-label">Productos en lote</div><div class="ui-kpi-valor" id="bulk-kpi-prod">0</div></div>
-        <span class="ui-kpi-ico" data-icono="layers"></span>
+    <div class="masiva-barra">
+      <select class="ui-select bulk-tienda-select" id="bulk-select-tienda" aria-label="Tienda para impresión masiva" onchange="renderBulkList()">
+        <option value="">-- Selecciona una tienda --</option>
+      </select>
+      <div class="bulk-search ui-input-icono">
+        <span data-icono="search"></span>
+        <input type="search" id="bulk-search" class="ui-input" placeholder="Buscar por nombre o ID" autocomplete="off" aria-label="Buscar producto por nombre o ID" oninput="filterBulkList()" disabled>
       </div>
-      <div class="ui-kpi">
-        <div><div class="ui-kpi-label">Total etiquetas</div><div class="ui-kpi-valor primario" id="bulk-kpi-etq">0</div></div>
-        <span class="ui-kpi-ico" data-icono="confirmation_number"></span>
-      </div>
-      <div class="ui-card masiva-acciones">
-        <select class="ui-select bulk-tienda-select" id="bulk-select-tienda" aria-label="Tienda para impresión masiva" onchange="renderBulkList()">
-          <option value="">-- Selecciona una tienda --</option>
-        </select>
-        <button class="ui-btn ui-btn-primary" id="bulk-print-btn" onclick="printBulk()" disabled>Imprimir</button>
-      </div>
+      <button class="ui-btn ui-btn-primary" id="bulk-print-btn" onclick="printBulk()" disabled>Imprimir</button>
     </div>
-
-    <section class="ui-card masiva-cola" aria-labelledby="masiva-cola-titulo">
-      <header class="ui-card-head">
-        <div class="masiva-cola-tit">
-          <h2 id="masiva-cola-titulo">Cola de impresión por tienda</h2>
-          <span class="ui-badge" id="bulk-tienda-badge" hidden></span>
-        </div>
-        <div class="bulk-search ui-input-icono">
-          <span data-icono="search"></span>
-          <input type="search" id="bulk-search" class="ui-input" placeholder="Filtrar SKU o producto..." autocomplete="off" aria-label="Buscar producto por nombre o ID" oninput="filterBulkList()" disabled>
-        </div>
-      </header>
-      <div class="bulk-actions-bar">
-        <span id="bulk-selected-count">0 productos · 0 etiquetas</span>
-        <button class="ui-btn ui-btn-sm" onclick="bulkSelectAll()">Todos ×1</button>
-        <button class="ui-btn ui-btn-sm ui-btn-ghost" onclick="bulkSelectNone()">Limpiar</button>
-      </div>
-      <div class="masiva-cab" aria-hidden="true"><span>ID / SKU</span><span>Producto</span><span>Copias</span></div>
+    <div class="masiva-resumen bulk-actions-bar">
+      <span id="bulk-selected-count" aria-live="polite">0 productos · 0 etiquetas</span>
+      <span class="sr-only bulk-count" id="bulk-footer-count" aria-live="polite">Selecciona productos para imprimir</span>
+      <button class="ui-btn ui-btn-sm ui-btn-ghost" onclick="bulkSelectAll()">Todos ×1</button>
+      <button class="ui-btn ui-btn-sm ui-btn-ghost" onclick="bulkSelectNone()">Limpiar</button>
+    </div>
+    <div class="masiva-lista">
+      <div class="masiva-cab" aria-hidden="true"><span>ID</span><span>Producto</span><span>Copias</span></div>
       <div class="bulk-list" id="bulk-list">
         <div class="bulk-item"><span style="color:var(--muted)">Selecciona una tienda primero</span></div>
       </div>
-      <footer class="masiva-pie"><span class="bulk-count" id="bulk-footer-count">Selecciona productos para imprimir</span></footer>
-    </section>
+    </div>
   </div>
 </div>
       </section>

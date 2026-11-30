@@ -43,17 +43,9 @@ envolver('loadData', () => bus.emit('inventario:actualizado'));
 envolver('showOfflineBanner', () => pintarConexion(false));
 envolver('hideOfflineBanner', () => pintarConexion(true));
 envolver('updateBulkCount', () => {
-  let n = 0, m = 0;
-  try { bulkQty.forEach(q => { if (q > 0) { n++; m += q; } }); } catch {}
-  $('bulk-kpi-prod').textContent = `${n} ${n === 1 ? 'SKU' : 'SKUs'}`;
-  $('bulk-kpi-etq').textContent = String(m);
   document.querySelectorAll('#bulk-list .bulk-item[data-id]').forEach(row => {
     try { row.classList.toggle('con-cantidad', (bulkQty.get(row.dataset.id) || 0) > 0); } catch {}
   });
-  const sel = $('bulk-select-tienda');
-  const badge = $('bulk-tienda-badge');
-  badge.hidden = !sel.value;
-  badge.textContent = sel.value ? sel.options[sel.selectedIndex].text : '';
 });
 envolver('rotuloActualizar', () => {
   try {
@@ -191,8 +183,11 @@ let primera = true;
 function pintarRuta(destino) {
   const r = RUTAS[destino.ruta];
   $('page-titulo').textContent = r.titulo;
-  $('page-sub').textContent = destino.ruta === 'panel' && $('coord-saludo')?.textContent ? $('coord-saludo').textContent : r.sub;
-  $('topbar-sub').textContent = r.movil;
+  // Sin subtítulos que expliquen lo evidente: solo el saludo del panel, que es un dato
+  $('page-sub').textContent = destino.ruta === 'panel' ? ($('coord-saludo')?.textContent || '') : '';
+  // Celular: la barra superior muestra el nombre de la pantalla (la marca ya está en el menú)
+  document.querySelector('.topbar-nombre').textContent = r.titulo;
+  $('topbar-sub').textContent = '';
   document.title = `${r.titulo} · Efficommerce`;
   document.body.dataset.ruta = destino.ruta;
   document.querySelectorAll('.rail .ui-nav-item').forEach(a => {
@@ -280,7 +275,7 @@ function pintarSesion() {
   const rol = ($('coord-badge')?.textContent || '').trim();
   $('rail-estado-sesion').hidden = !on;
   $('rail-usuario').textContent = on ? [saludo, rol && rol.charAt(0) + rol.slice(1).toLowerCase()].filter(Boolean).join(' · ') || 'Coordinador' : '';
-  if (router.actual?.ruta === 'panel') $('page-sub').textContent = on && $('coord-saludo')?.textContent ? $('coord-saludo').textContent : RUTAS.panel.sub;
+  if (router.actual?.ruta === 'panel') $('page-sub').textContent = on ? ($('coord-saludo')?.textContent || '') : '';
 }
 new MutationObserver(() => {
   pintarSesion();

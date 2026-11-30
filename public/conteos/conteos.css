@@ -269,3 +269,6 @@ body {
 .error-guardar { border-color: var(--danger-border); background: var(--danger-bg); gap: 8px; }
 .error-guardar p { font-size: 14px; color: var(--danger-text); overflow-wrap: anywhere; }
 .error-guardar .hint { color: var(--neutral-800); }
+
+/* Refinamiento: los grupos de campos se separan por borde, sin sombra */
+.card { box-shadow: none; }

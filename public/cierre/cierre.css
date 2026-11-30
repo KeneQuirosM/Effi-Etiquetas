@@ -589,3 +589,6 @@ body {
 /* Textos largos (p. ej. "Televisores apagados/desconectados") no empujan los botones fuera de la fila */
 .item-texto { min-width: 0; overflow-wrap: anywhere; }
 .item .seg { flex-shrink: 0; }
+
+/* Refinamiento: los grupos de campos se separan por borde, sin sombra */
+.card { box-shadow: none; }
