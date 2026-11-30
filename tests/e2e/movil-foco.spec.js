@@ -60,18 +60,49 @@ test.describe('celular (táctil)', () => {
   });
 });
 
-for (const r of ['manifiestos', 'almacen', 'trazabilidad']) {
-  test(`${r}: un solo desplazamiento (la página no se desplaza, el iframe ocupa el alto)`, async ({ page }) => {
+for (const [r, contenedor] of [
+  ['manifiestos', '.guias-table-wrapper'],
+  ['almacen', '.vp'],
+  ['trazabilidad', 'html'],
+]) {
+  test(`${r}: barra fina y desplazamiento dentro del iframe`, async ({ page }) => {
     await preparar(page);
-    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/#/' + r);
-    await page.waitForTimeout(1200);
-    const m = await page.evaluate(() => {
-      const f = document.querySelector('.vista:not([hidden]) iframe').getBoundingClientRect();
-      return { pagina: document.documentElement.scrollHeight, alto: innerHeight, fondo: Math.round(f.bottom) };
-    });
-    expect(m.pagina).toBeLessThanOrEqual(m.alto);
-    expect(m.fondo).toBeGreaterThan(m.alto - 40);
+    const iframe = page.locator('.vista:not([hidden]) iframe');
+    const frame = iframe.contentFrame();
+    await expect(frame.locator('html')).toHaveClass(/effi-incrustado/);
+    for (const [width, height] of [[390, 844], [1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      const m = await iframe.evaluate(f => ({
+        pagina: document.documentElement.scrollHeight,
+        alto: innerHeight,
+        fondo: Math.round(f.getBoundingClientRect().bottom),
+      }));
+      expect(m.pagina).toBeLessThanOrEqual(m.alto);
+      expect(m.fondo).toBeGreaterThan(m.alto - 40);
+      await expect(frame.locator('html')).toHaveCSS('scrollbar-width', 'thin');
+      await expect(frame.locator(contenedor).first()).toHaveCSS('scrollbar-width', 'thin');
+    }
+    if (r === 'manifiestos') {
+      const documento = frame.locator('html');
+      await documento.evaluate(html => {
+        const bloque = html.ownerDocument.createElement('div');
+        bloque.style.height = '1200px';
+        html.ownerDocument.body.append(bloque);
+      });
+      await iframe.hover({ position: { x: 20, y: 20 } });
+      await page.mouse.wheel(0, 450);
+      await expect.poll(() => documento.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+      await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+      await documento.evaluate(el => {
+        el.scrollTop = 0;
+        el.ownerDocument.activeElement.blur();
+        el.ownerDocument.defaultView.focus();
+      });
+      await page.keyboard.press('PageDown');
+      await expect.poll(() => documento.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+      await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+    }
   });
 }
 

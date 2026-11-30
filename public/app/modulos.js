@@ -36,6 +36,19 @@ export function vistaModulo(id) {
 
 // Estilo que el shell pone dentro de los módulos en iframe (mismo origen)
 const CSS_INCRUSTADO = `
+  :is(html, .guias-table-wrapper, .vp, .tbl-wrap) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border2, var(--ds-outline, #757684)) transparent;
+  }
+  @supports not (scrollbar-width: thin) {
+    :is(html, .guias-table-wrapper, .vp, .tbl-wrap)::-webkit-scrollbar { width: 6px; height: 6px; }
+    :is(html, .guias-table-wrapper, .vp, .tbl-wrap)::-webkit-scrollbar-track { background: transparent; }
+    :is(html, .guias-table-wrapper, .vp, .tbl-wrap)::-webkit-scrollbar-thumb {
+      background: var(--border2, var(--ds-outline, #757684));
+      border-radius: 99px;
+    }
+    :is(html, .guias-table-wrapper, .vp, .tbl-wrap)::-webkit-scrollbar-button { display: none; }
+  }
   .app-header { display: none !important; }
   html, body { background: transparent !important; }
   body { padding: 0 !important; margin: 0 !important; min-height: 0 !important; }

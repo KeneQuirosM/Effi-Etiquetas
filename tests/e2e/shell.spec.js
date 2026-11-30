@@ -181,3 +181,47 @@ test('Navidad: se monta una vez, no bloquea clics, respeta movimiento reducido y
   await expect(page.locator('body')).not.toHaveClass(/navidad/);
   await expect(page.locator('.xmas-badge')).toBeHidden();
 });
+
+test('Navidad: la línea dorada permanece en el encabezado durante el desplazamiento', async ({ page }) => {
+  await prepararPagina(page, {
+    config: { ...CONFIG, decoracion_tema: 'navidad' },
+    rutas: {
+      'GET /api/conteos': () => ({
+        conteos: Array.from({ length: 15 }, (_, id) => ({
+          id: id + 1, contado_por: 'Persona Uno', tienda_nombre: 'Tienda de prueba',
+          producto_codigo: '4829', producto_nombre: 'Producto de prueba', cantidad: 3,
+          creado_en: '2026-11-29T14:00:00Z',
+        })),
+        truncado: false, sheets: { activo: false },
+      }),
+    },
+  });
+  await conSesion(page);
+  await page.goto('/#/panel/conteos');
+  await expect(page.locator('#conteo-list .conteo-card')).toHaveCount(15);
+  const cabecera = page.locator('.page-head');
+  for (const [width, height] of [[390, 844], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(y => window.scrollTo(0, y), height);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+    if (width < 1024) {
+      await expect.poll(() => cabecera.evaluate(el => getComputedStyle(el, '::after').content)).toBe('none');
+      await expect(page.locator('.topbar')).toHaveCSS('box-shadow', /201, 150, 46/);
+      const pestañas = page.locator('#coord-panel .tab-btn:visible');
+      for (const pestaña of await pestañas.all()) {
+        await pestaña.click();
+        await expect(pestaña).toHaveClass(/active/);
+        expect(await cabecera.evaluate(el => getComputedStyle(el, '::after').content)).toBe('none');
+      }
+      for (const ruta of ['generador', 'recepcion', 'panel/conteos']) {
+        await page.evaluate(r => { location.hash = '#/' + r; }, ruta);
+        await expect(page.locator('body')).toHaveAttribute('data-ruta', ruta.split('/')[0]);
+        expect(await cabecera.evaluate(el => getComputedStyle(el, '::after').content)).toBe('none');
+      }
+      await expect(page.locator('#conteo-list .conteo-card')).toHaveCount(15);
+    } else {
+      await expect(cabecera).toHaveCSS('position', 'sticky');
+      await expect.poll(() => cabecera.evaluate(el => getComputedStyle(el, '::after').backgroundImage)).toContain('linear-gradient');
+    }
+  }
+});
