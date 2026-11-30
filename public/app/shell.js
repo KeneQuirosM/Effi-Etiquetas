@@ -212,14 +212,16 @@ function sesionActiva() {
   try { return !!coordUnlocked; } catch { return false; }
 }
 
+const corteValido = id => /^[1-9]\d*$/.test(id || '') && Number.isSafeInteger(Number(id));
+
 const router = crearRouter({
   resolver(p) {
-    if (!RUTAS[p.ruta]) return null;
+    if (!Object.hasOwn(RUTAS, p.ruta)) return null;
     let sub = p.sub;
-    if (p.ruta === 'panel' && sub && !PANEL_TABS[sub]) sub = '';
+    if (p.ruta === 'panel' && sub && !Object.hasOwn(PANEL_TABS, sub)) sub = '';
     if (p.ruta !== 'panel') sub = '';
     const params = {};
-    if (p.ruta === 'mercado' && /^\d+$/.test(p.params.corte || '')) params.corte = p.params.corte;
+    if (p.ruta === 'mercado' && corteValido(p.params.corte)) params.corte = p.params.corte;
     return { ruta: p.ruta, sub, params };
   },
   async antesDeSalir(destino) {
@@ -233,6 +235,10 @@ const router = crearRouter({
     cerrarCajon();
     // Reporte es solo para coordinadores: sin sesión se pide iniciarla
     // (su página independiente redirigiría a "/" y recargaría la app)
+    if (destino.ruta === 'reporte' && sesionActiva() && !puede('nav-reporte')) {
+      router.reemplazar({ ruta: 'generador' });
+      return;
+    }
     if (destino.ruta === 'reporte' && !sesionActiva() && !(typeof hasActiveSession === 'function' && hasActiveSession())) {
       rutaTrasLogin = destino;
       router.reemplazar({ ruta: 'generador' });
@@ -241,8 +247,9 @@ const router = crearRouter({
     }
     pintarRuta(destino);
     try {
-      await vistas.activar(destino.ruta, destino);
+      if (!(await vistas.activar(destino.ruta, destino))) return;
     } catch (err) {
+      if (router.actual !== destino) return;
       console.error(err);
       notify('No se pudo abrir esta pantalla. Vuelve a intentarlo.', 'error');
     }
@@ -279,11 +286,41 @@ function pintarSesion() {
 }
 new MutationObserver(() => {
   pintarSesion();
-  if (!sesionActiva() && (router.actual?.ruta === 'panel' || router.actual?.ruta === 'reporte')) router.ir({ ruta: 'generador' });
+  if (!sesionActiva() && (router.actual?.ruta === 'panel' || router.actual?.ruta === 'reporte')) router.reemplazar({ ruta: 'generador' });
   bus.emit('sesion:cambio', sesionActiva());
 }).observe(btnCoord, { attributes: true, attributeFilter: ['class'] });
 new MutationObserver(pintarSesion).observe($('coord-badge'), { childList: true, characterData: true, subtree: true });
 new MutationObserver(pintarSesion).observe($('coord-saludo'), { childList: true, characterData: true, subtree: true, attributes: true });
+document.addEventListener('effi:sesion-cerrada', () => {
+  const ruta = router.actual?.ruta;
+  vistas.desmontar('reporte');
+  vistas.desmontar('mercado');
+  // Los formularios públicos no heredan la sesión del coordinador.
+  if (['panel', 'reporte', 'mercado'].includes(ruta)) router.reemplazar({ ruta: 'generador' });
+});
+
+window.addEventListener('effi:credenciales-expiradas', () => {
+  if (sesionActiva()) lockCoord();
+});
+window.addEventListener('effi:permiso-revocado', () => {
+  if (sesionActiva()) refrescarPerfil();
+});
+
+let podiaGestionarMercado;
+document.addEventListener('effi:perfil', () => {
+  if (!puede('nav-reporte')) {
+    vistas.desmontar('reporte');
+    if (router.actual?.ruta === 'reporte') router.reemplazar({ ruta: 'generador' });
+  }
+  const gestion = puede('mercado-gestion');
+  if (podiaGestionarMercado !== undefined && podiaGestionarMercado !== gestion) {
+    const estabaActivo = vistas.idActiva() === 'mercado';
+    vistas.desmontar('mercado');
+    if (estabaActivo) router.ir(router.actual);
+  }
+  podiaGestionarMercado = gestion;
+});
+
 // Inicio de sesión desde el modal: index.js marca el panel como visible
 new MutationObserver(() => {
   if (!$('coord-panel').classList.contains('visible')) return;
@@ -308,22 +345,45 @@ function pintarConexion(enLinea) {
 }
 
 // ── Cajón del riel (tablet y celular) ─────────────────────────────────────
+const menuMovil = matchMedia('(max-width: 1023px)');
+const riel = $('rail');
+const botonMenu = $('topbar-menu');
+
 function abrirCajon() {
+  if (!menuMovil.matches) return;
+  riel.inert = false;
   document.body.classList.add('rail-abierto');
   $('rail-velo').hidden = false;
-  $('topbar-menu').setAttribute('aria-expanded', 'true');
-  $('rail').querySelector('.ui-nav-item[aria-current="page"], .ui-nav-item')?.focus();
+  botonMenu.setAttribute('aria-expanded', 'true');
+  (riel.querySelector('.ui-nav-item[aria-current="page"]') || $('rail-cerrar')).focus();
 }
-function cerrarCajon() {
-  if (!document.body.classList.contains('rail-abierto')) return;
+function cerrarCajon(restaurarFoco = false) {
+  const abierto = document.body.classList.contains('rail-abierto');
+  if (menuMovil.matches && (restaurarFoco && abierto || riel.contains(document.activeElement))) {
+    botonMenu.focus();
+  }
   document.body.classList.remove('rail-abierto');
   $('rail-velo').hidden = true;
-  $('topbar-menu').setAttribute('aria-expanded', 'false');
+  botonMenu.setAttribute('aria-expanded', 'false');
+  riel.inert = menuMovil.matches;
 }
-$('topbar-menu').addEventListener('click', abrirCajon);
-$('rail-cerrar').addEventListener('click', () => { cerrarCajon(); $('topbar-menu').focus(); });
-$('rail-velo').addEventListener('click', cerrarCajon);
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('rail-abierto')) { cerrarCajon(); $('topbar-menu').focus(); } });
+botonMenu.addEventListener('click', abrirCajon);
+$('rail-cerrar').addEventListener('click', () => cerrarCajon(true));
+$('rail-velo').addEventListener('click', () => cerrarCajon(true));
+document.addEventListener('keydown', e => {
+  if (!document.body.classList.contains('rail-abierto')) return;
+  if (e.key === 'Escape') { cerrarCajon(true); return; }
+  if (e.key !== 'Tab') return;
+  const controles = [...riel.querySelectorAll('a[href], button:not([disabled])')]
+    .filter(el => el.tabIndex >= 0 && el.getClientRects().length && getComputedStyle(el).visibility === 'visible');
+  const indice = controles.indexOf(document.activeElement);
+  const limite = e.shiftKey ? indice <= 0 : indice < 0 || indice === controles.length - 1;
+  if (!limite) return;
+  e.preventDefault();
+  (e.shiftKey ? controles.at(-1) : controles[0])?.focus();
+});
+menuMovil.addEventListener('change', () => cerrarCajon());
+cerrarCajon();
 
 // Cerrar la pestaña con cambios sin guardar en alguna vista montada
 window.addEventListener('beforeunload', e => {
@@ -343,7 +403,7 @@ bus.on('inventario:actualizado', () => {
 alCambiarParametros((id, params) => {
   if (router.actual?.ruta !== id) return;
   const limpios = {};
-  if (id === 'mercado' && /^\d+$/.test(params.corte || '')) limpios.corte = params.corte;
+  if (id === 'mercado' && corteValido(params.corte)) limpios.corte = params.corte;
   router.sincronizar({ params: limpios });
 });
 

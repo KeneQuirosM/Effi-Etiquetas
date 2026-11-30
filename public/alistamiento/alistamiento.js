@@ -801,6 +801,6 @@ return {  };   // funciones que usan los onclick del HTML
 (globalThis.EffiVistas = globalThis.EffiVistas || {})['alistamiento'] = montar;
 // Página independiente (/alistamiento/...): arranca sola con el documento real
 if (!globalThis.__EFFI_SHELL__) {
-  Object.assign(globalThis, montar({ document, window, setInterval, clearInterval, setTimeout, clearTimeout, location, history }));
+  conectarAcciones(document, montar({ document, window, setInterval, clearInterval, setTimeout, clearTimeout, location, history }), goBackToApp);
 }
 })();

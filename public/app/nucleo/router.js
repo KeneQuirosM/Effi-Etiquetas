@@ -6,7 +6,9 @@
 export function leerHash(hash = location.hash) {
   const limpio = String(hash || '').replace(/^#\/?/, '');
   const [camino, query = ''] = limpio.split('?');
-  const partes = camino.split('/').filter(Boolean).map(p => decodeURIComponent(p));
+  let partes;
+  try { partes = camino.split('/').filter(Boolean).map(decodeURIComponent); } catch { return null; }
+  if (partes.length > 2) return null;
   const params = Object.fromEntries(new URLSearchParams(query));
   return { ruta: partes[0] || '', sub: partes[1] || '', params };
 }
@@ -24,19 +26,23 @@ export function armarHash({ ruta, sub = '', params = {} }) {
  */
 export function crearRouter({ resolver, antesDeSalir, alCambiar, inicial = 'generador' }) {
   let actual = null;
-  let ignorarSiguiente = false;
+  let solicitud = 0;
+  let salida;
 
   async function procesar() {
-    if (ignorarSiguiente) { ignorarSiguiente = false; return; }
-    const pedido = leerHash();
-    const destino = resolver(pedido.ruta ? pedido : { ruta: inicial, sub: '', params: {} });
-    if (!destino) { reemplazar({ ruta: inicial }); return; }
-    if (actual && !(await antesDeSalir(destino))) {
-      // Cancelado: volver a dejar el hash anterior sin agregar historial
-      ignorarSiguiente = true;
-      history.replaceState(history.state, '', armarHash(actual));
-      ignorarSiguiente = false;
-      return;
+    const turno = ++solicitud;
+    const hash = location.hash;
+    const pedido = leerHash(hash);
+    const porDefecto = { ruta: inicial, sub: '', params: {} };
+    const destino = (pedido?.ruta && resolver(pedido)) || porDefecto;
+    if (actual && actual.ruta !== destino.ruta) {
+      salida ||= Promise.resolve(antesDeSalir(destino)).finally(() => { salida = null; });
+      const permitido = await salida;
+      if (turno !== solicitud || hash !== location.hash) return;
+      if (!permitido) {
+        history.replaceState(history.state, '', armarHash(actual));
+        return;
+      }
     }
     actual = destino;
     const esperado = armarHash(destino);

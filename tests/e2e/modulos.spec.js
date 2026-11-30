@@ -44,10 +44,12 @@ test('los módulos se abren dentro del shell sin recargar la página', async ({ 
 
   // Volver a un módulo montado conserva su DOM (no se vuelve a cargar)
   await page.click('.rail a[data-ruta="mercado"]');
-  await page.evaluate(() => { document.querySelector('.vista[data-vista="mercado"]').dataset.marca = 'x'; });
+  const mercado = page.locator('.vista[data-vista="mercado"]');
+  await expect(mercado).toBeVisible();
+  await mercado.evaluate(r => { r.dataset.marca = 'x'; });
   await page.click('.rail a[data-ruta="generador"]');
   await page.click('.rail a[data-ruta="mercado"]');
-  expect(await page.locator('.vista[data-vista="mercado"]').getAttribute('data-marca')).toBe('x');
+  await expect(mercado).toHaveAttribute('data-marca', 'x');
 
   expect(errores, 'errores de JavaScript').toEqual([]);
   await sinPeticionesProhibidas(page);

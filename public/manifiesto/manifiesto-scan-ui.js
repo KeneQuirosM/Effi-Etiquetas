@@ -217,10 +217,14 @@
   // Devuelve el foco al campo solo si nadie lo está usando: nunca se lo quita a
   // otro campo de escritura o selección, ni mientras haya un modal abierto.
   function enfocarEscaneoSiLibre() {
-    if (!campo || hayModalAbierto()) return;
+    if (!campo || document.documentElement.hasAttribute('data-effi-vista-oculta') || hayModalAbierto()) return;
     const activo = document.activeElement;
     if (activo !== campo && !usuarioEnOtroCampo(activo)) campo.focus();
   }
+
+  document.addEventListener('effi:visibilidad-vista', () => {
+    if (document.documentElement.hasAttribute('data-effi-vista-oculta') && document.activeElement === campo) campo.blur();
+  });
 
   if (campo) {
     campo.addEventListener('focus', pintarEstadoCampo);

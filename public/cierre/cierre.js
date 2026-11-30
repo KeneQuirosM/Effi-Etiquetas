@@ -5,6 +5,7 @@
 (function () {
 function montar(entorno) {
 const { document, window, setInterval, clearInterval, setTimeout, clearTimeout, location, history } = entorno;
+const apiRequestJSON = entorno.apiRequestJSON || globalThis.apiRequestJSON;
 // ───────────────────────────── código del módulo ─────────────────────────────
 /* ── CIERRE DE BODEGA ──────────────────────────────────
  * Pantalla pública (sin sesión), pensada para el celular, que reemplaza la
@@ -488,7 +489,9 @@ function prepararFirma() {
     }
   };
   ajustar();
-  new ResizeObserver(ajustar).observe(canvas);
+  const observador = new ResizeObserver(ajustar);
+  observador.observe(canvas);
+  entorno.signal?.addEventListener('abort', () => observador.disconnect(), { once: true });
 
   const punto = e => {
     const r = canvas.getBoundingClientRect();
@@ -838,6 +841,6 @@ return { compartirWhatsApp, copiarMensaje, volverAlInicio };   // funciones que 
 (globalThis.EffiVistas = globalThis.EffiVistas || {})['cierre'] = montar;
 // Página independiente (/cierre/...): arranca sola con el documento real
 if (!globalThis.__EFFI_SHELL__) {
-  Object.assign(globalThis, montar({ document, window, setInterval, clearInterval, setTimeout, clearTimeout, location, history }));
+  conectarAcciones(document, montar({ document, window, setInterval, clearInterval, setTimeout, clearTimeout, location, history }), goBackToApp);
 }
 })();

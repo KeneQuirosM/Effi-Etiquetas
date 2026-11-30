@@ -2,7 +2,7 @@
 // prepararPagina(page, { config, perfil, rutas }) intercepta /api/* y aborta
 // cualquier petición a un host que no sea el servidor local, la fuente de
 // Google Fonts o los CDN de solo lectura que la app ya usa.
-import { expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 export const TIENDAS = {
   tiendas: [
@@ -30,9 +30,9 @@ export const PERFILES = {
     permisos: Object.fromEntries(PERMISOS_TODOS.map(k => [k, k.startsWith('nav-') && k !== 'nav-reporte' || k === 'tab-conteos' || k === 'tab-impresion'])) },
 };
 
-export function jwtFalso(minutos = 60) {
+export function jwtFalso(minutos = 60, sub = 'u1') {
   const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
-  return `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: 'u1', exp: Math.floor(Date.now() / 1000) + minutos * 60 })}.firma`;
+  return `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub, exp: Math.floor(Date.now() / 1000) + minutos * 60 })}.firma`;
 }
 
 const PERMITIDOS = [/^http:\/\/(127\.0\.0\.1|localhost):\d+\//, /^https:\/\/fonts\.(googleapis|gstatic)\.com\//,
@@ -43,11 +43,15 @@ export async function prepararPagina(page, { config = CONFIG, tiendas = TIENDAS,
   const llamadas = [];
   page.__prohibidas = prohibidas;
   page.__llamadas = llamadas;
-  await page.route('**/*', async route => {
+  const origen = new URL(test.info().project.use.baseURL).origin;
+  await page.context().route('**/*', async route => {
     const url = route.request().url();
-    if (!PERMITIDOS.some(re => re.test(url))) { prohibidas.push(url); return route.abort(); }
     const u = new URL(url);
-    if (!u.pathname.startsWith('/api/') || !/^(127\.0\.0\.1|localhost)$/.test(u.hostname)) return route.continue();
+    if (u.origin !== origen) {
+      if (!PERMITIDOS.some(re => re.test(url))) prohibidas.push(url);
+      return route.abort();
+    }
+    if (!u.pathname.startsWith('/api/')) return route.continue();
     const metodo = route.request().method();
     const accion = u.searchParams.get('accion') || '';
     const clave = `${metodo} ${u.pathname}${accion ? '?accion=' + accion : ''}`;
@@ -66,9 +70,9 @@ export async function prepararPagina(page, { config = CONFIG, tiendas = TIENDAS,
       case 'GET /api/dispositivos?accion=estado': return json(200, { vinculado: true, nombre: 'Equipo prueba', exigir: false });
       case 'GET /api/conteos?accion=cierres': return json(200, { hoy: '2026-11-29', cierres: [] });
       case 'GET /api/mercado?accion=inicio': return json(200, { config: {}, inventarios: [], ubicaciones: {}, cargas: [] });
-      case 'GET /api/users': return json(200, { usuarios: [
-        { id: 'u1', email: 'admin@prueba.test', nombre: 'Ana Admin', rol: 'administrador', creado_en: '2026-10-01T12:00:00Z', ultimo_acceso: '2026-11-29T13:00:00Z' },
-        { id: 'u2', email: 'bodega@prueba.test', nombre: 'Beto Bodega', rol: 'bodeguero', creado_en: '2026-10-02T12:00:00Z' } ] });
+      case 'GET /api/users': return json(200, { users: [
+        { id: 'u1', email: 'admin@prueba.test', nombre: 'Ana Admin', rol: 'administrador', created_at: '2026-10-01T12:00:00Z', yo: true },
+        { id: 'u2', email: 'bodega@prueba.test', nombre: 'Beto Bodega', rol: 'bodeguero', created_at: '2026-10-02T12:00:00Z' } ] });
       case 'GET /api/users?accion=permisos': return json(200, { permisos: { coordinador: PERFILES.administrador.permisos, bodeguero: PERFILES.bodeguero.permisos } });
       case 'GET /api/users?accion=inactividad': return json(200, { inactividad: { coordinador: 0, bodeguero: 0 }, opciones: [0, 5, 10, 15, 30, 60] });
       case 'GET /api/users?accion=bitacora': return json(200, { registros: [], mas: false });
@@ -79,7 +83,13 @@ export async function prepararPagina(page, { config = CONFIG, tiendas = TIENDAS,
       case 'GET /api/devoluciones': return json(200, { dias: [] });
       case 'GET /api/dispositivos': return json(200, { dispositivos: [], exigir: false });
       case 'GET /api/mercado?accion=cortes': return json(200, { cortes: [], mas: false });
-      default: return json(200, {});
+      case 'GET /api/stockforge': return json(200, {
+        con_costos: false, zonas: [], racks: [], cells: {}, people: [], tiendas: [], movements: [],
+        bodega: { area_total_m2: 500, area_pasillos_m2: 80, area_excluida_m2: 0 },
+      });
+      default:
+        expect.soft(false, `Acción API sin respuesta simulada: ${clave}`).toBe(true);
+        return json(501, { error: `Acción API sin respuesta simulada: ${clave}` });
     }
   });
 }
@@ -101,7 +111,7 @@ export async function conCDNSimulados(page) {
     return route.fulfill({ contentType: 'text/javascript', body: clave ? STUBS[clave] : '' });
   });
   await page.route(/\/((conteos|recepcion|cierre|devoluciones|alistamiento|reporte|mercado|manifiesto|stockforge)\/[^/]+|trazabilidad)\.html(\?.*)?$/, async route => {
-    const r = await route.fetch();
+    const r = await route.fetch({ maxRedirects: 0 });
     const html = (await r.text()).replace(/\s+integrity="[^"]*"/g, '');
     return route.fulfill({ response: r, body: html });
   });

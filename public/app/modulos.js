@@ -27,10 +27,6 @@ export const MODULOS = {
   reporte: { titulo: 'Reporte distribuidor', sub: 'Salidas por tienda y proveedor cruzadas con el catálogo de productos.', url: '/reporte/reporte_distribuidor_proveedor.html', movil: 'Reporte' },
 };
 
-// Módulos cuyas páginas repiten id (f-tienda, btn-guardar, excelInput,
-// toastContainer…): solo uno de cada familia queda montado a la vez.
-const FAMILIAS = [['conteos', 'recepcion', 'cierre'], ['alistamiento', 'reporte', 'devoluciones']];
-
 let alCambiarParams = () => {};
 export function alCambiarParametros(fn) { alCambiarParams = fn; }
 
@@ -79,11 +75,20 @@ export function enfocarEscaneo(id) {
 // ── Iframe del mismo origen, conservado vivo ──────────────────────────────
 function vistaIframe(id) {
   const m = MODULOS[id];
+  let iframe;
+  function visibilidad(activa) {
+    const d = iframe?.contentDocument;
+    if (!d) return;
+    d.documentElement.toggleAttribute('data-effi-vista-oculta', !activa);
+    d.dispatchEvent(new Event('effi:visibilidad-vista'));
+  }
   return {
     id,
-    activar() { enfocarEscaneo(id); },
+    activar() { visibilidad(true); enfocarEscaneo(id); },
+    desactivar() { visibilidad(false); },
+    desmontar() { iframe?.remove(); iframe = null; },
     montar(raiz, ctx) {
-      const iframe = document.createElement('iframe');
+      iframe = document.createElement('iframe');
       iframe.className = 'vista-modulo-iframe';
       iframe.title = m.titulo;
       // StockForge dentro del shell arranca en su tema claro (el del Design
@@ -104,6 +109,7 @@ function vistaIframe(id) {
           d.head.appendChild(st);
           d.documentElement.classList.add('effi-incrustado');
           w.goBackToApp = () => { location.hash = '#/generador'; };
+          visibilidad(vistas.idActiva() === id);
           enfocarEscaneo(id);
         } catch (e) { console.warn('[shell] no se pudo adaptar el iframe', e); }
       }, { signal: ctx.signal });
@@ -113,21 +119,33 @@ function vistaIframe(id) {
 }
 
 // ── Vista nativa ──────────────────────────────────────────────────────────
-const scriptsCargados = new Map();   // ruta -> Promise
+const scriptsCargados = new Map();
+for (const [archivo, exportado] of [
+  ['dom-utils', 'conectarAcciones'], ['api', 'apiRequestJSON'],
+  ['confirmar', 'confirmar'], ['a11y', 'registrarModal'], ['cierre-checklist', 'CierreChecklist'],
+]) {
+  if (globalThis[exportado]) {
+    scriptsCargados.set(new URL(`/shared/${archivo}.js`, location.origin).href, Promise.resolve());
+  }
+}
+
 function cargarScript(url, el) {
-  const clave = url.origin === location.origin ? url.pathname : url.href;
-  if (scriptsCargados.has(clave)) return scriptsCargados.get(clave);
-  const yaEsta = [...document.scripts].some(s => s.src && new URL(s.src).pathname === url.pathname && new URL(s.src).origin === url.origin);
-  if (yaEsta) { const p = Promise.resolve(); scriptsCargados.set(clave, p); return p; }
+  if (scriptsCargados.has(url.href)) return scriptsCargados.get(url.href);
   const p = new Promise((ok, mal) => {
     const s = document.createElement('script');
-    s.src = url.origin === location.origin ? url.pathname + url.search : url.href;
-    for (const a of ['integrity', 'crossorigin', 'referrerpolicy']) if (el.hasAttribute(a)) s.setAttribute(a, el.getAttribute(a));
+    s.src = url.href;
+    for (const a of ['integrity', 'crossorigin', 'referrerpolicy']) {
+      if (el.hasAttribute(a)) s.setAttribute(a, el.getAttribute(a));
+    }
     s.onload = () => ok();
-    s.onerror = () => { scriptsCargados.delete(clave); mal(new Error(`No se pudo cargar ${s.src}`)); };
+    s.onerror = () => {
+      s.remove();
+      scriptsCargados.delete(url.href);
+      mal(new Error(`No se pudo cargar ${url.pathname}`));
+    };
     document.head.appendChild(s);
   });
-  scriptsCargados.set(clave, p);
+  scriptsCargados.set(url.href, p);
   return p;
 }
 
@@ -155,16 +173,16 @@ export function acotarCSS(texto, alcance) {
 function vistaNativa(id) {
   const m = MODULOS[id];
   const alcance = `[data-vista="${id}"]`;
-  let exportadas = {};
-  let previas = {};
+  let modulo;
+  let contenedor;
   let antesDeSalir = [];   // handlers beforeunload del módulo
   let alSalir = [];        // handlers pagehide / unload
   let temporizadores = new Set();
-  let intervalos = new Set();
+  let intervalos = new Map();
 
   function crearEntorno(raiz, ctx, destino) {
     const doc = document;
-    const activa = () => vistas.idActiva() === id;
+    const activa = () => !ctx.signal.aborted && vistas.idActiva() === id;
     const envueltos = new WeakMap();
     const envolver = fn => {
       if (!envueltos.has(fn)) envueltos.set(fn, function (e) { if (activa()) return fn.call(this, e); });
@@ -175,7 +193,8 @@ function vistaNativa(id) {
     const docProxy = new Proxy(doc, {
       get(t, p) {
         switch (p) {
-          case 'getElementById': return i => raiz.querySelector('#' + CSS.escape(i)) || t.getElementById(i);
+          case 'getElementById': return i => raiz.querySelector('#' + CSS.escape(i));
+          case 'hidden': return !activa() || t.hidden;
           case 'querySelector': return s => raiz.querySelector(s);
           case 'querySelectorAll': return s => raiz.querySelectorAll(s);
           case 'getElementsByClassName': return c => raiz.getElementsByClassName(c);
@@ -183,7 +202,7 @@ function vistaNativa(id) {
           case 'body': return raiz;
           case 'readyState': return 'complete';
           case 'addEventListener': return (tipo, fn, o) => {
-            if (tipo === 'DOMContentLoaded' || tipo === 'readystatechange') { queueMicrotask(() => fn.call(t, new Event(tipo))); return; }
+            if (tipo === 'DOMContentLoaded' || tipo === 'readystatechange') { queueMicrotask(() => { if (!ctx.signal.aborted) fn.call(t, new Event(tipo)); }); return; }
             t.addEventListener(tipo, envolver(fn), opc(o));
           };
           case 'removeEventListener': return (tipo, fn, o) => t.removeEventListener(tipo, envueltos.get(fn) || fn, o);
@@ -199,7 +218,7 @@ function vistaNativa(id) {
         if (p === 'addEventListener') return (tipo, fn, o) => {
           if (tipo === 'beforeunload') { antesDeSalir.push(fn); return; }
           if (tipo === 'pagehide' || tipo === 'unload') { alSalir.push(fn); t.addEventListener(tipo, fn, opc(o)); return; }
-          if (tipo === 'load') { queueMicrotask(() => fn.call(t, new Event('load'))); return; }
+          if (tipo === 'load') { queueMicrotask(() => { if (!ctx.signal.aborted) fn.call(t, new Event('load')); }); return; }
           t.addEventListener(tipo, fn, opc(o));
         };
         if (p === 'removeEventListener') return (tipo, fn, o) => {
@@ -251,37 +270,27 @@ function vistaNativa(id) {
       window: winProxy,
       location: locProxy,
       history: histProxy,
+      signal: ctx.signal,
+      fetch: (url, opts) => fetch(url, { ...opts, signal: ctx.signal }),
+      apiRequestJSON: (path, opts) => apiRequestJSON(path, { ...opts, signal: ctx.signal }),
       setTimeout: (fn, ms, ...a) => { const h = setTimeout(() => { temporizadores.delete(h); typeof fn === 'function' && fn(...a); }, ms); temporizadores.add(h); return h; },
       clearTimeout: h => { temporizadores.delete(h); clearTimeout(h); },
-      setInterval: (fn, ms, ...a) => { const h = setInterval(fn, ms, ...a); intervalos.add(h); return h; },
-      clearInterval: h => { intervalos.delete(h); clearInterval(h); },
+      setInterval(fn, ms, ...args) {
+        const id = Symbol();
+        intervalos.set(id, ctx.intervalo(() => fn(...args), ms));
+        return id;
+      },
+      clearInterval(id) {
+        intervalos.get(id)?.();
+        intervalos.delete(id);
+      },
     };
   }
-
-  const instalar = () => {
-    previas = {};
-    for (const [k, f] of Object.entries(exportadas)) {
-      previas[k] = Object.prototype.hasOwnProperty.call(window, k) ? window[k] : undefined;
-      window[k] = f;
-    }
-  };
-  const retirar = () => {
-    for (const k of Object.keys(exportadas)) {
-      if (window[k] !== exportadas[k]) continue;
-      if (previas[k] === undefined) delete window[k]; else window[k] = previas[k];
-    }
-  };
 
   return {
     id,
     async montar(raiz, ctx, destino) {
-      // Desmontar la otra vista de la familia (mismos id en el HTML)
-      for (const fam of FAMILIAS) {
-        if (!fam.includes(id)) continue;
-        for (const otro of fam) {
-          if (otro !== id && vistas.obtener(otro)?.montada && !vistas.cambiosSinGuardar(otro)) vistas.desmontar(otro);
-        }
-      }
+      contenedor = raiz.parentNode;
       raiz.innerHTML = '<div class="vista-cargando" aria-busy="true"><div class="ui-skeleton" style="height:96px"></div><div class="ui-skeleton" style="height:320px"></div></div>';
 
       const res = await fetch(m.url, { cache: 'no-cache', signal: ctx.signal });
@@ -290,27 +299,33 @@ function vistaNativa(id) {
       const base = new URL(m.url, location.origin);
 
       // CSS propio del módulo, acotado a la vista (una sola vez)
+      let estilo;
       if (!document.querySelector(`style[data-vista-css="${id}"]`)) {
         const textos = [];
         for (const l of pagina.querySelectorAll('link[rel="stylesheet"]')) {
           const u = new URL(l.getAttribute('href'), base);
           if (u.origin !== location.origin || u.pathname.startsWith('/shared/')) continue;
-          textos.push(await (await fetch(u.pathname + u.search, { signal: ctx.signal })).text());
+          const css = await fetch(u.pathname + u.search, { signal: ctx.signal });
+          if (!css.ok) throw new Error(`No se pudo cargar ${u.pathname}`);
+          textos.push(await css.text());
         }
         pagina.querySelectorAll('style').forEach(s => textos.push(s.textContent));
         const st = document.createElement('style');
         st.dataset.vistaCss = id;
         st.textContent = acotarCSS(textos.join('\n'), alcance);
-        document.head.appendChild(st);
+        estilo = st;
       }
 
       // Scripts: librerías y compartidos una sola vez; el del módulo define EffiVistas[id]
       for (const s of pagina.querySelectorAll('script[src]')) {
+        ctx.signal.throwIfAborted();
         await cargarScript(new URL(s.getAttribute('src'), base), s);
       }
       const montarModulo = globalThis.EffiVistas?.[id];
       if (typeof montarModulo !== 'function') throw new Error(`El módulo ${id} no define su vista`);
 
+      ctx.signal.throwIfAborted();
+      if (estilo) document.head.appendChild(estilo);
       // Contenido de la página (sin scripts)
       raiz.replaceChildren();
       pagina.body.classList.forEach(c => raiz.classList.add(c));
@@ -320,25 +335,36 @@ function vistaNativa(id) {
       }
       pintarIconosDS?.(raiz);
 
-      exportadas = montarModulo(crearEntorno(raiz, ctx, destino)) || {};
-      instalar();
+      modulo = montarModulo(crearEntorno(raiz, ctx, destino)) || {};
+      conectarAcciones(raiz, modulo, () => { location.hash = '#/generador'; });
       // En pantallas táctiles el foco inicial del módulo abriría el teclado
       // virtual al solo navegar hasta la vista: se suelta
       if (!matchMedia('(pointer: fine)').matches && raiz.contains(document.activeElement)) document.activeElement.blur();
     },
-    activar() { instalar(); enfocarEscaneo(id); },
-    desactivar() {
-      retirar();
-      // Un diálogo modal abierto en una vista oculta bloquearía toda la app
-      vistas.obtener(id)?.raiz.querySelectorAll('dialog[open]').forEach(d => d.close());
+    activar(ctx, destino) {
+      const raiz = vistas.obtener(id).raiz;
+      if (!raiz.isConnected) contenedor.appendChild(raiz);
+      enfocarEscaneo(id);
+      return modulo?.activar?.(destino);
     },
-    desmontar(ctx) {
-      retirar();
+    desactivar() {
+      const raiz = vistas.obtener(id).raiz;
+      modulo?.desactivar?.();
+      raiz.querySelectorAll('dialog[open]').forEach(d => d.close());
+      // El formulario conserva su estado local y sus archivos. Fuera del
+      // documento no comparte IDs, foco ni controles con la vista activa.
+      raiz.remove();
+    },
+    desmontar() {
       for (const fn of alSalir) { try { fn(new Event('pagehide')); } catch (e) { console.error(e); } }
-      temporizadores.forEach(clearTimeout); intervalos.forEach(clearInterval);
-      temporizadores = new Set(); intervalos = new Set(); antesDeSalir = []; alSalir = []; exportadas = {};
-      const raiz = vistas.obtener(id)?.raiz;
-      if (raiz) { raiz.replaceChildren(); raiz.className = 'vista vista-modulo'; delete raiz.dataset.imprimir; }
+      temporizadores.forEach(clearTimeout);
+      temporizadores = new Set(); intervalos = new Map(); antesDeSalir = []; alSalir = [];
+      modulo = null;
+      const raiz = vistas.obtener(id).raiz;
+      raiz.replaceChildren();
+      raiz.className = 'vista vista-modulo';
+      delete raiz.dataset.imprimir;
+      if (!raiz.isConnected) contenedor.appendChild(raiz);
     },
     sucio() {
       let msg = null;

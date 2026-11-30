@@ -787,9 +787,10 @@ let selRack=null, zoom=1, editRackId=null, pendCells={}, cellCtx=null, viewCtx=n
 // { "tiendaId": [{ codigo, nombre, dbId }] }
 let catalogoProductos = {};
 
-async function cargarCatalogo() {
+async function cargarCatalogo(signal) {
   try {
-    const data = await apiRequestJSON('/api/tiendas');
+    const data = await apiRequestJSON('/api/tiendas', { signal });
+    signal?.throwIfAborted();
     catalogoProductos = {};
     (data.tiendas || []).forEach(t => {
       catalogoProductos[String(t.id)] = (t.inventario || []).map(p => ({
@@ -799,7 +800,7 @@ async function cargarCatalogo() {
       }));
     });
   } catch(e) {
-    console.warn('[SF] No se pudo cargar catálogo:', e);
+    if (!signal?.aborted) console.warn('[SF] No se pudo cargar catálogo:', e);
   }
 }
 let pickedColor='#00ff88';
@@ -5606,7 +5607,31 @@ function fullRender(){
 
 // ═══════════════ CLOCK ═══════════════
 function tick(){const n=new Date();document.getElementById('hclock').innerHTML=`<div class="dot y"></div>${n.toTimeString().slice(0,8)}`;}
-setInterval(tick,1000);tick();
+let relojVista;
+let sondeoCatalogo;
+let consultaCatalogo;
+let catalogoInicializado = false;
+
+function actualizarRecursosVista() {
+  if (document.hidden || document.documentElement.hasAttribute('data-effi-vista-oculta')) {
+    clearInterval(relojVista);
+    clearInterval(sondeoCatalogo);
+    relojVista = sondeoCatalogo = null;
+    consultaCatalogo?.abort();
+    return;
+  }
+  if (!relojVista) { tick(); relojVista = setInterval(tick, 1000); }
+  if (catalogoInicializado && !sondeoCatalogo) {
+    sondeoCatalogo = setInterval(async () => {
+      if (consultaCatalogo) return;
+      consultaCatalogo = new AbortController();
+      try { await cargarCatalogo(consultaCatalogo.signal); } finally { consultaCatalogo = null; }
+    }, 5 * 60 * 1000);
+  }
+}
+document.addEventListener('visibilitychange', actualizarRecursosVista);
+document.addEventListener('effi:visibilidad-vista', actualizarRecursosVista);
+actualizarRecursosVista();
 
 // ═══════════════ LOGO & NAME ═══════════════
 async function loadLogoImg(ev) {
@@ -5984,8 +6009,8 @@ document.addEventListener('keydown',function(e){
     console.error('load error', e);
   }
   try { await cargarCatalogo(); } catch(e) { console.warn('cargarCatalogo error', e); }
-  // Refresca el catálogo de productos en segundo plano cada 5 minutos
-  setInterval(() => cargarCatalogo().catch(() => {}), 5 * 60 * 1000);
+  catalogoInicializado = true;
+  actualizarRecursosVista();
   try { buildSwatches('zsw'); } catch(e) {}
   try { fullRender(); } catch(e) {}
   try { loadBrandFromStorage(); } catch(e) {}

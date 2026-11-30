@@ -60,50 +60,61 @@ export function registrar(vista, raiz) {
 export function obtener(id) { return estado.get(id); }
 export function idActiva() { return activaId; }
 
-/** Activa la vista `id` con el destino dado; desactiva la anterior. */
+/** Activa la vista pedida. Un montaje en curso pertenece a un solo contexto. */
 export async function activar(id, destino) {
   const mia = ++secuencia;
   const e = estado.get(id);
   if (!e) throw new Error(`Vista desconocida: ${id}`);
 
-  const anterior = activaId && activaId !== id ? estado.get(activaId) : null;
-  if (anterior?.montada) {
-    try { anterior.vista.desactivar?.(anterior.ctx); } catch (err) { console.error(err); }
-    anterior.ctx._pausar();
+  if (activaId && activaId !== id) {
+    const anterior = estado.get(activaId);
     anterior.raiz.hidden = true;
+    if (anterior.montada) {
+      anterior.ctx._pausar();
+      anterior.vista.desactivar?.(anterior.ctx);
+    } else {
+      desmontar(activaId);
+    }
   }
   activaId = id;
 
   if (!e.montada) {
-    e.ctx = crearCtx(id);
-    try {
-      await e.vista.montar?.(e.raiz, e.ctx, destino);
-    } catch (err) {
-      e.ctx._abortar(); e.ctx = null;
-      throw err;
+    if (!e.montaje) {
+      const ctx = crearCtx(id);
+      e.ctx = ctx;
+      e.montaje = Promise.resolve().then(async () => {
+        ctx.signal.throwIfAborted();
+        await e.vista.montar?.(e.raiz, ctx, destino);
+        ctx.signal.throwIfAborted();
+        e.montada = true;
+      }).catch(err => {
+        if (e.ctx === ctx) desmontar(id);
+        if (!ctx.signal.aborted || err.name !== 'AbortError') throw err;
+      }).finally(() => {
+        if (e.ctx === ctx) e.montaje = null;
+      });
     }
-    if (mia !== secuencia) {
-      // Llegó otra navegación mientras se montaba: queda montada pero oculta
-      e.montada = true; e.ctx._pausar(); e.raiz.hidden = true;
-      return false;
-    }
-    e.montada = true;
+    await e.montaje;
   }
-  if (mia !== secuencia) return false;
+  if (mia !== secuencia || activaId !== id || !e.montada) return false;
   e.raiz.hidden = false;
   e.ctx._reanudar();
   await e.vista.activar?.(e.ctx, destino);
   return mia === secuencia;
 }
 
-/** Desmonta una vista (libera listeners, temporizadores y DOM propio). */
+/** Libera el montaje actual, incluidas sus peticiones y temporizadores. */
 export function desmontar(id) {
   const e = estado.get(id);
-  if (!e?.montada) return;
-  try { e.vista.desmontar?.(e.ctx); } catch (err) { console.error(err); }
-  e.ctx._abortar();
-  e.ctx = null; e.montada = false;
+  if (!e?.ctx) return;
+  const ctx = e.ctx;
+  e.ctx = null;
+  e.montaje = null;
+  e.montada = false;
+  e.raiz.hidden = true;
   if (activaId === id) activaId = null;
+  ctx._abortar();
+  e.vista.desmontar?.(ctx);
 }
 
 /** ¿Alguna vista montada tiene cambios sin guardar? Devuelve el mensaje. */

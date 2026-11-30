@@ -9,10 +9,10 @@
  */
 
 // Arma y ejecuta la petición fetch con headers estándar (JSON + Authorization opcional)
-async function apiRequest(path, { method = 'GET', token, body, headers: extra } = {}) {
+async function apiRequest(path, { method = 'GET', token, body, headers: extra, signal } = {}) {
   const headers = { 'Content-Type': 'application/json', ...(extra || {}) };
   if (token) headers['Authorization'] = 'Bearer ' + token;
-  const opts = { method, headers };
+  const opts = { method, headers, signal };
   if (body !== undefined) opts.body = JSON.stringify(body);
   return fetch(path, opts);
 }
@@ -63,7 +63,7 @@ function mensajeErrorCarga(err, que) {
 // Un 4xx (sin permiso, datos inválidos) no se arregla reintentando.
 function esErrorReintentable(err) {
   const status = err && err.status;
-  if (!status) return !(err instanceof SyntaxError);
+  if (!status) return err?.name !== 'AbortError' && !(err instanceof SyntaxError);
   return status >= 500 || status === 408 || status === 429;
 }
 

@@ -5,6 +5,7 @@
 (function () {
 function montar(entorno) {
 const { document, window, setInterval, clearInterval, setTimeout, clearTimeout, location, history } = entorno;
+const apiRequestJSON = entorno.apiRequestJSON || globalThis.apiRequestJSON;
 // ───────────────────────────── código del módulo ─────────────────────────────
     let workbookOriginal=null, sheetName="", worksheetOriginal=null;
     let originalRowsData=[], headers=[], devolutionSet=new Set(), auditLog=[];
@@ -546,6 +547,6 @@ return { filtrarTabla };   // funciones que usan los onclick del HTML
 (globalThis.EffiVistas = globalThis.EffiVistas || {})['devoluciones'] = montar;
 // Página independiente (/devoluciones/...): arranca sola con el documento real
 if (!globalThis.__EFFI_SHELL__) {
-  Object.assign(globalThis, montar({ document, window, setInterval, clearInterval, setTimeout, clearTimeout, location, history }));
+  conectarAcciones(document, montar({ document, window, setInterval, clearInterval, setTimeout, clearTimeout, location, history }), goBackToApp);
 }
 })();

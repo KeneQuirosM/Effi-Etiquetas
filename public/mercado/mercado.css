@@ -383,3 +383,6 @@ input:disabled, select:disabled { background: var(--neutral-50); color: var(--ne
   .mk-item.listo label { background: none; }
   .mk-bar { border: 1px solid #999; }
 }
+
+/* Al cambiar de corte, oculta temporalmente los datos del corte anterior. */
+body[aria-busy="true"] :is(#corte-bar, .mk-panel) { visibility: hidden; }

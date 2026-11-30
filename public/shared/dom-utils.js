@@ -253,3 +253,24 @@ function guardProtectedPage() {
   }
   document.body.style.display = '';
 }
+
+// Las acciones declaradas por cada página se enlazan a sus propios controles.
+function conectarAcciones(raiz, acciones, volver) {
+  for (const evento of ['click', 'change', 'input']) {
+    raiz.querySelectorAll(`[data-${evento}-accion], [data-${evento}-objetivo]`).forEach(control => {
+      const objetivo = control.getAttribute(`data-${evento}-objetivo`);
+      const nombre = control.getAttribute(`data-${evento}-accion`);
+      const accion = nombre === 'goBackToApp' ? volver : acciones[nombre];
+      const argumento = control.dataset.argumento;
+      const campo = objetivo && raiz.querySelector('#' + CSS.escape(objetivo));
+      control.addEventListener(evento, e => {
+        if (campo) campo.click();
+        else if (argumento === 'event') accion?.(e);
+        else if (argumento === 'this.value') accion?.(control.value);
+        else if (argumento === 'true' || argumento === 'false') accion?.(argumento === 'true');
+        else if (argumento !== undefined) accion?.(argumento);
+        else accion?.();
+      });
+    });
+  }
+}

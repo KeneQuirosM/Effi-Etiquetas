@@ -16,6 +16,6 @@ export default defineConfig({
   workers: 2,
   retries: 0,
   reporter: [['list']],
-  use: { baseURL, locale: 'es-CR', timezoneId: 'America/Costa_Rica', trace: 'off' },
-  webServer: { command: 'node tests/e2e/servidor.mjs', url: baseURL, reuseExistingServer: true, timeout: 20000 },
+  use: { baseURL, locale: 'es-CR', timezoneId: 'America/Costa_Rica', trace: 'off', serviceWorkers: 'block' },
+  webServer: { command: 'node tests/e2e/servidor.mjs', url: baseURL, reuseExistingServer: false, timeout: 20000 },
 });
