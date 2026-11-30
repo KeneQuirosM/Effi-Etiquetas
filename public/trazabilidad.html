@@ -6,7 +6,7 @@
 <link rel="icon" href="/icons/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-<link rel="manifest" href="/icons/site.webmanifest">
+<link rel="manifest" href="/icons/site.webmanifest" crossorigin="use-credentials">
 <!-- Evita que el navegador sirva una copia vieja de este archivo tras un
      deploy — estas etiquetas <meta> solo son un respaldo débil (varios
      navegadores modernos las ignoran para decisiones de caché real); el
@@ -445,6 +445,12 @@ tbody tr.row-warn:hover td { background: var(--warning-bg); filter: brightness(.
     .metric-card { min-width: 120px; flex-direction: column; text-align: center; gap: 6px; }
 }
 
+
+/* Encabezados de tabla con el estilo del Design System (solo pantalla) */
+@media screen {
+  th { background: #f4f2fc; color: #1a1b22; font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: .2px; text-transform: none; border-bottom: 1px solid #c4c5d5; }
+  th[data-key]:hover { background: #e8e7f1; }
+}
 </style>
 </head>
 <body>
@@ -819,7 +825,7 @@ function addLog(action, detail) {
 }
 function renderLogs() {
     const box = document.getElementById('logEntries');
-    if (!auditLog.length) { box.innerHTML = '<span style="color:rgba(255,255,255,.5)">Sin registros</span>'; return; }
+    if (!auditLog.length) { box.innerHTML = '<span style="color:#444653">Sin registros</span>'; return; }
     box.innerHTML = auditLog.slice(0, 80).map(l => {
         let cls = 'log-ok';
         if (/error/i.test(l.action)) cls = 'log-er';

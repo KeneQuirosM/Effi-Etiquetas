@@ -262,4 +262,15 @@
       contenedor.scrollTop = bottom - contenedor.clientHeight;
     }
   }
+
+  // Foco inicial en el campo de escaneo (antes era el atributo autofocus, que el
+  // navegador ignora con un aviso cuando la página va dentro del shell). Dentro
+  // del shell solo con puntero fino: en celulares abriría el teclado sin pedirlo.
+  (function () {
+    const c = document.getElementById('scanInput');
+    if (!c) return;
+    const incrustado = window.top !== window;
+    const libre = !document.activeElement || document.activeElement === document.body;
+    if (libre && (!incrustado || matchMedia('(pointer: fine)').matches)) c.focus({ preventScroll: true });
+  })();
 })();

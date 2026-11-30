@@ -6,7 +6,7 @@
 <link rel="icon" href="/icons/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-<link rel="manifest" href="/icons/site.webmanifest">
+<link rel="manifest" href="/icons/site.webmanifest" crossorigin="use-credentials">
   <title>Comparativo de Manifiesto </title>
   <link rel="stylesheet" href="/shared/tokens.css">
 <link rel="stylesheet" href="/shared/componentes.css">
@@ -257,7 +257,7 @@
               Escanear Guía
             </label>
             <div class="scan-field" id="scanField">
-              <input type="text" id="scanInput" placeholder="Escanea aquí..." autofocus onkeydown="onScanEnter(event)" />
+              <input type="text" id="scanInput" placeholder="Escanea aquí..." onkeydown="onScanEnter(event)" />
               <span class="scan-idle-hint" aria-hidden="true">Haz clic aquí para volver a escanear</span>
               <span class="scan-status" aria-hidden="true"><span class="scan-status-dot"></span><span class="scan-status-text">Listo para escanear</span></span>
             </div>

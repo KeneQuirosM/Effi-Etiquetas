@@ -386,3 +386,33 @@ body.app .vista.vista-modulo .mk-header-row { min-height: 0; padding: 12px 16px 
 .rail-estado-val.mal { color: #fcd34d; }
 .rail-estado .ui-btn-ghost { color: #fff; }
 .rail-estado .ui-btn-ghost:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+
+/* ══ MÓDULOS SIN "APP DENTRO DE APP" ══
+ * Las páginas de los módulos traen su propio marco (tarjeta exterior con
+ * sombra y un "Panel de Control — X" que repite el título). Dentro del shell
+ * ese marco se quita y sus secciones quedan como tarjetas de primer nivel. */
+body.app .vista.vista-modulo .app-container {
+  max-width: none !important; margin: 0 !important; background: transparent !important;
+  border: 0 !important; border-radius: 0 !important; box-shadow: none !important; overflow: visible !important;
+}
+body.app .vista.vista-modulo .main-contenido > .section-header:first-child { display: none !important; }
+body.app .vista.vista-modulo .main-contenido > .section-content { padding: 0 !important; }
+/* Formularios de celular (Conteos, Recepción, Cierre): alineados con el
+   encabezado de página y un poco más anchos en pantallas grandes */
+body.app .vista.vista-modulo .page { max-width: 720px; margin: 0; padding-left: 0; padding-right: 0; padding-top: 0; }
+
+/* Módulos en iframe: el iframe ocupa exactamente el alto disponible, así la
+   página no se desplaza (un solo desplazamiento, el del módulo) y sus modales
+   fijos quedan siempre a la vista */
+body.app:is([data-ruta="manifiestos"], [data-ruta="almacen"], [data-ruta="trazabilidad"]) .app-main { height: 100vh; height: 100dvh; }
+body.app:is([data-ruta="manifiestos"], [data-ruta="almacen"], [data-ruta="trazabilidad"]) .vistas { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+body.app .vista.vista-modulo:has(> .vista-modulo-iframe):not([hidden]) { flex: 1; min-height: 0; display: flex !important; flex-direction: column; }
+body.app .vista-modulo-iframe { flex: 1; height: auto; min-height: 0; background: transparent; border-radius: 0; }
+body.app[data-ruta="almacen"] .vista-modulo-iframe { border: 1px solid var(--ds-outline-variant); border-radius: var(--radius-lg); background: var(--ds-surface-container-lowest); }
+@media screen and (max-width: 1023px) {
+  /* En celular y tableta el título ya está en la barra superior */
+  body.app:is([data-ruta="manifiestos"], [data-ruta="almacen"], [data-ruta="trazabilidad"]) .page-head { display: none; }
+  body.app[data-ruta="almacen"] .vistas { padding: 0; }
+  body.app[data-ruta="almacen"] .vista-modulo-iframe { border: 0; border-radius: 0; }
+}
+body.app:is([data-ruta="manifiestos"], [data-ruta="almacen"], [data-ruta="trazabilidad"]) #vistas-modulos { flex: 1; min-height: 0; display: flex; flex-direction: column; }

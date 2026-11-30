@@ -38,11 +38,50 @@ export function vistaModulo(id) {
   return MODULOS[id].iframe ? vistaIframe(id) : vistaNativa(id);
 }
 
+// Estilo que el shell pone dentro de los módulos en iframe (mismo origen)
+const CSS_INCRUSTADO = `
+  .app-header { display: none !important; }
+  html, body { background: transparent !important; }
+  body { padding: 0 !important; margin: 0 !important; min-height: 0 !important; }
+  .app-container { max-width: none !important; margin: 0 !important; background: transparent !important;
+    border: 0 !important; border-radius: 0 !important; box-shadow: none !important; overflow: visible !important; }
+  .main-contenido > .section-header:first-child,
+  .dashboard-section > .section-header:first-child { display: none !important; }
+  .main-contenido > .section-content, .dashboard-content { padding-left: 0 !important; padding-right: 0 !important; padding-top: 0 !important; }
+  .dashboard-section { border: 0 !important; box-shadow: none !important; background: transparent !important; }
+`;
+
+// Campo de escaneo de cada módulo: se enfoca al abrir o volver a la vista para
+// que la pistola escriba ahí. Solo con puntero fino (computadora): en celulares
+// y tabletas enfocar abriría el teclado virtual sin que nadie lo pida.
+const CAMPO_ESCANEO = { manifiestos: '#scanInput', devoluciones: '#guiaInput' };
+export function enfocarEscaneo(id) {
+  const sel = CAMPO_ESCANEO[id];
+  if (!sel || !matchMedia('(pointer: fine)').matches) return;
+  requestAnimationFrame(() => {
+    const e = vistas.obtener(id);
+    if (!e?.raiz || e.raiz.hidden || vistas.idActiva() !== id) return;
+    if (document.querySelector('dialog[open], #pin-overlay.show, #traslado-overlay.show')) return;
+    const iframe = e.raiz.querySelector('iframe');
+    let doc = document, raiz = e.raiz;
+    if (iframe) { try { doc = iframe.contentDocument; raiz = doc; } catch { return; } }
+    const campo = raiz?.querySelector(sel);
+    if (!campo || campo.disabled) return;
+    // No interrumpir a quien está escribiendo en otro campo ni un modal del módulo abierto
+    const activo = doc.activeElement;
+    if (activo && activo !== campo && activo !== doc.body && /^(INPUT|SELECT|TEXTAREA)$/.test(activo.tagName)) return;
+    if (raiz.querySelector('dialog[open], .modal.show, .modal[style*="block"], .modal[style*="flex"]')) return;
+    if (iframe) iframe.focus();
+    campo.focus({ preventScroll: true });
+  });
+}
+
 // ── Iframe del mismo origen, conservado vivo ──────────────────────────────
 function vistaIframe(id) {
   const m = MODULOS[id];
   return {
     id,
+    activar() { enfocarEscaneo(id); },
     montar(raiz, ctx) {
       const iframe = document.createElement('iframe');
       iframe.className = 'vista-modulo-iframe';
@@ -51,16 +90,21 @@ function vistaIframe(id) {
       // System) si la persona nunca eligió uno; oscuro y daltónico siguen en Ajustes
       try { if (id === 'almacen' && !localStorage.getItem('sf_theme')) localStorage.setItem('sf_theme', 'light'); } catch {}
       iframe.src = `${m.url}?embebido=1`;
-      // Mismo origen: dentro del shell se oculta la cabecera propia del módulo
-      // (el shell ya muestra título y navegación) y "Volver" vuelve al generador.
+      // Mismo origen: dentro del shell la página del módulo pierde su "marco"
+      // (cabecera propia, fondo, tarjeta exterior y título repetido) para que
+      // no parezca una página dentro de otra, y "Volver" lleva al generador.
+      // El iframe ocupa exactamente el alto disponible (shell.css), así hay un
+      // solo desplazamiento y los modales internos (fixed) quedan a la vista.
       iframe.addEventListener('load', () => {
         try {
           const d = iframe.contentDocument, w = iframe.contentWindow;
           if (!d || w.location.origin !== location.origin) return;
           const st = d.createElement('style');
-          st.textContent = '.app-header { display: none !important; }';
+          st.textContent = CSS_INCRUSTADO;
           d.head.appendChild(st);
+          d.documentElement.classList.add('effi-incrustado');
           w.goBackToApp = () => { location.hash = '#/generador'; };
+          enfocarEscaneo(id);
         } catch (e) { console.warn('[shell] no se pudo adaptar el iframe', e); }
       }, { signal: ctx.signal });
       raiz.appendChild(iframe);
@@ -278,8 +322,11 @@ function vistaNativa(id) {
 
       exportadas = montarModulo(crearEntorno(raiz, ctx, destino)) || {};
       instalar();
+      // En pantallas táctiles el foco inicial del módulo abriría el teclado
+      // virtual al solo navegar hasta la vista: se suelta
+      if (!matchMedia('(pointer: fine)').matches && raiz.contains(document.activeElement)) document.activeElement.blur();
     },
-    activar() { instalar(); },
+    activar() { instalar(); enfocarEscaneo(id); },
     desactivar() {
       retirar();
       // Un diálogo modal abierto en una vista oculta bloquearía toda la app

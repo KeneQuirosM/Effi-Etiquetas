@@ -100,11 +100,21 @@ export async function conCDNSimulados(page) {
     if (url.endsWith('.css')) return route.fulfill({ contentType: 'text/css', body: '' });
     return route.fulfill({ contentType: 'text/javascript', body: clave ? STUBS[clave] : '' });
   });
-  await page.route(/\/(conteos|recepcion|cierre|devoluciones|alistamiento|reporte|mercado|manifiesto)\/[^/]+\.html(\?.*)?$/, async route => {
+  await page.route(/\/((conteos|recepcion|cierre|devoluciones|alistamiento|reporte|mercado|manifiesto|stockforge)\/[^/]+|trazabilidad)\.html(\?.*)?$/, async route => {
     const r = await route.fetch();
     const html = (await r.text()).replace(/\s+integrity="[^"]*"/g, '');
     return route.fulfill({ response: r, body: html });
   });
+}
+
+// Recursos externos de solo lectura que el proxy del entorno de pruebas no deja
+// pasar (Google Fonts, logo de effi.com.co): se responden vacíos para que la
+// consola refleje solo lo que hace la aplicación.
+export async function conRecursosExternosSimulados(page) {
+  await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, route =>
+    route.fulfill({ status: 200, contentType: route.request().url().includes('googleapis') ? 'text/css' : 'font/woff2', body: '' }));
+  await page.route(/^https:\/\/effi\.com\.co\//, route =>
+    route.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>' }));
 }
 
 export async function sinPeticionesProhibidas(page) {
