@@ -119,6 +119,32 @@ function vistaIframe(id) {
 }
 
 // ── Vista nativa ──────────────────────────────────────────────────────────
+// La respuesta de una página puede incluir scripts del proveedor de hosting.
+// Solo las dependencias de la aplicación pueden pasar al documento del shell.
+const SHEETJS = 'https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js';
+const DOM_UTILS = '/shared/dom-utils.js';
+const API = '/shared/api.js';
+const DISPOSITIVO = '/shared/dispositivo.js';
+const CONFIRMAR = '/shared/confirmar.js';
+const ICONOS = '/shared/iconos.js';
+
+const SCRIPTS_MODULO = {
+  alistamiento: [SHEETJS, 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
+    'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js', DOM_UTILS, ICONOS, 'alistamiento.js'],
+  cierre: [DOM_UTILS, API, CONFIRMAR, DISPOSITIVO, '/shared/cierre-checklist.js', 'cierre.js'],
+  conteos: [DOM_UTILS, API, DISPOSITIVO, 'conteos.js'],
+  devoluciones: [SHEETJS, DOM_UTILS, ICONOS, CONFIRMAR, API, DISPOSITIVO, 'devoluciones.js'],
+  mercado: [SHEETJS, DOM_UTILS, CONFIRMAR, API, DISPOSITIVO, '/shared/a11y.js', 'mercado-core.js', 'mercado.js'],
+  recepcion: [DOM_UTILS, API, DISPOSITIVO, 'recepcion.js'],
+  reporte: [SHEETJS, 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js',
+    DOM_UTILS, ICONOS, 'reporte.js'],
+};
+
+function claveDependencia(url) {
+  // Los scripts locales pueden llevar una versión de caché en el query.
+  return url.origin === location.origin ? url.origin + url.pathname : url.href;
+}
+
 const scriptsCargados = new Map();
 for (const [archivo, exportado] of [
   ['dom-utils', 'conectarAcciones'], ['api', 'apiRequestJSON'],
@@ -173,6 +199,8 @@ export function acotarCSS(texto, alcance) {
 function vistaNativa(id) {
   const m = MODULOS[id];
   const alcance = `[data-vista="${id}"]`;
+  const base = new URL(m.url, location.origin);
+  const permitidos = new Set(SCRIPTS_MODULO[id].map(src => claveDependencia(new URL(src, base))));
   let modulo;
   let contenedor;
   let antesDeSalir = [];   // handlers beforeunload del módulo
@@ -296,7 +324,6 @@ function vistaNativa(id) {
       const res = await fetch(m.url, { cache: 'no-cache', signal: ctx.signal });
       if (!res.ok) throw new Error(`No se pudo abrir ${m.url} (${res.status})`);
       const pagina = new DOMParser().parseFromString(await res.text(), 'text/html');
-      const base = new URL(m.url, location.origin);
 
       // CSS propio del módulo, acotado a la vista (una sola vez)
       let estilo;
@@ -316,10 +343,15 @@ function vistaNativa(id) {
         estilo = st;
       }
 
-      // Scripts: librerías y compartidos una sola vez; el del módulo define EffiVistas[id]
-      for (const s of pagina.querySelectorAll('script[src]')) {
+      // Respeta el orden y los atributos de las dependencias declaradas en el HTML.
+      for (const script of pagina.querySelectorAll('script')) {
+        script.remove();
+        if (!script.getAttribute('src')) continue;
+        let url;
+        try { url = new URL(script.getAttribute('src'), base); } catch { continue; }
+        if (!permitidos.has(claveDependencia(url))) continue;
         ctx.signal.throwIfAborted();
-        await cargarScript(new URL(s.getAttribute('src'), base), s);
+        await cargarScript(url, script);
       }
       const montarModulo = globalThis.EffiVistas?.[id];
       if (typeof montarModulo !== 'function') throw new Error(`El módulo ${id} no define su vista`);
@@ -330,7 +362,6 @@ function vistaNativa(id) {
       raiz.replaceChildren();
       pagina.body.classList.forEach(c => raiz.classList.add(c));
       for (const n of [...pagina.body.childNodes]) {
-        if (n.nodeName === 'SCRIPT') continue;
         raiz.appendChild(document.importNode(n, true));
       }
       pintarIconosDS?.(raiz);
