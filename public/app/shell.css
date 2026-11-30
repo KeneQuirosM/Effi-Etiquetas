@@ -345,3 +345,44 @@ body.app .vista.vista-modulo .mk-header-row { min-height: 0; padding: 12px 16px 
 .vista[data-vista="masiva"] .bulk-item .b-id { opacity: 1; font-size: 14px; }
 /* Botón principal deshabilitado: el mismo cobalto atenuado que en el generador */
 .vista[data-vista="masiva"] #bulk-print-btn:disabled { background: var(--ds-primary); border-color: var(--ds-primary); color: var(--ds-on-primary); opacity: var(--disabled-opacity); }
+
+/* ══ RIEL EN EL AZUL DE EFFICOMMERCE ══
+ * Fondo del panel lateral del diseño anterior (#0d1b6e) con la estructura,
+ * tipografías y componentes del rediseño. Textos e iconos claros con
+ * contraste AA; el elemento activo se destaca con el contenedor claro. */
+.rail {
+  --rail-bg: #0d1b6e;
+  --rail-txt: rgba(255, 255, 255, .86);
+  --rail-txt-tenue: rgba(255, 255, 255, .66);
+  --rail-linea: rgba(255, 255, 255, .12);
+  --focus-ring: #ffd54f;
+  background: var(--rail-bg);
+  border-right: 0;
+  color: var(--rail-txt);
+}
+.rail-marca-nombre { color: #fff; }
+.rail-marca-acento { color: #7a9df3; }
+.rail-marca-sub { color: var(--rail-txt-tenue); }
+/* Logo cargado en Configuración: en blanco sobre el azul, como antes */
+.rail #brand-logo-img { filter: brightness(0) invert(1); }
+.rail-cerrar { color: #fff; }
+.rail-cerrar:hover { background: rgba(255, 255, 255, .1) !important; color: #fff !important; }
+
+.rail-rol { background: rgba(255, 255, 255, .1); }
+.rail-rol > button { color: var(--rail-txt); }
+.rail-rol > button:hover { color: #fff; }
+.rail-rol > [aria-pressed="true"] { background: #fff; color: var(--ds-primary); box-shadow: none; }
+
+.rail-grupo-titulo { color: var(--rail-txt-tenue); }
+.rail .ui-nav-item { color: var(--rail-txt); }
+.rail .ui-nav-item:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+.rail .ui-nav-item[aria-current="page"] { background: var(--ds-secondary-container); color: var(--ds-on-secondary-container); }
+.rail .ui-nav-item[aria-current="page"] .nav-ico { color: var(--ds-primary); }
+
+.rail-nav { scrollbar-color: rgba(255, 255, 255, .25) transparent; }
+.rail-pie { border-top-color: var(--rail-linea); }
+.rail-estado-txt { color: var(--rail-txt-tenue); }
+.rail-estado-val { color: #86efac; }
+.rail-estado-val.mal { color: #fcd34d; }
+.rail-estado .ui-btn-ghost { color: #fff; }
+.rail-estado .ui-btn-ghost:hover { background: rgba(255, 255, 255, .1); color: #fff; }
