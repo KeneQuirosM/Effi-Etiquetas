@@ -1,156 +1,129 @@
 /* ══ DECORACIÓN NAVIDEÑA (solo pantalla) ══
- * Todo cuelga de body.navidad, que decoracion.js pone o quita según el
- * tema elegido por el coordinador en Configuración.
- * Va completo dentro de @media screen y además se oculta en @media print:
- * nada de esto debe salir en la etiqueta impresa (tampoco en las
- * impresiones de la estación, que usan el mismo #etiqueta + print-single).
+ * Navidad corporativa sobre el Design System: el azul de EffiCommerce del
+ * riel con detalles blancos y dorados. Todo cuelga de body.navidad, que
+ * decoracion.js pone o quita según el tema elegido en Configuración
+ * ("auto", "navidad" o "ninguna"), y vive en el riel y en el encabezado de
+ * página: nada toca botones, formularios, tablas ni la etiqueta.
+ * Va completo dentro de @media screen y se oculta en @media print (la
+ * etiqueta 4x6, la estación, el rótulo y los PDF nunca lo muestran).
+ * Partículas y luces son CSS puro (transform/opacity): sin temporizadores,
+ * no se duplican al cambiar de ruta porque el riel es persistente.
  */
 
-.xmas-snow, .xmas-garland, .xmas-greeting, .xmas-pines, .xmas-status { display: none; }
+.xmas-snow, .xmas-luces, .xmas-mensaje, .xmas-badge { display: none; }
 
 @media screen {
-  body.navidad .sidebar { background: #0d1b6e; }
-
-  /* Brillo dorado en lugar del círculo azul decorativo */
-  body.navidad .sidebar::before {
-    background: radial-gradient(circle, rgba(244,196,96,.22) 0%, rgba(244,196,96,0) 70%);
+  /* ── Riel: el azul de siempre con un brillo dorado muy leve arriba ── */
+  body.navidad .rail {
+    background:
+      radial-gradient(120% 40% at 100% 0%, rgba(244, 196, 96, .12) 0%, rgba(244, 196, 96, 0) 60%),
+      linear-gradient(180deg, #0f2080 0%, #0d1b6e 38%, #0b175e 100%);
   }
+  /* Espacio para la guirnalda de luces sobre el logo */
+  body.navidad .rail-cabeza { padding-top: 34px; }
+  /* El contenido del riel queda por encima de la nieve y las luces */
+  body.navidad .rail > :not(.xmas-snow):not(.xmas-luces) { position: relative; z-index: 1; }
 
-  /* Nieve cayendo en la barra lateral */
+  /* ── Nieve: partículas pequeñas, tenues y lentas, solo en el riel ── */
   body.navidad .xmas-snow {
     display: block;
-    position: absolute;
-    inset: 0;
+    position: absolute; inset: 0;
     overflow: hidden;
     pointer-events: none;
-    z-index: 1;
+    z-index: 0;
   }
   .xmas-snow span {
     position: absolute;
-    top: -12px;
+    top: -8px;
     border-radius: 50%;
     background: #fff;
-    animation: xmas-fall linear infinite;
+    opacity: var(--o, .4);
+    will-change: transform;
+    animation: xmas-caer linear infinite;
   }
-  @keyframes xmas-fall {
-    0%   { transform: translate(0, 0); }
-    50%  { transform: translate(10px, 50vh); }
-    100% { transform: translate(-6px, 105vh); }
-  }
-
-  /* Gorro de Santa sobre el logo */
-  body.navidad .brand-logo-pill { position: relative; }
-  body.navidad .brand-logo-pill::before {
-    content: '';
-    position: absolute;
-    top: -17px; left: -12px;
-    width: 34px; height: 30px;
-    transform: rotate(-20deg);
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 30'%3E%3Cpath d='M4 22C8 10 16 3 27 6c-3 3-4 8-2 16Z' fill='%23c62828'/%3E%3Cpath d='M4 22C8 10 16 3 27 6c-5 1-10 6-13 16Z' fill='%23a51d1d' opacity='.55'/%3E%3Crect x='1' y='20' width='27' height='7' rx='3.5' fill='%23fff'/%3E%3Ccircle cx='28.5' cy='6.5' r='4' fill='%23fff'/%3E%3C/svg%3E") no-repeat center / contain;
-    pointer-events: none;
-  }
-  body.navidad .brand-logo-text-commerce { color: #f4c460 !important; }
-
-  body.navidad .xmas-status { display: inline; }
-
-  /* Botón principal en rojo con nieve encima */
-  body.navidad .btn-print {
-    position: relative;
-    background: #b3261e;
-    box-shadow: 0 4px 14px rgba(179,38,30,.45), 0 0 0 1px rgba(244,196,96,.35);
-  }
-  body.navidad .btn-print:hover { background: #9a1f18; box-shadow: 0 6px 16px rgba(179,38,30,.5); }
-  body.navidad .btn-print::after {
-    content: '';
-    position: absolute;
-    top: -5px; left: 0; right: 0;
-    height: 12px;
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 270 12' preserveAspectRatio='none'%3E%3Cpath d='M6 7C20 0 34 0 46 5c14 5 24-4 40-2s24 7 42 3 28-6 44-1 28-3 44-2 28 5 48 2v3c-4 2-254 2-258 0Z' fill='%23fff'/%3E%3C/svg%3E") no-repeat center / 100% 100%;
-    pointer-events: none;
+  @keyframes xmas-caer {
+    0%   { transform: translate3d(0, 0, 0); }
+    50%  { transform: translate3d(var(--dx, 8px), 52vh, 0); }
+    100% { transform: translate3d(0, 104vh, 0); }
   }
 
-  /* Área principal: fondo invernal, guirnalda arriba, pinos abajo */
-  body.navidad .main {
-    position: relative;
-    padding-top: 84px;
-    padding-bottom: 150px;
-    background: linear-gradient(180deg, #e9eef8 0%, #f4f6fb 60%, #eef2f8 100%);
-  }
-
-  body.navidad .xmas-garland {
-    display: flex;
-    position: absolute;
-    top: 0; left: 0; right: 0;
-    height: 64px;
-    pointer-events: none;
-  }
-  .xmas-garland > div { flex: 1 1 0; position: relative; min-width: 0; }
-  .xmas-garland svg { display: block; width: 100%; height: 30px; }
-  .xmas-garland i {
-    position: absolute;
-    top: 14px; left: 50%;
-    transform: translateX(-50%);
-    width: 12px; height: 18px;
-    border-top: 6px solid #3d4a3f;
-    border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
-    background-clip: padding-box;
-    animation: xmas-twinkle 2.4s ease-in-out infinite;
-  }
-  @keyframes xmas-twinkle { 50% { opacity: .5; filter: saturate(.7); } }
-
-  body.navidad .xmas-greeting {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    text-align: center;
-    margin-bottom: 18px;
-  }
-  .xmas-greeting strong {
-    font-family: 'Fraunces', Georgia, serif;
-    font-style: italic;
-    font-weight: 500;
-    font-size: 30px;
-    letter-spacing: 1px;
-    color: #9a1f18;
-  }
-  .xmas-greeting span {
-    font-size: 12px;
-    font-weight: 500;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-    color: #4a5570;
-  }
-
-  /* Moño sobre la vista previa de la etiqueta */
-  body.navidad #etiqueta::after {
-    content: '';
-    position: absolute;
-    top: -34px; left: 50%;
-    width: 96px; height: 56px;
-    transform: translateX(-50%);
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 56'%3E%3Cpath d='M48 30C34 4 8 2 6 16s24 18 42 14Z' fill='%23c62828'/%3E%3Cpath d='M48 30C62 4 88 2 90 16s-24 18-42 14Z' fill='%23c62828'/%3E%3Cpath d='M48 30C38 14 20 10 14 16c8 0 22 6 34 14Z' fill='%239a1f18'/%3E%3Cpath d='M48 30c10-16 28-20 34-14-8 0-22 6-34 14Z' fill='%239a1f18'/%3E%3Cpath d='M44 32 30 54l8-2 4 4 6-22Z' fill='%23b3261e'/%3E%3Cpath d='m52 32 14 22-8-2-4 4-6-22Z' fill='%23b3261e'/%3E%3Crect x='41' y='24' width='14' height='12' rx='4' fill='%23e53935'/%3E%3C/svg%3E") no-repeat center / contain;
-    pointer-events: none;
-  }
-
-  body.navidad .xmas-pines {
+  /* ── Luces: guirnalda fina y cálida en el borde superior del riel ── */
+  body.navidad .xmas-luces {
     display: block;
+    position: absolute; top: 0; left: 0; right: 0;
+    height: 20px;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .xmas-luces svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .xmas-bombilla {
+    fill: #f4c460;
+    filter: drop-shadow(0 0 3px rgba(244, 196, 96, .85));
+    animation: xmas-brillo 3.2s ease-in-out infinite;
+  }
+  .xmas-bombilla:nth-of-type(3n) { fill: #fff6dc; filter: drop-shadow(0 0 3px rgba(255, 246, 220, .9)); }
+  @keyframes xmas-brillo { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+
+  /* ── Logo: "commerce" en dorado y un gorro pequeño sobre la "E" ── */
+  body.navidad .rail-marca-acento { color: #f4c460; }
+  body.navidad .rail-marca-nombre { position: relative; }
+  body.navidad .rail-marca-nombre::before {
+    content: '';
     position: absolute;
-    left: 0; right: 0; bottom: 0;
-    width: 100%;
-    height: 150px;
+    top: -15px; left: -11px;
+    width: 27px; height: 21px;
+    transform: rotate(-18deg);
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 34'%3E%3Cpath d='M6 25C9 12 19 4 33 6c-4 4-5 10-3 19Z' fill='%23c0392b'/%3E%3Cpath d='M6 25C9 12 19 4 33 6c-7 2-13 8-16 19Z' fill='%23962d22'/%3E%3Crect x='2' y='22.5' width='32' height='8' rx='4' fill='%23fff'/%3E%3Ccircle cx='35' cy='6.5' r='4.5' fill='%23fff'/%3E%3C/svg%3E") no-repeat center / contain;
     pointer-events: none;
   }
-  .xmas-pines svg { position: absolute; bottom: 0; height: 150px; }
-  .xmas-pines-izq { left: 0; width: 210px; }
-  .xmas-pines-der { right: 0; width: 210px; }
-  .xmas-suelo { left: 0; width: 100%; }
+  /* Con logo cargado en Configuración, el gorro va sobre la esquina de la imagen */
+  body.navidad .rail-marca { position: relative; }
+  body.navidad .rail-marca:has(#brand-logo-img[style*="block"])::before {
+    content: '';
+    position: absolute;
+    top: -15px; left: -12px;
+    width: 27px; height: 21px;
+    transform: rotate(-18deg);
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 34'%3E%3Cpath d='M6 25C9 12 19 4 33 6c-4 4-5 10-3 19Z' fill='%23c0392b'/%3E%3Cpath d='M6 25C9 12 19 4 33 6c-7 2-13 8-16 19Z' fill='%23962d22'/%3E%3Crect x='2' y='22.5' width='32' height='8' rx='4' fill='%23fff'/%3E%3Ccircle cx='35' cy='6.5' r='4.5' fill='%23fff'/%3E%3C/svg%3E") no-repeat center / contain;
+    pointer-events: none;
+  }
+
+  /* ── Mensaje en el pie del riel ── */
+  body.navidad .xmas-mensaje {
+    display: flex; align-items: center; gap: 6px;
+    margin: 0 0 4px;
+    font-family: var(--font-display);
+    font-size: 16px; line-height: 20px; font-weight: 600; letter-spacing: .2px;
+    color: #f4c460;
+  }
+  body.navidad .xmas-mensaje svg { flex-shrink: 0; }
+
+  /* ── Encabezado de página: línea dorada fina y distintivo discreto ── */
+  body.navidad .page-head::after {
+    content: '';
+    position: absolute; left: 0; right: 0; bottom: -1px; height: 1px;
+    background: linear-gradient(90deg, rgba(244, 196, 96, 0) 0%, rgba(201, 150, 46, .7) 50%, rgba(244, 196, 96, 0) 100%);
+    pointer-events: none;
+  }
+  body.navidad .xmas-badge {
+    display: inline-flex;
+    background: #fff8e6;
+    color: #7a5200;
+    border: 1px solid #f1d9a0;
+  }
+  body.navidad .xmas-badge svg { color: #c9962e; }
+
+  /* Celular: la barra superior lleva la misma línea dorada */
+  body.navidad .topbar { box-shadow: inset 0 -1px 0 rgba(201, 150, 46, .45); }
 }
 
+/* Movimiento reducido: sin caída ni parpadeo (las luces quedan encendidas) */
 @media screen and (prefers-reduced-motion: reduce) {
-  .xmas-snow span, .xmas-garland i { animation: none; }
+  body.navidad .xmas-snow { display: none; }
+  .xmas-bombilla { animation: none; }
 }
 
 @media print {
-  .xmas-snow, .xmas-garland, .xmas-greeting, .xmas-pines, .xmas-status { display: none !important; }
+  .xmas-snow, .xmas-luces, .xmas-mensaje, .xmas-badge { display: none !important; }
+  body.navidad .page-head::after, body.navidad .rail-marca-nombre::before, body.navidad .rail-marca::before { display: none !important; }
 }

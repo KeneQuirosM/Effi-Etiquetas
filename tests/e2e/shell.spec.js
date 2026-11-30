@@ -146,3 +146,36 @@ test('StockForge en tema claro: la cabecera tiene contraste AA', async ({ page }
   expect(r.fondo.slice(0, 3)).toEqual([255, 255, 255]);
   expect(r.peor.c, `peor contraste: ${r.peor.t}`).toBeGreaterThanOrEqual(4.5);
 });
+
+test('Navidad: se monta una vez, no bloquea clics, respeta movimiento reducido y no se imprime', async ({ page }) => {
+  const { elegir, medirEtiqueta, pdfEtiqueta, finImpresion } = await import('./impresion-util.js');
+  const base = (await import('./linea-base/impresion-4x6.json', { with: { type: 'json' } })).default['estandar-con-qr'];
+  await prepararPagina(page, { config: { ...CONFIG, decoracion_tema: 'navidad' } });
+  await page.goto('/#/generador');
+  await page.waitForFunction(() => document.querySelectorAll('#select-tienda option').length > 1);
+  await expect(page.locator('body')).toHaveClass(/navidad/);
+  for (const r of ['masiva', 'rotulo', 'conteos', 'generador']) await page.evaluate(r => { location.hash = '#/' + r; }, r);
+  await expect(page.locator('#page-titulo')).toHaveText('Generador de etiquetas');
+  for (const sel of ['.xmas-snow', '.xmas-luces', '.xmas-mensaje', '.xmas-badge']) await expect(page.locator(sel)).toHaveCount(1);
+  expect(await page.evaluate(() => ['.xmas-snow', '.xmas-luces'].map(s => getComputedStyle(document.querySelector(s)).pointerEvents))).toEqual(['none', 'none']);
+  // Los enlaces del riel siguen recibiendo el clic aunque haya nieve encima
+  await page.click('.rail a[data-ruta="masiva"]');
+  await expect(page).toHaveURL(/#\/masiva/);
+  await page.click('.rail a[data-ruta="generador"]');
+  // La etiqueta impresa es la misma con la decoración activa
+  await elegir(page, { tienda: 1, producto: '4829', formato: 'estandar' });
+  const m = await medirEtiqueta(page);
+  const paginas = await pdfEtiqueta(page);
+  const visiblesAlImprimir = await page.evaluate(() => [...document.querySelectorAll('.xmas-snow,.xmas-luces,.xmas-mensaje,.xmas-badge')].filter(e => getComputedStyle(e).display !== 'none').length);
+  await finImpresion(page);
+  expect(paginas).toEqual(base.paginas);
+  expect(m.partes['#view-name']).toEqual(base.partes['#view-name']);
+  expect(visiblesAlImprimir).toBe(0);
+  // Movimiento reducido: sin nieve ni parpadeo
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector('.xmas-snow')).display)).toBe('none');
+  // "ninguna" la apaga sin recargar
+  await page.evaluate(() => aplicarDecoracion('ninguna'));
+  await expect(page.locator('body')).not.toHaveClass(/navidad/);
+  await expect(page.locator('.xmas-badge')).toBeHidden();
+});

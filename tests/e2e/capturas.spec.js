@@ -11,7 +11,7 @@ test.skip(!process.env.E2E_CAPTURAS, 'solo con E2E_CAPTURAS=1');
 for (const a of ANCHOS) {
   for (const r of RUTAS) {
     test(`captura ${r} ${a.n}`, async ({ page }) => {
-      await prepararPagina(page, { config: { ...CONFIG, mostrar_btn_devoluciones: 'true', mostrar_btn_trazabilidad: 'true' } });
+      await prepararPagina(page, { config: { ...CONFIG, mostrar_btn_devoluciones: 'true', mostrar_btn_trazabilidad: 'true', ...(process.env.E2E_TEMA ? { decoracion_tema: process.env.E2E_TEMA } : {}) } });
       await conCDNSimulados(page);
       await page.addInitScript(() => localStorage.setItem('effi_mercado_quien_v1', 'Persona Uno'));
       if (r.startsWith('panel') || r === 'reporte' || process.env.E2E_SESION) await conSesion(page);
