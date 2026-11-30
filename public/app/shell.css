@@ -416,3 +416,15 @@ body.app[data-ruta="almacen"] .vista-modulo-iframe { border: 1px solid var(--ds-
   body.app[data-ruta="almacen"] .vista-modulo-iframe { border: 0; border-radius: 0; }
 }
 body.app:is([data-ruta="manifiestos"], [data-ruta="almacen"], [data-ruta="trazabilidad"]) #vistas-modulos { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+/* Impresión masiva entre 1024 y 1279 px: la tarjeta de acciones baja a su propia fila */
+@media screen and (max-width: 1279px) {
+  .masiva-top { grid-template-columns: 1fr 1fr; }
+  .masiva-acciones { grid-column: 1 / -1; }
+}
+/* Formularios del panel en una sola columna en celular */
+@media screen and (max-width: 640px) {
+  #coord-panel .form-row { grid-template-columns: minmax(0, 1fr); }
+  #coord-panel { padding: 0 16px 16px; }
+  .coord-tabs { margin: 0 -16px 16px; }
+}

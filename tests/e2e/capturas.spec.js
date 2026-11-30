@@ -4,7 +4,9 @@ import { test } from '@playwright/test';
 import { prepararPagina, conSesion, conCDNSimulados, sinPeticionesProhibidas, CONFIG } from './api-simulada.js';
 
 const RUTAS = (process.env.E2E_RUTAS || 'generador,masiva,rotulo,panel').split(',');
-const ANCHOS = [{ n: 'escritorio', w: 1440, h: 1024 }, { n: 'movil', w: 390, h: 844 }];
+const ANCHOS = process.env.E2E_ANCHOS
+  ? process.env.E2E_ANCHOS.split(',').map(w => ({ n: w, w: Number(w), h: Number(w) < 768 ? 844 : 1000 }))
+  : [{ n: 'escritorio', w: 1440, h: 1024 }, { n: 'movil', w: 390, h: 844 }];
 
 test.skip(!process.env.E2E_CAPTURAS, 'solo con E2E_CAPTURAS=1');
 
