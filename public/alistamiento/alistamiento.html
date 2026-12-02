@@ -85,13 +85,13 @@
                     Etiquetas de guías (.pdf)
                 </div>
                 <div class="dropzone" id="pdfDropzone">
-                    <input type="file" id="pdfInput" accept=".pdf">
+                    <input type="file" id="pdfInput" accept=".pdf" multiple>
                     <div id="pdfDropzoneContent">
                         <div class="dropzone-icon"><i class="fas fa-file-pdf"></i></div>
-                        <div class="dropzone-title">Arrastra el PDF aquí</div>
-                        <div class="dropzone-hint">o haz clic para seleccionar un archivo .pdf</div>
+                        <div class="dropzone-title">Arrastra los PDF aquí</div>
+                        <div class="dropzone-hint">o haz clic para seleccionar uno o varios archivos .pdf</div>
                         <button type="button" class="dropzone-browse-btn" id="pdfBrowseBtn">
-                            <i class="fas fa-upload"></i> Examinar archivo
+                            <i class="fas fa-upload"></i> Examinar archivos
                         </button>
                     </div>
                 </div>
@@ -171,7 +171,7 @@
                         <option value="original">Orden original</option>
                         <option value="byProduct">Agrupar por producto</option>
                     </select>
-                    <span class="sort-order-hint" id="sortOrderHint">Misma secuencia que en el PDF original</span>
+                    <span class="sort-order-hint" id="sortOrderHint">Misma secuencia que en los PDF originales</span>
                 </div>
                 <div class="sel-bar">
                     <label class="sel-bar-all"><input type="checkbox" class="sel-all" disabled> Seleccionar todas</label>

@@ -7,8 +7,9 @@ function montar(entorno) {
 const { document, window, setInterval, clearInterval, setTimeout, clearTimeout, location, history } = entorno;
 // ───────────────────────────── código del módulo ─────────────────────────────
 /* ══ MÓDULO ALISTAMIENTO ══
- * Compara un Excel (fuente de verdad de qué guías se despachan) contra un
- * PDF con todas las etiquetas de guías, y genera un PDF filtrado que solo
+ * Compara un Excel (fuente de verdad de qué guías se despachan) contra uno
+ * o varios PDF con las etiquetas de guías (la plataforma no deja descargar
+ * todas en un solo archivo), y genera un único PDF filtrado que solo
  * contiene las páginas de las guías presentes en el Excel. Todo corre en
  * el navegador (sin backend): SheetJS lee el Excel, PDF.js extrae texto
  * por página para identificar guías, y pdf-lib copia las páginas
@@ -27,13 +28,19 @@ let excelGuideSet = new Set();
 let excelProductColumn = null;
 let excelGuideProductMap = new Map();
 
-let pdfFile = null;
-let pdfNumPages = 0;
+// PDFs cargados, en el orden en que se procesan: [{ file, numPages }].
+// Se tratan como un solo PDF continuo (el primero, luego el segundo...).
+let pdfFiles = [];
+// Total de páginas a partir del cual se avisa que puede ir lento
+// (sobre todo en celulares). No bloquea.
+const PDF_PAGINAS_AVISO = 1500;
 
 let filteredPdfBlobUrl = null;
 let auditLog = [];
 
-// guiaId -> [índices de página 0-based en el PDF original], en orden ascendente.
+// guiaId -> [índices de página 0-based en srcPdfLibDoc], en orden ascendente.
+// srcPdfLibDoc reúne solo las páginas encontradas de todos los PDF, en el
+// mismo orden en que venían en ellos.
 // Se construye una sola vez por comparación y se reutiliza tanto para la
 // impresión individual por guía como para reordenar el PDF por producto,
 // sin volver a extraer texto del PDF.
@@ -148,7 +155,7 @@ function buildGuideProductMap(rows, guideColumn, productColumn) {
  * Cablea drag&drop + click + input[type=file] para una dropzone,
  * delegando la lectura del archivo al callback onFile(file).
  */
-function wireDropzone(zoneId, inputId, browseBtnId, accept, onFile) {
+function wireDropzone(zoneId, inputId, browseBtnId, accept, onFile, multiple) {
     const zone = document.getElementById(zoneId);
     const input = document.getElementById(inputId);
     const browseBtn = document.getElementById(browseBtnId);
@@ -157,10 +164,14 @@ function wireDropzone(zoneId, inputId, browseBtnId, accept, onFile) {
     zone.addEventListener('click', (e) => { if (!zone.classList.contains('has-file')) pick(); });
     browseBtn.addEventListener('click', (e) => { e.stopPropagation(); pick(); });
 
+    const exts = accept.split(',').map(s => s.trim());
+    const valido = (f) => exts.includes('.' + f.name.split('.').pop().toLowerCase());
+
     input.addEventListener('change', () => {
-        const file = input.files[0];
-        if (file) onFile(file);
+        const files = [...input.files];
         input.value = '';
+        if (!files.length) return;
+        if (multiple) onFile(files); else onFile(files[0]);
     });
 
     ['dragenter', 'dragover'].forEach(evt => zone.addEventListener(evt, (e) => {
@@ -170,11 +181,12 @@ function wireDropzone(zoneId, inputId, browseBtnId, accept, onFile) {
         e.preventDefault(); e.stopPropagation(); zone.classList.remove('dragover');
     }));
     zone.addEventListener('drop', (e) => {
-        const file = e.dataTransfer.files[0];
-        if (!file) return;
-        const ext = '.' + file.name.split('.').pop().toLowerCase();
-        if (accept.split(',').map(s => s.trim()).includes(ext)) onFile(file);
-        else notify(`Formato inválido, se esperaba ${accept}`, 'err');
+        const files = [...e.dataTransfer.files];
+        if (!files.length) return;
+        const buenos = files.filter(valido);
+        if (buenos.length < files.length) notify(`Formato inválido, se esperaba ${accept}`, 'err');
+        if (!buenos.length) return;
+        if (multiple) onFile(buenos); else onFile(buenos[0]);
     });
 }
 
@@ -196,7 +208,7 @@ function resetResults() {
     const byProductOption = sortSelect.querySelector('option[value="byProduct"]');
     byProductOption.disabled = false;
     byProductOption.textContent = 'Agrupar por producto';
-    document.getElementById('sortOrderHint').textContent = 'Misma secuencia que en el PDF original';
+    document.getElementById('sortOrderHint').textContent = 'Misma secuencia que en los PDF originales';
     document.getElementById('productGroupsSummary').innerHTML = '';
 }
 
@@ -315,61 +327,118 @@ function handleExcelFile(file) {
     reader.readAsArrayBuffer(file);
 }
 
-/* ── PDF ──────────────────────────────────────────────── */
-function setPdfLoading() {
+/* ── PDF (uno o varios) ───────────────────────────────────
+ * Cada archivo que se elige o se arrastra se AGREGA a la lista (no
+ * reemplaza): así se pueden cargar las guías descargadas en partes.
+ * Al comparar se leen en el orden de la lista como si fueran un solo PDF.
+ */
+function totalPdfPages() {
+    return pdfFiles.reduce((n, p) => n + p.numPages, 0);
+}
+function setPdfLoading(msg) {
     const zone = document.getElementById('pdfDropzone');
     zone.classList.remove('has-file', 'is-error');
     zone.classList.add('is-loading');
     document.getElementById('pdfDropzoneContent').innerHTML = `
         <div class="spinner"></div>
-        <div class="dropzone-title">Leyendo PDF...</div>`;
+        <div class="dropzone-title">${esc(msg || 'Leyendo PDF...')}</div>`;
 }
-function setPdfLoaded(file, numPages) {
+function bindPdfBrowse() {
+    document.getElementById('pdfBrowseBtn').addEventListener('click', (e) => { e.stopPropagation(); document.getElementById('pdfInput').click(); });
+}
+function renderPdfList() {
     const zone = document.getElementById('pdfDropzone');
     zone.classList.remove('is-loading', 'is-error');
+    const content = document.getElementById('pdfDropzoneContent');
+    if (!pdfFiles.length) {
+        zone.classList.remove('has-file');
+        content.innerHTML = `
+            <div class="dropzone-icon"><i class="fas fa-file-pdf"></i></div>
+            <div class="dropzone-title">Arrastra los PDF aquí</div>
+            <div class="dropzone-hint">o haz clic para seleccionar uno o varios archivos .pdf</div>
+            <button type="button" class="dropzone-browse-btn" id="pdfBrowseBtn"><i class="fas fa-upload"></i> Examinar archivos</button>`;
+        bindPdfBrowse();
+        return;
+    }
     zone.classList.add('has-file');
-    document.getElementById('pdfDropzoneContent').innerHTML = `
+    const total = totalPdfPages();
+    const filas = pdfFiles.map((p, i) => `
+        <li class="pdf-list-item">
+            <span class="pdf-list-n">${i + 1}</span>
+            <span class="pdf-list-name">${esc(p.file.name)}</span>
+            <span class="pdf-list-pages">${p.numPages} pág.</span>
+            <button type="button" class="pdf-list-quitar" data-quitar-pdf="${i}" aria-label="Quitar ${esc(p.file.name)}" title="Quitar">✕</button>
+        </li>`).join('');
+    content.innerHTML = `
         <div class="dropzone-icon"><i class="fas fa-check-circle"></i></div>
-        <div class="dropzone-filename">${esc(file.name)}</div>
-        <div class="dropzone-meta">${numPages} páginas</div>
-        <button type="button" class="dropzone-browse-btn" id="pdfBrowseBtn"><i class="fas fa-rotate"></i> Cambiar archivo</button>`;
-    document.getElementById('pdfBrowseBtn').addEventListener('click', (e) => { e.stopPropagation(); document.getElementById('pdfInput').click(); });
-}
-function setPdfError(msg) {
-    const zone = document.getElementById('pdfDropzone');
-    zone.classList.remove('has-file', 'is-loading');
-    zone.classList.add('is-error');
-    document.getElementById('pdfDropzoneContent').innerHTML = `
-        <div class="dropzone-icon"><i class="fas fa-triangle-exclamation"></i></div>
-        <div class="dropzone-title">${esc(msg)}</div>
-        <button type="button" class="dropzone-browse-btn" id="pdfBrowseBtn"><i class="fas fa-upload"></i> Intentar de nuevo</button>`;
-    document.getElementById('pdfBrowseBtn').addEventListener('click', (e) => { e.stopPropagation(); document.getElementById('pdfInput').click(); });
+        <ol class="pdf-list">${filas}</ol>
+        <div class="dropzone-meta">${pdfFiles.length} ${pdfFiles.length === 1 ? 'archivo' : 'archivos'} · ${total} páginas en total${pdfFiles.length > 1 ? ' · se unen en este orden' : ''}</div>
+        ${total > PDF_PAGINAS_AVISO ? `<div class="pdf-list-aviso">Son muchas páginas: puede tardar, sobre todo en un celular.</div>` : ''}
+        <div class="pdf-list-acciones">
+            <button type="button" class="dropzone-browse-btn" id="pdfBrowseBtn"><i class="fas fa-upload"></i> Agregar PDF</button>
+            <button type="button" class="dropzone-browse-btn" id="pdfClearBtn"><i class="fas fa-trash"></i> Quitar todos</button>
+        </div>`;
+    bindPdfBrowse();
+    document.getElementById('pdfClearBtn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        resetResults();
+        pdfFiles = [];
+        addLog('PDF: LISTA VACIADA', '');
+        renderPdfList();
+        updateCompareButton();
+    });
 }
 
-async function handlePdfFile(file) {
+async function handlePdfFiles(files) {
     resetResults();
-    pdfFile = file;
-    pdfNumPages = 0;
-    setPdfLoading();
-    try {
-        const buf = await file.arrayBuffer();
-        const doc = await pdfjsLib.getDocument({ data: buf, isEvalSupported: false }).promise;
-        pdfNumPages = doc.numPages;
-        setPdfLoaded(file, pdfNumPages);
-        addLog('PDF CARGADO', `${file.name} · ${pdfNumPages} páginas`);
-        notify(`PDF cargado: ${pdfNumPages} páginas`, 'ok');
-    } catch (err) {
-        setPdfError('Archivo corrupto o formato inválido');
-        addLog('PDF: ERROR', err.message);
-        notify(`Error leyendo PDF: ${err.message}`, 'err');
+    // Dentro de una misma selección se ordenan por nombre ("guias (2)" antes
+    // que "guias (10)"); lo que se agrega después va al final de la lista.
+    const nuevos = [...files].sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true, sensitivity: 'base' }));
+    let agregados = 0;
+    for (let k = 0; k < nuevos.length; k++) {
+        const file = nuevos[k];
+        if (pdfFiles.some(p => p.file.name === file.name && p.file.size === file.size)) {
+            notify(`${file.name} ya está en la lista`, 'warn');
+            continue;
+        }
+        setPdfLoading(nuevos.length > 1 ? `Leyendo PDF ${k + 1} de ${nuevos.length}...` : 'Leyendo PDF...');
+        try {
+            const buf = await file.arrayBuffer();
+            const doc = await pdfjsLib.getDocument({ data: buf, isEvalSupported: false }).promise;
+            const numPages = doc.numPages;
+            await doc.destroy();
+            pdfFiles.push({ file, numPages });
+            agregados++;
+            addLog('PDF CARGADO', `${file.name} · ${numPages} páginas`);
+        } catch (err) {
+            addLog('PDF: ERROR', `${file.name}: ${err.message}`);
+            notify(`No se pudo leer ${file.name}: archivo corrupto o formato inválido`, 'err');
+        }
+    }
+    renderPdfList();
+    if (agregados) {
+        notify(pdfFiles.length > 1
+            ? `${pdfFiles.length} PDF cargados: ${totalPdfPages()} páginas en total`
+            : `PDF cargado: ${totalPdfPages()} páginas`, 'ok');
     }
     updateCompareButton();
 }
 
+function quitarPdf(idx) {
+    const p = pdfFiles[idx];
+    if (!p) return;
+    resetResults();
+    pdfFiles.splice(idx, 1);
+    addLog('PDF QUITADO', p.file.name);
+    renderPdfList();
+    updateCompareButton();
+}
+
 /* ── HABILITAR BOTÓN COMPARAR ───────────────────────────── */
+
 function updateCompareButton() {
     const btn = document.getElementById('compareBtn');
-    btn.disabled = !(excelGuideSet.size && pdfFile && pdfNumPages);
+    btn.disabled = !(excelGuideSet.size && pdfFiles.length && totalPdfPages());
 }
 
 /* ── COMPARACIÓN + FILTRADO ─────────────────────────────── */
@@ -405,50 +474,89 @@ async function runCompareAndFilter() {
     const btn = document.getElementById('compareBtn');
     const originalHtml = btn.innerHTML;
     btn.disabled = true;
-    btn.innerHTML = '<div class="spinner" style="width:14px;height:14px;margin:0;border-width:2px;"></div> Comparando...';
+    const spinner = '<div class="spinner" style="width:14px;height:14px;margin:0;border-width:2px;"></div>';
+    btn.innerHTML = `${spinner} Comparando...`;
 
     try {
         const guideList = [...excelGuideSet];
-        const buf = await pdfFile.arrayBuffer();
-        const pdfDoc = await pdfjsLib.getDocument({ data: buf, isEvalSupported: false }).promise;
-        const numPages = pdfDoc.numPages;
 
-        const pageGuideMap = new Array(numPages + 1).fill(null);
+        // Todos los PDF se recorren en orden como si fueran uno solo: la
+        // guía en curso (currentGuide) pasa de un archivo al siguiente, así
+        // una guía cortada entre dos PDF sigue siendo la misma guía.
+        // Solo las páginas encontradas se copian (sin regenerarlas) a
+        // srcPdfLibDoc; guidePagesMap apunta a índices de ese documento.
+        guidePagesMap = new Map();
+        srcPdfLibDoc = await PDFLib.PDFDocument.create();
+        const archivoDeGuia = new Map();   // guía -> índice del PDF donde apareció primero
+        const repetidas = new Map();       // guía -> nombre del PDF donde volvió a aparecer
         let currentGuide = null;
 
-        for (let i = 1; i <= numPages; i++) {
-            const raw = await getPageText(pdfDoc, i);
-            const stripped = normalizeStripped(raw);
-            const matched = findMatchingGuide(raw, stripped, guideList);
-            if (matched) {
-                currentGuide = matched;
-            } else if (currentGuide) {
-                // Solo es continuación real de currentGuide si la página NO
-                // trae un número de guía propio distinto. Si trae uno, es la
-                // primera página de OTRA guía (probablemente una que el PDF
-                // incluye pero que no está en el Excel) y no debe arrastrarse
-                // — si no, sus páginas terminan impresas como si fueran de la
-                // guía anterior, inflando el conteo de páginas filtradas.
-                const candidates = extractCandidateGuideNumbers(stripped);
-                const currentStripped = normalizeStripped(currentGuide);
-                const belongsToOtherGuide = candidates.some(c => c !== currentStripped);
-                if (belongsToOtherGuide) currentGuide = null;
+        for (let k = 0; k < pdfFiles.length; k++) {
+            const { file } = pdfFiles[k];
+            if (pdfFiles.length > 1) btn.innerHTML = `${spinner} Comparando PDF ${k + 1} de ${pdfFiles.length}...`;
+
+            // pdf.js se queda con el buffer que recibe, por eso se lee aparte
+            // para pdf-lib más abajo.
+            const pdfDoc = await pdfjsLib.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise;
+            const numPages = pdfDoc.numPages;
+            // Guía que viene arrastrada del PDF anterior: las primeras páginas
+            // sin número de este archivo son su continuación.
+            let arrastre = currentGuide;
+            const paginas = []; // [índice 0-based en este PDF, guía]
+
+            for (let i = 1; i <= numPages; i++) {
+                const raw = await getPageText(pdfDoc, i);
+                const stripped = normalizeStripped(raw);
+                const matched = findMatchingGuide(raw, stripped, guideList);
+                if (matched) {
+                    currentGuide = matched;
+                } else if (currentGuide) {
+                    // Solo es continuación real de currentGuide si la página NO
+                    // trae un número de guía propio distinto. Si trae uno, es la
+                    // primera página de OTRA guía (probablemente una que el PDF
+                    // incluye pero que no está en el Excel) y no debe arrastrarse
+                    // — si no, sus páginas terminan impresas como si fueran de la
+                    // guía anterior, inflando el conteo de páginas filtradas.
+                    const candidates = extractCandidateGuideNumbers(stripped);
+                    const currentStripped = normalizeStripped(currentGuide);
+                    const belongsToOtherGuide = candidates.some(c => c !== currentStripped);
+                    if (belongsToOtherGuide) currentGuide = null;
+                }
+                const g = matched || currentGuide;
+                // Solo las páginas SIN número propio continúan la guía del PDF
+                // anterior; si la página trae el número de una guía que ya
+                // venía en otro PDF, es una repetición (descargas solapadas).
+                if (matched || g !== arrastre) arrastre = null;
+                if (g && excelGuideSet.has(g)) {
+                    const previo = archivoDeGuia.get(g);
+                    if (previo === undefined) {
+                        archivoDeGuia.set(g, k);
+                        paginas.push([i - 1, g]);
+                    } else if (previo === k || g === arrastre) {
+                        paginas.push([i - 1, g]);
+                    } else {
+                        // Ya venía en un PDF anterior (descargas que se
+                        // solapan): se usa la primera y esta no se imprime.
+                        repetidas.set(g, file.name);
+                    }
+                }
+                if (i % 15 === 0) await new Promise(r => setTimeout(r, 0)); // deja respirar la UI
             }
-            pageGuideMap[i] = matched || currentGuide;
-            if (i % 15 === 0) await new Promise(r => setTimeout(r, 0)); // deja respirar la UI
+            await pdfDoc.destroy();
+
+            if (paginas.length) {
+                const libDoc = await PDFLib.PDFDocument.load(await file.arrayBuffer());
+                const copiadas = await srcPdfLibDoc.copyPages(libDoc, paginas.map(([idx]) => idx));
+                copiadas.forEach((pag, j) => {
+                    const destino = srcPdfLibDoc.getPageCount();
+                    srcPdfLibDoc.addPage(pag);
+                    const g = paginas[j][1];
+                    if (!guidePagesMap.has(g)) guidePagesMap.set(g, []);
+                    guidePagesMap.get(g).push(destino);
+                });
+            }
         }
 
-        // guiaId -> [páginas 0-based], en el mismo orden en que aparecen
-        // en el PDF original — se reutiliza para imprimir una sola guía y
-        // para reordenar por producto sin volver a leer el PDF.
-        guidePagesMap = new Map();
-        for (let i = 1; i <= numPages; i++) {
-            const g = pageGuideMap[i];
-            if (g && excelGuideSet.has(g)) {
-                if (!guidePagesMap.has(g)) guidePagesMap.set(g, []);
-                guidePagesMap.get(g).push(i - 1); // pdf-lib usa índices 0-based
-            }
-        }
         guiasSel.clear();
         guiasImpresas.clear();
         const foundGuides = [...guidePagesMap.keys()];
@@ -459,23 +567,26 @@ async function runCompareAndFilter() {
         document.getElementById('resultsPanel').classList.add('show');
 
         if (!foundGuides.length) {
-            notify('No se encontró ninguna guía del Excel en el PDF', 'err');
+            srcPdfLibDoc = null;
+            notify(pdfFiles.length > 1 ? 'No se encontró ninguna guía del Excel en los PDF' : 'No se encontró ninguna guía del Excel en el PDF', 'err');
             addLog('COMPARACIÓN: SIN COINCIDENCIAS', `${guideList.length} guías en Excel, 0 encontradas`);
-            btn.disabled = false; btn.innerHTML = originalHtml;
             return;
         }
 
-        // Se carga una sola vez con pdf-lib y se reutiliza en cada
-        // (re)construcción del PDF filtrado — copyPages no modifica el
-        // documento fuente, así que es seguro reusarlo entre llamadas.
-        const originalBytes = await pdfFile.arrayBuffer();
-        srcPdfLibDoc = await PDFLib.PDFDocument.load(originalBytes);
         await rebuildFilteredPdf();
         renderProductGroupsSummary();
 
-        addLog('COMPARACIÓN EJECUTADA', `${guideList.length} en Excel · ${foundGuides.length} encontradas · ${notFoundGuides.length} no encontradas`);
+        const enPdfs = pdfFiles.length > 1 ? ` · ${pdfFiles.length} PDF` : '';
+        addLog('COMPARACIÓN EJECUTADA', `${guideList.length} en Excel · ${foundGuides.length} encontradas · ${notFoundGuides.length} no encontradas${enPdfs}`);
+        if (repetidas.size) {
+            const muestra = [...repetidas].slice(0, 5).map(([g, f]) => `${g} (${f})`).join(', ');
+            addLog('GUÍAS REPETIDAS ENTRE PDF', `${repetidas.size}: ${muestra}${repetidas.size > 5 ? '...' : ''}`);
+            notify(`${repetidas.size} ${repetidas.size === 1 ? 'guía venía repetida' : 'guías venían repetidas'} en más de un PDF; se imprimen una sola vez`, 'warn', 7000);
+        }
         notify(`Comparación completa: ${foundGuides.length} de ${guideList.length} guías encontradas`, foundGuides.length === guideList.length ? 'ok' : 'warn');
     } catch (err) {
+        srcPdfLibDoc = null;
+        guidePagesMap = new Map();
         notify(`Error al comparar/filtrar: ${err.message}`, 'err');
         addLog('COMPARACIÓN: ERROR', err.message);
     } finally {
@@ -498,7 +609,7 @@ function renderGuidesTable(guideList, notFoundGuides) {
     document.getElementById('guidesTableCount').textContent = `${guideList.length} guías`;
 
     if (!guideList.length) {
-        tbody.innerHTML = `<tr><td colspan="3" style="padding:0;border:none;">${estadoVacio({icono:'busqueda',titulo:'Sin resultados',texto:'Carga el Excel y el PDF y pulsa "Comparar y filtrar".'})}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="3" style="padding:0;border:none;">${estadoVacio({icono:'busqueda',titulo:'Sin resultados',texto:'Carga el Excel y los PDF y pulsa "Comparar y filtrar".'})}</td></tr>`;
         return;
     }
 
@@ -729,7 +840,13 @@ async function printProductGroup(idx) {
 
 /* ── INIT ─────────────────────────────────────────────── */
 wireDropzone('excelDropzone', 'excelInput', 'excelBrowseBtn', '.xlsx', handleExcelFile);
-wireDropzone('pdfDropzone', 'pdfInput', 'pdfBrowseBtn', '.pdf', handlePdfFile);
+wireDropzone('pdfDropzone', 'pdfInput', 'pdfBrowseBtn', '.pdf', handlePdfFiles, true);
+document.getElementById('pdfDropzone').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-quitar-pdf]');
+    if (!btn) return;
+    e.stopPropagation();
+    quitarPdf(Number(btn.getAttribute('data-quitar-pdf')));
+});
 
 document.getElementById('compareBtn').addEventListener('click', runCompareAndFilter);
 document.getElementById('printBtn').addEventListener('click', printFiltered);
@@ -781,7 +898,7 @@ document.getElementById('sortModeSelect').addEventListener('change', async (e) =
     sortMode = e.target.value;
     document.getElementById('sortOrderHint').textContent = sortMode === 'byProduct'
         ? 'Las guías se agrupan por producto en el PDF de impresión'
-        : 'Misma secuencia que en el PDF original';
+        : 'Misma secuencia que en los PDF originales';
     renderProductGroupsSummary();
     if (guidePagesMap.size && srcPdfLibDoc) {
         await rebuildFilteredPdf();
