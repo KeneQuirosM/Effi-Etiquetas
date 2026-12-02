@@ -12,6 +12,8 @@ const PERFIL_KEY = 'effi_coord_perfil_v1';          // { rol, permisos } de la s
 let appData = { tiendas: [] };
 let coordToken = null;
 let coordUnlocked = false;
+let peticionesCoord = new AbortController();
+let peticionesEstacion = new AbortController();
 let perfil = null;   // { rol, permisos } de la sesión (ver PERFILES Y PERMISOS); null = sin sesión o aún sin cargar
 let pinBuffer = '';
 let isOffline = false;
@@ -43,27 +45,36 @@ function isTokenExpired(token) {
 // su cuenta con el mismo refresh_token y repetía los avisos.
 let refreshEnCurso = null;
 function tryRefreshToken() {
-  if (!refreshEnCurso) refreshEnCurso = renovarToken().finally(() => { refreshEnCurso = null; });
+  if (!refreshEnCurso) {
+    const pendiente = renovarToken().finally(() => {
+      if (refreshEnCurso === pendiente) refreshEnCurso = null;
+    });
+    refreshEnCurso = pendiente;
+  }
   return refreshEnCurso;
 }
 
 async function renovarToken() {
+  const signal = peticionesCoord.signal;
   const refreshToken = localStorage.getItem(REFRESH_KEY);
   if (!refreshToken) { lockCoord(); return false; }
   try {
     const r = await fetch(API + '/api/refresh', {
       method: 'POST',
+      signal,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refresh_token: refreshToken })
     });
+    signal.throwIfAborted();
     if (!r.ok) { lockCoord(); return false; }
     const data = await r.json();
+    signal.throwIfAborted();
     coordToken = data.token;
     localStorage.setItem(SESSION_KEY, data.token);
     localStorage.setItem(REFRESH_KEY, data.refresh_token);
     return true;
   } catch {
-    lockCoord();
+    if (!signal.aborted) lockCoord();
     return false;
   }
 }
@@ -84,12 +95,14 @@ async function apiGet(path) {
 
 // Función base que maneja el retry automático al expirar el token
 let avisoSesionExpiradaEn = 0;
-async function apiFetch(method, path, body) {
-  let r = await apiRequest(API + path, { method, token: coordToken, body });
+async function apiFetch(method, path, body, signal = peticionesCoord.signal) {
+  let r = await apiRequest(API + path, { method, token: coordToken, body, signal });
+  signal.throwIfAborted();
 
   if (r.status === 401) {
     // Intentar renovar el token una sola vez antes de cerrar sesión
     const renewed = await tryRefreshToken();
+    if (signal.aborted && renewed) signal.throwIfAborted();
     if (!renewed) {
       // Un solo aviso aunque fallen varias llamadas a la vez
       if (Date.now() - avisoSesionExpiradaEn > 5000) {
@@ -99,13 +112,15 @@ async function apiFetch(method, path, body) {
       throw new Error('Sesión expirada');
     }
     // Reintentar con el nuevo token
-    r = await apiRequest(API + path, { method, token: coordToken, body });
+    r = await apiRequest(API + path, { method, token: coordToken, body, signal });
+    signal.throwIfAborted();
   }
 
   if (!r.ok) {
     // .status para que el llamador distinga casos (p. ej. 409 = duplicado);
     // si la respuesta no es JSON (500/504 de Vercel) se usa un texto genérico
     const e = await r.json().catch(() => ({}));
+    signal.throwIfAborted();
     const err = new Error(e.error || `Error del servidor (${r.status})`);
     err.status = r.status;
     err.codigo = e.codigo || null;
@@ -113,7 +128,9 @@ async function apiFetch(method, path, body) {
     if (err.codigo === 'sin_permiso') cargarPerfil();
     throw err;
   }
-  return r.json();
+  const data = await r.json();
+  signal.throwIfAborted();
+  return data;
 }
 
 async function apiPost(path, body)        { return apiFetch('POST',   path, body); }
@@ -709,8 +726,15 @@ function mostrarPanelSiApilado(panel) {
   }
 }
 
+function reiniciarPeticionesCoord() {
+  peticionesCoord.abort();
+  peticionesCoord = new AbortController();
+  refreshEnCurso = null;
+}
+
 function lockCoord(motivo) {
   enviarBorradosPendientesYa();
+  reiniciarPeticionesCoord();
   cerrarAvisoInactividad();
   cancelarVinculoDispositivo();
   coordToken = null;
@@ -725,7 +749,15 @@ function lockCoord(motivo) {
   conteos = null;
   recepciones = null;
   bitacoraAbierta = false;
-  document.getElementById('bita-lista').innerHTML = '';
+  limpiarDatosCierres();
+  dispositivosLista = [];
+  permisosRoles = inactividadRoles = null;
+  limpiarDatosTraslado();
+  cancelarPeticionesEstacion();
+  estacion.impresas = [];
+  for (const id of ['bita-lista', 'users-list', 'devol-list', 'devol-resumen', 'ci-lista', 'disp-lista']) {
+    document.getElementById(id)?.replaceChildren();
+  }
   detenerEstacion(false);
   document.getElementById('conteo-list').innerHTML = '';
   document.getElementById('conteo-resumen').innerHTML = '';
@@ -734,8 +766,9 @@ function lockCoord(motivo) {
   const btn = document.getElementById('btn-coord-toggle');
   btn.classList.remove('active');
   document.getElementById('coord-icon').textContent = '';
-  document.getElementById('coord-label').textContent = 'Modo Coordinador';
+  document.getElementById('coord-label').textContent = 'Modo coordinador';
   document.getElementById('coord-panel').classList.remove('visible');
+  document.dispatchEvent(new Event('effi:sesion-cerrada'));
   if (motivo === 'inactividad') notify('Sesión cerrada por inactividad', 'warn', 8000);
   else notify('Sesión de coordinador cerrada');
 }
@@ -1565,6 +1598,15 @@ function abrirTraslado() {
   sel.focus();
 }
 
+function limpiarDatosTraslado() {
+  conteosSel.clear();
+  traslado = { items: [], codigos: new Map(), cantidades: new Map(), cajas: new Map(), mensaje: '', enCurso: false };
+  cerrarTraslado();
+  for (const id of ['traslado-filas', 'traslado-resumen', 'traslado-msg', 'traslado-progreso']) {
+    document.getElementById(id).replaceChildren();
+  }
+}
+
 function cerrarTraslado() {
   if (traslado.enCurso) return;
   document.getElementById('traslado-overlay').classList.remove('show');
@@ -1642,6 +1684,8 @@ function cambiarCodigoTraslado(input) {
 
 async function confirmarTraslado() {
   if (traslado.enCurso) return;
+  const signal = peticionesCoord.signal;
+  const operacion = traslado;
   const destinoId = document.getElementById('tr-destino').value;
   if (!destinoId) return notify('Elige la tienda destino', 'warn');
   const pedidos = [];
@@ -1662,7 +1706,7 @@ async function confirmarTraslado() {
     pedidos.push(p);
   }
   const destino = getTienda(destinoId);
-  if (!(await confirmar({ titulo: 'Trasladar conteos', mensaje: `¿Trasladar ${pedidos.length} conteo(s) a ${destino ? destino.nombre : 'la tienda destino'}?`, aceptar: 'Trasladar' }))) return;
+  if (!(await confirmar({ titulo: 'Trasladar conteos', mensaje: `¿Trasladar ${pedidos.length} conteo(s) a ${destino ? destino.nombre : 'la tienda destino'}?`, aceptar: 'Trasladar', signal })) || signal.aborted) return;
 
   traslado.enCurso = true;
   const btn = document.getElementById('tr-confirmar');
@@ -1677,18 +1721,20 @@ async function confirmarTraslado() {
         destino_tienda_id: Number(destinoId),
         imprimir: document.getElementById('tr-imprimir').checked,
         items: pedidos.slice(i, i + TRASLADO_TANDA)
-      });
+      }, signal);
       nombreDestino = r.destino || nombreDestino;
       resultados.push(...(r.resultados || []));
     }
   } catch (e) {
-    notify(e.message || 'No se pudo completar el traslado', 'danger');
+    if (!signal.aborted) notify(e.message || 'No se pudo completar el traslado', 'danger');
   } finally {
-    traslado.enCurso = false;
-    btn.disabled = false;
-    prog.textContent = '';
+    if (traslado === operacion) {
+      traslado.enCurso = false;
+      btn.disabled = false;
+      prog.textContent = '';
+    }
   }
-  if (!resultados.length) return;
+  if (signal.aborted || !resultados.length) return;
 
   const movidos = resultados.filter(r => r.ok && !r.sin_cambios);
   const fallidos = resultados.filter(r => !r.ok);
@@ -2048,16 +2094,17 @@ function reimprimirEstacion(id) {
 async function cicloEstacion() {
   if (!estacion.activa || estacion.ocupada) return;
   estacion.ocupada = true;
+  const signal = peticionesEstacion.signal;
   try {
     // "desde" = hora del servidor al activar: toma también conteos viejos que
     // vuelven a pedir etiqueta (traslados). despues_de queda de respaldo.
     const q = `despues_de=${estacion.ultimoId}` + (estacion.desde ? `&desde=${encodeURIComponent(estacion.desde)}` : '');
-    const r = await apiFetch('GET', `/api/conteos?accion=por_imprimir&${q}`);
+    const r = await apiFetch('GET', `/api/conteos?accion=por_imprimir&${q}`, undefined, signal);
     for (const c of r.conteos || []) {
       if (!estacion.activa) break;
       estacion.ultimoId = Math.max(estacion.ultimoId, c.id);
       // Reclamar antes de imprimir: si hay dos estaciones abiertas, solo una lo imprime
-      const { reclamado } = await apiFetch('POST', '/api/conteos?accion=impreso', { id: c.id });
+      const { reclamado } = await apiFetch('POST', '/api/conteos?accion=impreso', { id: c.id }, signal);
       if (!reclamado) continue;
       imprimirEtiquetaConteo(c);
       const hora = new Date().toLocaleTimeString('es-CR', { hour: '2-digit', minute: '2-digit' });
@@ -2066,7 +2113,7 @@ async function cicloEstacion() {
     }
     renderEstacion(`Última revisión: ${new Date().toLocaleTimeString('es-CR')}`);
   } catch (e) {
-    renderEstacion(`No se pudo consultar (${e.message || 'sin conexión'}). Se reintenta sola.`, true);
+    if (!signal.aborted) renderEstacion(`No se pudo consultar (${e.message || 'sin conexión'}). Se reintenta sola.`, true);
   } finally {
     estacion.ocupada = false;
   }
@@ -2075,22 +2122,29 @@ async function cicloEstacion() {
 async function iniciarEstacion() {
   if (estacion.activa || estacion.iniciando) return;
   estacion.iniciando = true;
+  const signal = peticionesEstacion.signal;
   try {
     // Solo imprime lo que llegue desde ahora; lo anterior se reimprime a mano
-    const r = await apiFetch('GET', '/api/conteos?accion=por_imprimir');
+    const r = await apiFetch('GET', '/api/conteos?accion=por_imprimir', undefined, signal);
     estacion.ultimoId = r.ultimo_id || 0;
     estacion.desde = r.ahora || null;
   } catch (e) {
-    renderEstacion(`No se pudo iniciar: ${e.message || 'sin conexión'}`, true);
+    if (!signal.aborted) renderEstacion(`No se pudo iniciar: ${e.message || 'sin conexión'}`, true);
     return;
   } finally {
     estacion.iniciando = false;
   }
+  if (!coordUnlocked || !puede('tab-impresion')) return;
   estacion.activa = true;
   try { localStorage.setItem(ESTACION_KEY, '1'); } catch (_) {}
   estacion.timer = crearRelojEstacion(cicloEstacion, ESTACION_INTERVALO_MS);
   cicloEstacion();
   renderEstacion('Lista. Los conteos nuevos con "Imprimir etiqueta" y los trasladados se imprimen aquí.');
+}
+
+function cancelarPeticionesEstacion() {
+  peticionesEstacion.abort();
+  peticionesEstacion = new AbortController();
 }
 
 // recordar=true: el usuario la detuvo (no se reactiva al recargar)
@@ -2915,19 +2969,19 @@ async function saveGroupPrintToggle(value) {
  * se ve solo con sesión de coordinador Y el interruptor encendido).
  */
 const NAV_BOTONES = {
-  masiva:       { clave: 'mostrar_btn_masiva',       nombre: 'Impresión Masiva',        defecto: true },
-  almacen:      { clave: 'mostrar_btn_almacen',      nombre: 'Gestión de Almacén',      defecto: true },
-  devoluciones: { clave: 'mostrar_btn_devoluciones', nombre: 'Gestión de Devoluciones', defecto: false },
-  manifiestos:  { clave: 'mostrar_btn_manifiestos',  nombre: 'Gestión de Manifiestos',  defecto: true },
+  masiva:       { clave: 'mostrar_btn_masiva',       nombre: 'Impresión masiva',        defecto: true },
+  almacen:      { clave: 'mostrar_btn_almacen',      nombre: 'Gestión de almacén',      defecto: true },
+  devoluciones: { clave: 'mostrar_btn_devoluciones', nombre: 'Gestión de devoluciones', defecto: false },
+  manifiestos:  { clave: 'mostrar_btn_manifiestos',  nombre: 'Gestión de manifiestos',  defecto: true },
   rotulo:       { clave: 'mostrar_btn_rotulo',       nombre: 'Rótulo A4',               defecto: true },
   alistamiento: { clave: 'mostrar_btn_alistamiento', nombre: 'Alistamiento',            defecto: true },
   conteos:      { clave: 'mostrar_btn_conteos',      nombre: 'Conteos',                 defecto: true },
-  recepcion:    { clave: 'mostrar_btn_recepcion',    nombre: 'Recepción de Mercancía',  defecto: true },
-  cierre:       { clave: 'mostrar_btn_cierre',       nombre: 'Cierre de Bodega',        defecto: true },
+  recepcion:    { clave: 'mostrar_btn_recepcion',    nombre: 'Recepción de mercancía',  defecto: true },
+  cierre:       { clave: 'mostrar_btn_cierre',       nombre: 'Cierre de bodega',        defecto: true },
   trazabilidad: { clave: 'mostrar_btn_trazabilidad', nombre: 'Trazabilidad',            defecto: false },
   reporte:      { clave: 'mostrar_btn_reporte',      nombre: 'Reporte',                 defecto: true },
   // Público como Conteos (sin sesión); se puede ocultar en Configuración > Botones del menú
-  mercado:      { clave: 'mostrar_btn_mercado',      nombre: 'Mercado y Alistamiento',  defecto: true }
+  mercado:      { clave: 'mostrar_btn_mercado',      nombre: 'Mercado y alistamiento',  defecto: true }
 };
 const navButtonsVisibles = Object.fromEntries(Object.entries(NAV_BOTONES).map(([k, b]) => [k, b.defecto]));
 
@@ -3033,7 +3087,7 @@ function aplicarPerfil() {
     document.getElementById(`nav-btn-${k}`)?.classList.toggle('rol-oculto', conSesion && !puede(`nav-${k}`));
   });
   const badge = document.getElementById('coord-badge');
-  if (badge) badge.textContent = (conSesion && perfil ? ROL_NOMBRES[perfil.rol] : 'Administrador').toUpperCase();
+  if (badge) badge.textContent = (conSesion && perfil ? ROL_NOMBRES[perfil.rol] : 'Administrador');
   const saludo = document.getElementById('coord-saludo');
   if (saludo) {
     const nombre = conSesion && perfil?.nombre;
@@ -3051,6 +3105,7 @@ function aplicarPerfil() {
     if (primera) switchTab(primera.dataset.tab);
   }
   if (!puede('tab-impresion') && estacion.activa) detenerEstacion(false);
+  document.dispatchEvent(new Event('effi:perfil'));
 }
 
 async function cargarPerfil() {
@@ -3065,6 +3120,44 @@ async function cargarPerfil() {
       nombre: data.nombre || '',
       inactividadMin: Number(data.inactividad_min) || 0
     };
+    if (anterior && (anterior.rol !== perfil.rol || JSON.stringify(anterior.permisos) !== JSON.stringify(perfil.permisos))) {
+      reiniciarPeticionesCoord();
+      if (!esAdmin()) {
+        permisosRoles = inactividadRoles = null;
+        bitacoraAbierta = false;
+        document.getElementById('users-list')?.replaceChildren();
+        document.getElementById('bita-lista')?.replaceChildren();
+      }
+      if (!puede('tab-conteos')) {
+        conteos = null;
+        limpiarDatosTraslado();
+        document.getElementById('conteo-list')?.replaceChildren();
+        document.getElementById('conteo-resumen')?.replaceChildren();
+      }
+      if (!puede('tab-cierres')) limpiarDatosCierres();
+      if (!puede('tab-recepciones')) {
+        recepciones = null;
+        document.getElementById('rc-lista')?.replaceChildren();
+        const resumen = document.getElementById('rc-resumen');
+        resumen.replaceChildren();
+        resumen._rcHtml = '';
+      }
+      if (!puede('tab-devol')) {
+        devolDias = null;
+        document.getElementById('devol-list')?.replaceChildren();
+        document.getElementById('devol-resumen')?.replaceChildren();
+      }
+      if (!puede('tab-impresion')) {
+        cancelarPeticionesEstacion();
+        estacion.impresas = [];
+        detenerEstacion(false);
+      }
+      if (!puede('cfg-disp')) {
+        cancelarVinculoDispositivo();
+        dispositivosLista = [];
+        document.getElementById('disp-lista')?.replaceChildren();
+      }
+    }
     try { localStorage.setItem(PERFIL_KEY, JSON.stringify(perfil)); } catch (_) {}
     aplicarPerfil();
     // Cambió mientras estaba conectado (el administrador lo editó): avisar
@@ -3090,8 +3183,8 @@ document.addEventListener('visibilitychange', refrescarPerfil);
 function permisosUI() {
   return [
     { titulo: 'Pestañas del panel', items: [
-      ['tab-add-item', 'Agregar Producto'], ['tab-add-tienda', 'Nueva Tienda'],
-      ['tab-manage', 'Gestionar Inventario'], ['tab-devol', 'Devoluciones'],
+      ['tab-add-item', 'Agregar producto'], ['tab-add-tienda', 'Nueva tienda'],
+      ['tab-manage', 'Gestionar inventario'], ['tab-devol', 'Devoluciones'],
       ['tab-conteos', 'Conteos'], ['tab-impresion', 'Impresión'], ['tab-recepciones', 'Recepciones'],
       ['tab-cierres', 'Cierres de bodega']
     ] },
@@ -3104,12 +3197,12 @@ function permisosUI() {
     ] },
     { titulo: 'Botones del menú lateral', items:
       Object.entries(NAV_BOTONES).map(([k, b]) => [`nav-${k}`, b.nombre]) },
-    { titulo: 'Mercado y Alistamiento', items: [
+    { titulo: 'Mercado y alistamiento', items: [
       ['mercado-gestion', 'Subir cortes, asignar y configurar']
     ] },
-    // Guardar en StockForge exige además "Nueva Tienda" y "Gestionar Inventario"
+    // Guardar en StockForge exige además "Nueva tienda" y "Gestionar inventario"
     // (el guardado crea tiendas y cambia la ubicación de los productos)
-    { titulo: 'Gestión de Almacén (StockForge)', items: [
+    { titulo: 'Gestión de almacén (StockForge)', items: [
       ['almacen-editar', 'Editar y guardar el almacén']
     ] }
   ];
@@ -4184,6 +4277,12 @@ function ciVer(v) {
   ciFiltroVer = v;
   document.querySelectorAll('.ci-filtro .ci-chip').forEach(b => b.classList.toggle('active', b.dataset.ver === v));
   renderCierres();
+}
+
+function limpiarDatosCierres() {
+  cierresPanel = null;
+  document.getElementById('ci-bodega').replaceChildren(new Option('Todas', ''));
+  for (const id of ['ci-lista', 'ci-kpis', 'ci-cal', 'ci-top']) document.getElementById(id).replaceChildren();
 }
 
 async function cargarCierres() {

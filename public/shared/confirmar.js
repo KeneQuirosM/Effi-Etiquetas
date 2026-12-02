@@ -17,6 +17,7 @@
  */
 function confirmar(opciones) {
   const o = typeof opciones === 'string' ? { mensaje: opciones } : (opciones || {});
+  if (o.signal?.aborted) return Promise.resolve(false);
   const titulo = o.titulo || 'Confirmar';
   const mensaje = o.mensaje || '';
   const aceptar = o.aceptar || 'Aceptar';
@@ -52,7 +53,10 @@ function confirmar(opciones) {
       dlg.close();
     });
     dlg.addEventListener('cancel', () => { respuesta = false; });   // Escape
+    const cancelarPorSalida = () => { respuesta = false; dlg.close(); };
+    o.signal?.addEventListener('abort', cancelarPorSalida, { once: true });
     dlg.addEventListener('close', () => {
+      o.signal?.removeEventListener('abort', cancelarPorSalida);
       dlg.remove();
       if (previo && previo.isConnected && typeof previo.focus === 'function') previo.focus();
       resolver(respuesta);

@@ -1,3 +1,12 @@
+/* Vista "conteos": el código del módulo corre dentro de montar(entorno) para
+ * poder abrirse en el shell de la SPA (con document, window y temporizadores
+ * acotados a su vista) y también como página independiente, igual que antes.
+ * El cuerpo de la función es el código original del módulo. */
+(function () {
+function montar(entorno) {
+const { document, window, setInterval, clearInterval, setTimeout, clearTimeout, location, history } = entorno;
+const apiRequestJSON = entorno.apiRequestJSON || globalThis.apiRequestJSON;
+// ───────────────────────────── código del módulo ─────────────────────────────
 /* ── CONTEOS ─────────────────────────────────────────────
  * Pantalla pública (sin sesión de coordinador) para registrar desde el
  * celular cada conteo de mercancía que antes se mandaba a mano por
@@ -634,4 +643,14 @@ function nuevoConteo() {
   cargarTiendas();
   cargarOpciones();
   revisarDispositivo();   // canjea el QR de vinculación si viene en la URL
+})();
+
+// ─────────────────────────────────────────────────────────────────────────────
+return { compartirSinGuardar, compartirWhatsApp, copiarMensaje, nuevoConteo, ponerHoraActual, quitarFoto };   // funciones que usan los onclick del HTML
+}
+(globalThis.EffiVistas = globalThis.EffiVistas || {})['conteos'] = montar;
+// Página independiente (/conteos/...): arranca sola con el documento real
+if (!globalThis.__EFFI_SHELL__) {
+  conectarAcciones(document, montar({ document, window, setInterval, clearInterval, setTimeout, clearTimeout, location, history }), goBackToApp);
+}
 })();

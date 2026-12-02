@@ -1,0 +1,26 @@
+{
+  "masiva": {
+    "etiquetas": [
+      {
+        "w": 384,
+        "h": 576
+      },
+      {
+        "w": 384,
+        "h": 576
+      },
+      {
+        "w": 384,
+        "h": 576
+      }
+    ],
+    "visiblesFuera": [],
+    "htmlHash": "ea1d47cc9b5f83b0",
+    "n": 3
+  },
+  "rotulo": {
+    "htmlHash": "6b2392563f6ea6fd",
+    "largo": 2090,
+    "escapado": true
+  }
+}

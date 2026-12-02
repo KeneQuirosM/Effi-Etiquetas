@@ -1,3 +1,11 @@
+/* Vista "mercado": el código del módulo corre dentro de montar(entorno) para
+ * poder abrirse en el shell de la SPA (con document, window y temporizadores
+ * acotados a su vista) y también como página independiente, igual que antes.
+ * El cuerpo de la función es el código original del módulo. */
+(function () {
+function montar(entorno) {
+const { document, window, setInterval, clearInterval, setTimeout, clearTimeout, location, history } = entorno;
+// ───────────────────────────── código del módulo ─────────────────────────────
 /* ── MERCADO Y ALISTAMIENTO ────────────────────────────────
  * Reemplaza la hoja "PACKING / CORTE". El Excel se procesa aquí
  * (mercado-core.js); /api/mercado guarda en la base cortes (mercado,
@@ -68,15 +76,23 @@ let refreshEnCurso = null;
 function renovarToken() {
   if (!refreshEnCurso) {
     refreshEnCurso = (async () => {
+      const signal = entorno.signal;
       const rt = localStorage.getItem(REFRESH_KEY);
       if (!rt) return false;
       try {
-        const data = await apiRequestJSON('/api/refresh', { method: 'POST', body: { refresh_token: rt } });
+        const data = await apiRequestJSON('/api/refresh', { method: 'POST', body: { refresh_token: rt }, signal });
+        signal?.throwIfAborted();
+        if (localStorage.getItem(REFRESH_KEY) !== rt) return false;
         S.token = data.token;
         localStorage.setItem(SESSION_KEY, data.token);
         localStorage.setItem(REFRESH_KEY, data.refresh_token);
         return true;
-      } catch { return false; }
+      } catch (err) {
+        if (err.status === 401 && !signal?.aborted && localStorage.getItem(REFRESH_KEY) === rt) {
+          window.dispatchEvent(new Event('effi:credenciales-expiradas'));
+        }
+        return false;
+      }
     })().finally(() => { refreshEnCurso = null; });
   }
   return refreshEnCurso;
@@ -84,15 +100,19 @@ function renovarToken() {
 
 // La sesión de coordinador es opcional: si hay token se manda (para lo de
 // gestión); siempre va la credencial del dispositivo si existe.
-async function api(method, path, body) {
+async function api(method, path, body, signal = entorno.signal) {
   // Otra pestaña pudo iniciar, renovar o cerrar la sesión
   try { S.token = localStorage.getItem(SESSION_KEY) || null; } catch { S.token = null; }
-  const opts = () => ({ method, token: S.token, body, headers: headersDispositivo() });
+  const opts = () => ({ method, token: S.token, body, headers: headersDispositivo(), signal });
   try {
     return await apiRequestJSON(path, opts());
   } catch (err) {
+    if (signal?.aborted) throw err;
     if (manejarNoVinculado(err)) throw err;
-    if (err.status !== 401) throw err;
+    if (err.status !== 401) {
+      if (err.codigo === 'sin_permiso') window.dispatchEvent(new Event('effi:permiso-revocado'));
+      throw err;
+    }
     if (!S.token || !(await renovarToken())) {
       throw Object.assign(new Error('Esto lo puede hacer solo un coordinador: inicia sesión en el panel de coordinador.'), { status: 401 });
     }
@@ -194,7 +214,7 @@ function horaActual() {
 // En celular la vista útil es "Por persona"; en computador, el corte
 const pestanaDeCorte = () => (window.matchMedia('(max-width: 640px)').matches ? 'persona' : 'corte');
 
-(async function iniciar() {
+const inicio = (async function iniciar() {
   document.body.classList.add('sin-gestion');
   // Canjea el QR de vinculación si viene y avisa si hace falta vincular el equipo
   revisarDispositivo().catch(() => {});
@@ -211,19 +231,52 @@ const pestanaDeCorte = () => (window.matchMedia('(max-width: 640px)').matches ? 
   S.personaSel = prefs.persona ?? null;
 
   await Promise.all([cargarInicio(), cargarPersonas()]);
+  if (entorno.signal?.aborted) return;
   S.quien = leerQuien();
   if (S.quien && S.personas.length && !S.personas.some(p => p.id === S.quien)) S.quien = '';   // ya no está en Conteos
   renderQuien();
-  if (!S.quien) abrirQuien();
-  else if (!S.personas.length && S.errorPersonas) {
+  if (!S.quien && !entorno.signal) abrirQuien();
+  else if (S.quien && !S.personas.length && S.errorPersonas) {
     notify(mensajeErrorCarga(S.errorPersonas, 'la lista de personas'), 'error', 0, { texto: 'Reintentar', alHacer: async () => { await cargarPersonas(); if (!S.personas.length) abrirQuien(); } });
   }
 
-  const idUrl = Number(new URLSearchParams(location.search).get('corte'));
-  if (idUrl > 0) await abrirCorte(idUrl, pestanaDeCorte());
-  else await abrirUltimoCorte();
+  if (!entorno.signal) {
+    const idUrl = Number(new URLSearchParams(location.search).get('corte'));
+    if (idUrl > 0) await abrirCorte(idUrl, pestanaDeCorte());
+    else await abrirUltimoCorte();
+  }
   render();
 })();
+
+let solicitudCorte;
+let seleccionRuta = 0;
+let abiertoPorDefecto = false;
+let sePidioPersona = false;
+
+async function activar(destino) {
+  const turno = ++seleccionRuta;
+  solicitudCorte?.abort();
+  await inicio;
+  if (turno !== seleccionRuta || entorno.signal.aborted) return;
+  if (!S.quien && !sePidioPersona) {
+    sePidioPersona = true;
+    abrirQuien();
+  }
+  const pedido = Number(destino.params.corte);
+  if (!pedido || pedido === Number(S.corte?.id)) {
+    if (S.corte?.id) { sincronizarCorte(); refrescarAlistado(); }
+    else if (!S.corte && !abiertoPorDefecto) {
+      await abrirUltimoCorte(turno);
+      if (turno === seleccionRuta) abiertoPorDefecto = true;
+    }
+    return;
+  }
+  await abrirCorte(pedido, pestanaDeCorte(), turno);
+}
+
+function sincronizarCorte() {
+  history.replaceState(null, '', location.pathname + (S.corte?.id ? `?corte=${S.corte.id}` : ''));
+}
 
 async function cargarInicio() {
   try {
@@ -261,10 +314,10 @@ async function cargarPersonas() {
   }
 }
 
-async function abrirUltimoCorte() {
+async function abrirUltimoCorte(turno) {
   try {
     const d = await api('GET', '/api/mercado?accion=cortes');
-    if (d.cortes?.length) await abrirCorte(d.cortes[0].id, pestanaDeCorte());
+    if (d.cortes?.length && (turno === undefined || turno === seleccionRuta)) await abrirCorte(d.cortes[0].id, pestanaDeCorte(), turno);
   } catch { /* sin historial */ }
 }
 
@@ -277,6 +330,7 @@ document.addEventListener('click', e => {
 
 function irA(tab) {
   if (tab === 'config' && !S.gestion) return;
+  if (tab !== 'persona') consultaAlistado?.abort();
   S.tab = tab;
   document.querySelectorAll('.mk-tab').forEach(b => {
     const on = b.dataset.tab === tab;
@@ -329,11 +383,25 @@ function nuevoCorte(archivo, resultado) {
   history.replaceState(null, '', location.pathname);
 }
 
-async function abrirCorte(id, tab) {
-  if (!(await confirmarDescartar())) return;
+async function abrirCorte(id, tab, turno) {
+  solicitudCorte?.abort();
+  const controlador = new AbortController();
+  solicitudCorte = controlador;
+  const signal = entorno.signal ? AbortSignal.any([entorno.signal, controlador.signal]) : controlador.signal;
+  const actual = () => !signal.aborted && (turno === undefined || turno === seleccionRuta);
+  // La vista conserva el corte validado mientras se decide si descartar.
+  // Las acciones de ese corte quedan suspendidas durante la transición.
+  document.body.setAttribute('aria-busy', 'true');
   try {
-    const d = await api('GET', `/api/mercado?accion=corte&id=${id}`);
+    if (guardando || marcasPendientes || !(await confirmarDescartar(signal))) {
+      if (actual()) sincronizarCorte();
+      return;
+    }
+    if (!actual()) return;
+    const d = await api('GET', `/api/mercado?accion=corte&id=${id}`, undefined, signal);
+    if (!actual()) return;
     const c = d.corte;
+    if (Number(c?.id) !== Number(id)) throw new Error('El servidor devolvió un corte distinto');
     S.filasExcel = null;
     S.corte = {
       id: c.id, archivo: c.archivo,
@@ -344,20 +412,29 @@ async function abrirCorte(id, tab) {
       asigManual: true, sucio: false, creado_por: c.creado_por
     };
     S.alistado = new Map((d.alistado || []).map(a => [a.linea, a]));
-    history.replaceState(null, '', `${location.pathname}?corte=${c.id}`);
+    sincronizarCorte();
+    // El primer sondeo de la pestaña Por persona debe ver el corte validado.
+    solicitudCorte = null;
     if (tab) irA(tab); else render();
   } catch (err) {
+    if (!actual()) return;
+    sincronizarCorte();
     notify(err.message || 'No se pudo abrir el corte', 'error');
+  } finally {
+    if (solicitudCorte === controlador || !solicitudCorte) {
+      solicitudCorte = null;
+      document.body.removeAttribute('aria-busy');
+    }
   }
 }
 
 // Promesa: true si no hay cambios o si se aceptó descartarlos
-async function confirmarDescartar() {
+async function confirmarDescartar(signal) {
   if (!S.corte?.sucio) return true;
   return confirmar({
     titulo: 'Descartar cambios',
     mensaje: S.corte.id ? 'Hay cambios de asignación sin guardar. ¿Descartarlos?' : 'El corte actual no está guardado. ¿Descartarlo?',
-    aceptar: 'Descartar', peligro: true
+    aceptar: 'Descartar', peligro: true, signal
   });
 }
 window.addEventListener('beforeunload', e => {
@@ -401,14 +478,18 @@ async function leerLibro(file) {
 const filasDe = ws => XLSX.utils.sheet_to_json(ws, { header: 1, defval: null, raw: true });
 
 async function procesarArchivoCorte(file) {
+  if (solicitudCorte) return;
+  const seleccion = seleccionRuta;
+  const vigente = () => !entorno.signal?.aborted && !solicitudCorte && seleccion === seleccionRuta;
   // Sin la configuración (rangos, tablas de ubicaciones) el cálculo saldría con valores por defecto
   if (!S.inicioOk) {
     await cargarInicio();
     if (!S.inicioOk) { notify('No se pudo cargar la configuración del mercado. Revisa la conexión y vuelve a intentar.', 'error', 8000); return; }
   }
-  if (!(await confirmarDescartar())) return;
+  if (!vigente() || !(await confirmarDescartar(entorno.signal)) || !vigente()) return;
   try {
     const wb = await leerLibro(file);
+    if (!vigente()) return;
     // El export trae una sola hoja; si suben la hoja de Google completa se usa la
     // pestaña CORTE; si no, la primera que tenga los encabezados del corte
     const nombre = wb.SheetNames.find(n => M.clave(n) === 'CORTE')
@@ -426,7 +507,7 @@ async function procesarArchivoCorte(file) {
     notify(`Corte procesado: ${fmt(t.filasExcel)} filas, ${fmt(t.unidadesExcel)} unidades`, 'success');
     revisarGuiasRepetidas(S.corte);
   } catch (err) {
-    notify(err.message || 'No se pudo leer el archivo', 'error', 8000);
+    if (vigente()) notify(err.message || 'No se pudo leer el archivo', 'error', 8000);
   }
 }
 
@@ -690,6 +771,7 @@ function exportarCorte() {
 // en celulares window.print() no espera y el temporizador lo quitaba antes
 // de imprimir, y salía la pantalla en vez de la hoja.
 function imprimir(modo) {
+  if (solicitudCorte) return;
   document.body.dataset.imprimir = modo;
   const limpiar = () => { delete document.body.dataset.imprimir; window.removeEventListener('afterprint', limpiar); };
   window.addEventListener('afterprint', limpiar);
@@ -1018,7 +1100,7 @@ function renderAsignacion() {
 let guardando = false;
 async function guardarCorte() {
   const c = S.corte;
-  if (!c || guardando) return;
+  if (!c || guardando || solicitudCorte) return;
   if (!tengoQuien()) return;
   if (!c.responsable_corte) {
     notify('Escoge quién realiza el corte (Responsable del corte) antes de guardar', 'warn', 6000);
@@ -1038,6 +1120,7 @@ async function guardarCorte() {
   }
   if (!c.id && (c.repetidas || []).length &&
       !(await confirmar({ titulo: 'Guías repetidas', mensaje: `${c.repetidas.length} guías de este Excel ya están en otro corte guardado. ¿Guardarlo de todos modos?`, aceptar: 'Guardar igual' }))) return;
+  if (S.corte !== c || solicitudCorte || entorno.signal?.aborted || guardando) return;
   guardando = true;
   $('btn-guardar-corte').disabled = true;
   try {
@@ -1189,7 +1272,7 @@ let marcasSeq = 0;
 let marcasPendientes = 0;
 async function marcarAlistado(linea, valor, input) {
   const c = S.corte;
-  if (!c?.id) return;
+  if (!c?.id || solicitudCorte) { if (input) input.checked = !valor; return; }
   if (!tengoQuien()) { if (input) input.checked = !valor; return; }
   marcasSeq++;
   marcasPendientes++;
@@ -1210,20 +1293,26 @@ async function marcarAlistado(linea, valor, input) {
   }
 }
 
+let consultaAlistado;
+
 // Lo que marcan otros equipos aparece solo mientras se ve "Por persona"
 async function refrescarAlistado() {
   const c = S.corte;
-  if (!c?.id || document.hidden || S.tab !== 'persona' || marcasPendientes) return;
+  if (!c?.id || solicitudCorte || consultaAlistado || document.hidden || S.tab !== 'persona' || marcasPendientes) return;
+  const consulta = new AbortController();
+  consultaAlistado = consulta;
+  const signal = entorno.signal ? AbortSignal.any([entorno.signal, consulta.signal]) : consulta.signal;
   const seq = marcasSeq;
   try {
-    const d = await api('GET', `/api/mercado?accion=alistado&id=${c.id}`);
-    if (S.corte !== c || seq !== marcasSeq || marcasPendientes) return;
+    const d = await api('GET', `/api/mercado?accion=alistado&id=${c.id}`, undefined, signal);
+    if (signal.aborted || S.corte !== c || seq !== marcasSeq || marcasPendientes) return;
     const nuevo = new Map((d.alistado || []).map(a => [a.linea, a]));
     // Solo se vuelve a dibujar si cambió algo (no mover la lista mientras alguien toca)
     const igual = nuevo.size === S.alistado.size && [...nuevo].every(([k, v]) => S.alistado.get(k)?.por === v.por);
     S.alistado = nuevo;
     if (!igual) renderPersona();
   } catch { /* se reintenta en el próximo sondeo */ }
+  finally { if (consultaAlistado === consulta) consultaAlistado = null; }
 }
 setInterval(refrescarAlistado, SONDEO_MS);
 document.addEventListener('visibilitychange', refrescarAlistado);
@@ -1526,3 +1615,22 @@ if (typeof activarPestanas === 'function') {
     panelDe: t => document.getElementById('panel-' + t.dataset.tab)
   });
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+return {
+  activar,
+  desactivar() {
+    seleccionRuta++;
+    solicitudCorte?.abort();
+    consultaAlistado?.abort();
+    solicitudCorte = consultaAlistado = null;
+    document.body.removeAttribute('aria-busy');
+  },
+};
+}
+(globalThis.EffiVistas = globalThis.EffiVistas || {})['mercado'] = montar;
+// Página independiente (/mercado/...): arranca sola con el documento real
+if (!globalThis.__EFFI_SHELL__) {
+  conectarAcciones(document, montar({ document, window, setInterval, clearInterval, setTimeout, clearTimeout, location, history }), goBackToApp);
+}
+})();

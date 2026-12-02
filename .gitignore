@@ -23,3 +23,8 @@ Thumbs.db
 # Editores/IDEs
 .vscode/
 .idea/
+
+# Pruebas E2E
+test-results/
+playwright-report/
+test-capturas/

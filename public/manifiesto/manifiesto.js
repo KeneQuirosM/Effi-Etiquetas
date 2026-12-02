@@ -60,7 +60,7 @@ function updateProgressBar() {
     const completo = total > 0 && escaneadas >= total;
     progressContainer.classList.toggle('is-complete', completo);
     const title = progressContainer.querySelector('.progress-title');
-    if (title) title.innerHTML = completo ? '<svg class="progress-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Manifiesto completo' : 'Progreso de Escaneo';
+    if (title) title.innerHTML = completo ? '<svg class="progress-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Manifiesto completo' : 'Progreso de escaneo';
   }
 }
 

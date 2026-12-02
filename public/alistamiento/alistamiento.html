@@ -6,7 +6,7 @@
 <link rel="icon" href="/icons/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-<link rel="manifest" href="/icons/site.webmanifest">
+<link rel="manifest" href="/icons/site.webmanifest" crossorigin="use-credentials">
     <title>Efficommerce | Alistamiento</title>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js" integrity="sha384-gx12pQMMYnabkTgbCHqqrT65RwDnXI/f/dU2H9JUmT0KUeiMF5bf+yroQBmX0Nuk" crossorigin="anonymous"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" integrity="sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e" crossorigin="anonymous"></script>
@@ -15,6 +15,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/shared/tokens.css">
 <link rel="stylesheet" href="/shared/componentes.css">
+<link rel="stylesheet" href="/shared/ds.css">
     <link rel="stylesheet" href="alistamiento.css">
 </head>
 <body>
@@ -25,7 +26,7 @@
     <header class="app-header">
         <div class="header-main-row">
             <div class="header-left">
-                <button type="button" class="header-back" onclick="goBackToApp()" aria-label="Volver" title="Volver"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg></button>
+                <button type="button" class="header-back" data-click-accion="goBackToApp" aria-label="Volver" title="Volver"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg></button>
                 <div class="header-logo-pill">
                     <img src="https://effi.com.co/public/images/logos/Logo-Efficommerce-H.png"
                          alt="Efficommerce" class="header-logo-img"
@@ -33,7 +34,7 @@
                 </div>
                 <div class="header-divider"></div>
                 <div class="header-titles">
-                    <h1>Gestión de Alistamiento</h1>
+                    <h1>Gestión de alistamiento</h1>
                     <span class="header-sub">Fulfillment · Filtro de guías</span>
                 </div>
             </div>
@@ -44,7 +45,7 @@
     <main class="main-contenido">
     <div class="section-header">
         <i class="fas fa-clipboard-check"></i>
-        <h2>Panel de Control — Alistamiento</h2>
+        <h2>Panel de control — Alistamiento</h2>
     </div>
 
     <!-- CONTENIDO PRINCIPAL -->
@@ -57,7 +58,7 @@
             <div class="dropzone-card">
                 <div class="dropzone-card-label">
                     <i class="fas fa-file-excel"></i>
-                    Reporte de Alistamiento (.xlsx)
+                    Reporte de alistamiento (.xlsx)
                 </div>
                 <div class="dropzone" id="excelDropzone">
                     <input type="file" id="excelInput" accept=".xlsx">
@@ -81,7 +82,7 @@
             <div class="dropzone-card">
                 <div class="dropzone-card-label">
                     <i class="fas fa-file-pdf"></i>
-                    Etiquetas de Guías (.pdf)
+                    Etiquetas de guías (.pdf)
                 </div>
                 <div class="dropzone" id="pdfDropzone">
                     <input type="file" id="pdfInput" accept=".pdf">
@@ -102,7 +103,7 @@
         <div class="compare-action">
             <button class="btn btn-primary" id="compareBtn" disabled>
                 <i class="fas fa-code-compare"></i>
-                Comparar y Filtrar
+                Comparar y filtrar
             </button>
         </div>
 
@@ -154,7 +155,7 @@
                         </thead>
                         <tbody id="guidesTableBody">
                             <tr><td colspan="3" style="padding:0;border:none;">
-                                <div class="estado-vacio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><p class="estado-vacio-titulo">Sin resultados</p><p class="estado-vacio-texto">Carga el Excel y el PDF y pulsa "Comparar y Filtrar".</p></div>
+                                <div class="estado-vacio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><p class="estado-vacio-titulo">Sin resultados</p><p class="estado-vacio-texto">Carga el Excel y el PDF y pulsa "Comparar y filtrar".</p></div>
                             </td></tr>
                         </tbody>
                     </table>
@@ -196,7 +197,7 @@
                 <span class="log-head-lbl">Auditoría</span>
             </div>
             <div class="log-body">
-                <div id="logEntries" style="font-family:var(--mono);font-size:12px;color:rgba(255,255,255,.78);">
+                <div id="logEntries" style="font-family:var(--mono);font-size:13px;color:var(--ds-on-surface-variant, #444653);">
                     Sin registros
                 </div>
             </div>

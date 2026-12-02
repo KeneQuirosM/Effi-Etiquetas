@@ -217,10 +217,14 @@
   // Devuelve el foco al campo solo si nadie lo está usando: nunca se lo quita a
   // otro campo de escritura o selección, ni mientras haya un modal abierto.
   function enfocarEscaneoSiLibre() {
-    if (!campo || hayModalAbierto()) return;
+    if (!campo || document.documentElement.hasAttribute('data-effi-vista-oculta') || hayModalAbierto()) return;
     const activo = document.activeElement;
     if (activo !== campo && !usuarioEnOtroCampo(activo)) campo.focus();
   }
+
+  document.addEventListener('effi:visibilidad-vista', () => {
+    if (document.documentElement.hasAttribute('data-effi-vista-oculta') && document.activeElement === campo) campo.blur();
+  });
 
   if (campo) {
     campo.addEventListener('focus', pintarEstadoCampo);
@@ -262,4 +266,15 @@
       contenedor.scrollTop = bottom - contenedor.clientHeight;
     }
   }
+
+  // Foco inicial en el campo de escaneo (antes era el atributo autofocus, que el
+  // navegador ignora con un aviso cuando la página va dentro del shell). Dentro
+  // del shell solo con puntero fino: en celulares abriría el teclado sin pedirlo.
+  (function () {
+    const c = document.getElementById('scanInput');
+    if (!c) return;
+    const incrustado = window.top !== window;
+    const libre = !document.activeElement || document.activeElement === document.body;
+    if (libre && (!incrustado || matchMedia('(pointer: fine)').matches)) c.focus({ preventScroll: true });
+  })();
 })();

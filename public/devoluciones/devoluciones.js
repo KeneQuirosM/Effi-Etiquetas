@@ -1,3 +1,12 @@
+/* Vista "devoluciones": el código del módulo corre dentro de montar(entorno) para
+ * poder abrirse en el shell de la SPA (con document, window y temporizadores
+ * acotados a su vista) y también como página independiente, igual que antes.
+ * El cuerpo de la función es el código original del módulo. */
+(function () {
+function montar(entorno) {
+const { document, window, setInterval, clearInterval, setTimeout, clearTimeout, location, history } = entorno;
+const apiRequestJSON = entorno.apiRequestJSON || globalThis.apiRequestJSON;
+// ───────────────────────────── código del módulo ─────────────────────────────
     let workbookOriginal=null, sheetName="", worksheetOriginal=null;
     let originalRowsData=[], headers=[], devolutionSet=new Set(), auditLog=[];
 
@@ -97,7 +106,7 @@
         renderLogs(); saveLogs();
     }
     function renderLogs(){
-        if(!auditLog.length){ logEntriesDiv.innerHTML='<span style="color:rgba(255,255,255,.5)">Sin registros</span>'; return; }
+        if(!auditLog.length){ logEntriesDiv.innerHTML='<span style="color:var(--ds-on-surface-variant, #444653)">Sin registros</span>'; return; }
         logEntriesDiv.innerHTML=auditLog.slice(0,60).map(l=>{
             const cls=l.action.includes('MARCADA')?'log-ok':'log-er';
             return `<div class="log-row"><span class="log-ts">[${esc(l.ts)}]</span> <span class="${cls}">${esc(l.action)}</span> — <span class="log-gu">Guía: ${esc(l.guia)}</span> | ${esc(l.cliente)}</div>`;
@@ -531,3 +540,13 @@
     loadLogs();
     revisarDispositivo();   // canjea el QR de vinculación si viene en la URL
     guiaInput.focus();
+
+// ─────────────────────────────────────────────────────────────────────────────
+return { filtrarTabla };   // funciones que usan los onclick del HTML
+}
+(globalThis.EffiVistas = globalThis.EffiVistas || {})['devoluciones'] = montar;
+// Página independiente (/devoluciones/...): arranca sola con el documento real
+if (!globalThis.__EFFI_SHELL__) {
+  conectarAcciones(document, montar({ document, window, setInterval, clearInterval, setTimeout, clearTimeout, location, history }), goBackToApp);
+}
+})();

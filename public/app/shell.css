@@ -1,0 +1,625 @@
+/* ══ SHELL DE LA APLICACIÓN (SPA) ═══════════════════════════════════════
+ * Riel lateral persistente de 264 px, encabezado de página fijo y vistas,
+ * con las medidas del mockup "Generador de etiquetas (escritorio)".
+ * En pantallas menores a 1024 px el riel pasa a un cajón con barra superior.
+ */
+body.app {
+  display: flex;
+  min-height: 100vh;
+  background: var(--ds-surface);
+  color: var(--ds-on-surface);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* ── Riel ── */
+.rail {
+  position: sticky; top: 0;
+  width: 264px; flex-shrink: 0;
+  height: 100vh; height: 100dvh;
+  display: flex; flex-direction: column;
+  background: var(--ds-surface-container-lowest);
+  border-right: 1px solid var(--ds-outline-variant);
+  z-index: 40;
+}
+.rail-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 24px 24px 0; }
+.rail-marca { display: flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; min-width: 0; }
+.rail-marca-txt { display: flex; flex-direction: column; min-width: 0; }
+.rail-marca-nombre { font-family: var(--font-display); font-size: 20px; line-height: 22px; font-weight: 600; color: var(--ds-on-surface); }
+.rail-marca-sub { font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: .2px; color: var(--ds-on-surface-variant); }
+#brand-logo-img { max-height: 36px; max-width: 180px; object-fit: contain; }
+.rail-cerrar { display: none; }
+
+.rail-rol { display: flex; margin: 24px 24px 0; }
+.rail-rol > button { font-size: 12px; line-height: 16px; }
+
+.rail-nav { flex: 1; overflow-y: auto; padding: 24px 24px 16px; display: flex; flex-direction: column; gap: 16px; scrollbar-width: thin; }
+.rail-grupo { display: flex; flex-direction: column; gap: 4px; }
+.rail-grupo-titulo { padding: 0 8px; font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: .2px; color: var(--ds-on-surface-variant); }
+/* El grupo desaparece si el perfil o la configuración ocultan todos sus enlaces */
+.rail-grupo:not(:has(.ui-nav-item:not(.nav-oculto):not(.rol-oculto):not([style*="display:none"]):not([style*="display: none"]))) { display: none; }
+
+.ui-nav-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px; border-radius: var(--radius-md);
+  color: var(--ds-on-surface-variant); text-decoration: none;
+  font-size: 14px; line-height: 20px; font-weight: 400; white-space: nowrap;
+  transition: background-color .1s var(--ease-state), color .1s var(--ease-state);
+}
+.ui-nav-item:hover { background: var(--ds-surface-container-low); color: var(--ds-on-surface); }
+.ui-nav-item[aria-current="page"] {
+  background: var(--ds-secondary-container); color: var(--ds-on-secondary-container);
+  font-weight: 600; letter-spacing: .1px;
+}
+.ui-nav-item .nav-ico { width: 20px; height: 20px; flex-shrink: 0; }
+.ui-nav-item .nav-txt { overflow: hidden; text-overflow: ellipsis; }
+.ui-nav-item .ui-badge-num { margin-left: auto; }
+
+.rail-pie { padding: 16px 24px 24px; border-top: 1px solid var(--ds-outline-variant); display: flex; flex-direction: column; gap: 8px; }
+.rail-estado[hidden] { display: none; }
+.rail-estado { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; }
+.rail-estado-txt { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--ds-on-surface-variant); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail-estado-val { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--ds-success); white-space: nowrap; }
+.rail-estado-val .punto { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.rail-estado-val.mal { color: var(--ds-warning); }
+.rail-estado .ui-btn-sm { min-height: 28px; padding: 0 8px; }
+.rail-velo { display: none; }
+
+/* ── Área principal ── */
+.app-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.topbar { display: none; }
+.page-head {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  min-height: 83px; padding: 16px 32px;
+  background: color-mix(in srgb, var(--ds-surface) 95%, transparent);
+  border-bottom: 1px solid var(--ds-outline-variant);
+  backdrop-filter: saturate(1.2) blur(6px);
+}
+.page-head-txt { min-width: 0; }
+.page-titulo { font-family: var(--font-display); font-size: 24px; line-height: 30px; font-weight: 600; letter-spacing: -.2px; color: var(--ds-on-surface); margin: 0; }
+.page-titulo:focus { outline: none; }
+.page-sub { font-size: 14px; line-height: 20px; color: var(--ds-on-surface-variant); margin: 0; }
+.page-head-acc { display: flex; align-items: center; gap: 16px; flex-shrink: 0; }
+
+.vistas { flex: 1; padding: 32px; min-width: 0; }
+.vista[hidden] { display: none !important; }
+.vista { animation: vista-entra .18s var(--ease-enter); }
+@keyframes vista-entra { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .vista { animation: none; } }
+
+/* ══ GENERADOR ══ */
+.gen-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 32px; align-items: start; }
+.gen-form { grid-column: span 5; padding: 24px; display: flex; flex-direction: column; gap: 24px; box-shadow: var(--shadow-xs); }
+.gen-form-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 16px; border-bottom: 1px solid var(--ds-outline-variant); }
+.gen-form-cab p { margin-top: 4px; }
+.gen-campos { display: flex; flex-direction: column; gap: 16px; }
+.gen-fila-prod { display: grid; grid-template-columns: minmax(0, 1fr) 88px; gap: 16px; }
+.gen-id .ui-select { background-color: var(--ds-surface-container-low); text-align: center; padding: 8px 28px 8px 10px; background-position: right 6px center; font-weight: 500; color: var(--ds-on-surface); }
+.gen-accion { padding-top: 16px; border-top: 1px solid var(--ds-outline-variant); display: flex; flex-direction: column; gap: 8px; }
+.gen-accion .btn-print { min-height: 44px; }
+.gen-accion .print-hint { font-size: 12px; line-height: 16px; color: var(--ds-on-surface-variant); text-align: center; min-height: 16px; }
+.gen-accion .print-hint:empty { display: none; }
+
+.gen-escenario { grid-column: span 7; padding: 32px; display: flex; flex-direction: column; align-items: center; gap: 24px; }
+.gen-escenario-cab { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.gen-escenario-tit { display: flex; align-items: center; gap: 8px; }
+.gen-escenario-tit .ui-title { font-size: 14px; line-height: 18px; }
+.gen-hoja { display: flex; justify-content: center; width: 100%; }
+/* La hoja térmica real (4×6 in), con relieve de papel */
+.gen-hoja #etiqueta {
+  border: 2px dashed var(--ds-outline-variant);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 4px 12px rgba(26,27,34,.08), 0 1px 2px rgba(26,27,34,.06);
+  transition: opacity .18s var(--ease-enter);
+}
+.gen-movil-tabs, .gen-resumen { display: none; }
+
+/* ══ IMPRESIÓN MASIVA y RÓTULO como vistas (antes eran ventanas modales) ══ */
+.vista[data-vista="masiva"] #bulk-overlay,
+.vista[data-vista="rotulo"] #rotulo-overlay {
+  display: block !important; position: static; inset: auto; background: none; padding: 0;
+  backdrop-filter: none; z-index: auto; animation: none;
+}
+
+/* ══ PANEL como vista ══ */
+.vista[data-vista="panel"] #coord-panel { display: none; }
+body.coord-activo .vista[data-vista="panel"] #coord-panel { display: block; }
+body.coord-activo .vista[data-vista="panel"] #panel-sin-sesion { display: none; }
+#panel-sin-sesion { max-width: 480px; margin: 48px auto; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; color: var(--ds-on-surface-variant); }
+#panel-sin-sesion h2 { color: var(--ds-on-surface); }
+
+/* ══ MÓDULOS montados dentro del shell ══ */
+.vista-modulo { min-height: 200px; }
+.vista-modulo-iframe { display: block; width: 100%; border: 0; border-radius: var(--radius-lg); background: var(--ds-surface-container-lowest); }
+.vista-cargando { display: flex; flex-direction: column; gap: 16px; }
+.vista-error { max-width: 520px; margin: 48px auto; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+/* Los módulos dentro del shell no muestran su cabecera propia (el shell ya
+   tiene encabezado y navegación) */
+
+
+/* ══ RESPONSIVE ══ */
+@media screen and (max-width: 1279px) {
+  .gen-form { grid-column: span 6; }
+  .gen-escenario { grid-column: span 6; padding: 24px; }
+  .gen-hoja #etiqueta { zoom: .86; }
+}
+@media screen and (max-width: 1023px) {
+  body.app { display: block; }
+  .rail {
+    position: fixed; inset: 0 auto 0 0; width: 288px; max-width: 86vw;
+    transform: translateX(-100%); transition: transform .18s var(--ease-enter);
+    box-shadow: var(--shadow-lg); z-index: 60;
+  }
+  body.rail-abierto .rail { transform: none; }
+  body.rail-abierto .rail-velo { display: block; position: fixed; inset: 0; background: rgba(26,27,34,.4); z-index: 55; }
+  .rail-cerrar { display: inline-flex; }
+  .topbar {
+    position: sticky; top: 0; z-index: 30;
+    display: flex; align-items: center; gap: 12px;
+    min-height: 60px; padding: 8px 16px;
+    background: var(--ds-surface-container-lowest);
+    border-bottom: 1px solid var(--ds-outline-variant);
+  }
+  .topbar-menu { width: 40px; height: 40px; border-color: var(--ds-outline-variant); }
+  .topbar-marca { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+  .topbar-nombre { font-family: var(--font-display); font-size: 24px; line-height: 26px; font-weight: 700; letter-spacing: -.2px; }
+  .topbar-sub { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--ds-on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .page-head { position: static; min-height: 0; padding: 20px 16px 16px; backdrop-filter: none; }
+  .page-head .page-head-acc { display: none; }
+  .page-titulo { font-size: 22px; line-height: 28px; }
+  .vistas { padding: 16px; }
+  .gen-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .gen-form, .gen-escenario { grid-column: auto; }
+}
+@media screen and (max-width: 767px) {
+  /* Generador en celular: pestañas Configurar / Vista previa y barra fija de impresión */
+  body[data-ruta="generador"] .page-head { display: none; }
+  .gen-movil-tabs { display: flex; width: 100%; margin-bottom: 16px; }
+  .gen-movil-tabs > button { min-height: 40px; font-size: 14px; }
+  .gen-resumen:not([hidden]) {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 8px 12px; margin-bottom: 16px;
+    border: 1px solid var(--ds-outline-variant); border-radius: var(--radius-md);
+    background: var(--ds-secondary-container);
+  }
+  .gen-resumen-txt { display: flex; flex-direction: column; min-width: 0; }
+  .gen-resumen-prod { font-size: 14px; line-height: 18px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gen-resumen-meta { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--ds-on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gen-resumen-id { padding: 4px 8px; border-radius: var(--radius-sm); background: var(--ds-surface-container-lowest); color: var(--ds-primary); font-weight: 500; }
+  .gen-grid[data-panel="config"] .gen-escenario { display: none; }
+  .gen-grid[data-panel="vista"] .gen-form > :not(.gen-accion) { display: none; }
+  .gen-grid[data-panel="vista"] .gen-form { padding: 0; border: 0; background: none; box-shadow: none; }
+  .gen-form { padding: 16px; gap: 16px; }
+  .gen-form-cab { display: none; }
+  .gen-escenario { padding: 16px; }
+  .gen-escenario-cab { flex-wrap: wrap; }
+  .gen-hoja #etiqueta { zoom: .8; }
+  .ui-radio-card { min-height: 0; flex-direction: row; align-items: center; padding: 10px 8px; }
+  .ui-radio-card .rc-ico, .ui-radio-card .rc-sub, .ui-radio-card .rc-dot { display: none; }
+  .ui-radio-card .rc-titulo { margin: 0; }
+  .ui-radio-card[data-formato="fragil"] .rc-titulo { color: var(--ds-warning); }
+  .gen-accion {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 25;
+    padding: 16px; border-top: 1px solid var(--ds-outline-variant);
+    background: var(--ds-surface-container-lowest);
+  }
+  .gen-accion .print-hint { display: none; }
+  .vista[data-vista="generador"] { padding-bottom: 88px; }
+}
+@media screen and (max-width: 380px) {
+  .gen-hoja #etiqueta { zoom: .72; }
+}
+
+/* Módulo en iframe: ocupa el alto disponible bajo el encabezado */
+.vista-modulo-iframe { height: calc(100vh - 83px - 64px); height: calc(100dvh - 83px - 64px); min-height: 480px; }
+@media screen and (max-width: 1023px) { .vista-modulo-iframe { height: calc(100dvh - 60px - 32px); } }
+
+/* ══ IMPRESIÓN MASIVA (mockup "Impresión Masiva") ══ */
+.masiva { display: flex; flex-direction: column; gap: 24px; }
+.masiva-top { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 16px; }
+.masiva-acciones { display: flex; align-items: center; gap: 8px; padding: 20px 16px; }
+.masiva-acciones .ui-select { flex: 1; min-width: 0; }
+.masiva-acciones #bulk-print-btn { min-height: 44px; min-width: 160px; }
+.masiva-cola { overflow: hidden; }
+.masiva-cola .ui-card-head { flex-wrap: wrap; }
+.masiva-cola-tit { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.masiva-cola .bulk-search { width: 288px; max-width: 100%; position: relative; }
+.masiva-cola .bulk-search .ui-input { background: var(--ds-surface-container-low); min-height: 40px; }
+.vista[data-vista="masiva"] .bulk-actions-bar {
+  display: flex; align-items: center; gap: 8px; padding: 12px 24px; margin: 0;
+  border-bottom: 1px solid var(--ds-outline-variant); background: none;
+  font-size: 12px; color: var(--ds-on-surface-variant);
+}
+.vista[data-vista="masiva"] .bulk-actions-bar span { margin-right: auto; }
+.masiva-cab {
+  display: grid; grid-template-columns: 120px minmax(0, 1fr) 136px; gap: 16px;
+  padding: 8px 24px; background: var(--ds-surface-container-low);
+  border-bottom: 1px solid var(--ds-outline-variant);
+  font-size: 12px; line-height: 16px; font-weight: 500; color: var(--ds-on-surface);
+}
+.masiva-cab span:last-child { text-align: right; }
+.vista[data-vista="masiva"] .bulk-list { max-height: none; overflow: visible; border: 0; border-radius: 0; margin: 0; padding: 0; background: none; }
+.vista[data-vista="masiva"] .bulk-item {
+  display: grid; grid-template-columns: 120px minmax(0, 1fr) 136px; gap: 16px; align-items: center;
+  min-height: 57px; padding: 8px 24px; margin: 0; border: 0; border-radius: 0;
+  border-bottom: 1px solid var(--ds-outline-variant); background: none;
+  font-size: 14px; color: var(--ds-on-surface);
+}
+.vista[data-vista="masiva"] .bulk-item:hover { background: color-mix(in srgb, var(--ds-surface-container-low) 60%, transparent); }
+.vista[data-vista="masiva"] .bulk-item.bulk-empty { display: block; padding: 24px; text-align: center; }
+.vista[data-vista="masiva"] .bulk-item.bulk-empty[hidden] { display: none; }
+.vista[data-vista="masiva"] .bulk-item .b-id { order: 1; font-family: var(--font-mono); font-size: 14px; font-weight: 500; color: var(--ds-primary); background: none; padding: 0; min-width: 0; }
+.vista[data-vista="masiva"] .bulk-item > span:last-child { order: 2; }
+.vista[data-vista="masiva"] .bulk-item .bulk-qty { order: 3; justify-self: end; margin: 0; }
+.vista[data-vista="masiva"] .bulk-item:has(.bulk-qty-input:not([value="0"])) .b-id { color: var(--ds-primary); }
+.vista[data-vista="masiva"] .bulk-qty { border: 1px solid var(--ds-outline-variant); border-radius: var(--radius-md); background: var(--ds-surface-container-lowest); overflow: hidden; display: inline-flex; }
+.vista[data-vista="masiva"] .bulk-qty-btn { width: 36px; height: 36px; border: 0; background: none; color: var(--ds-on-surface); font-size: 18px; cursor: pointer; border-radius: 0; }
+.vista[data-vista="masiva"] .bulk-qty-btn:hover:not(:disabled) { background: var(--ds-surface-container-low); }
+.vista[data-vista="masiva"] .bulk-qty-input { width: 44px; height: 36px; border: 0; border-left: 1px solid var(--ds-outline-variant); border-right: 1px solid var(--ds-outline-variant); text-align: center; font-family: var(--font-mono); font-size: 14px; font-weight: 600; background: none; color: var(--ds-on-surface); border-radius: 0; }
+.vista[data-vista="masiva"] .bulk-item.con-cantidad { background: color-mix(in srgb, var(--ds-secondary-container) 35%, white); }
+.masiva-pie { padding: 12px 24px; font-size: 12px; color: var(--ds-on-surface-variant); }
+@media screen and (max-width: 1023px) {
+  .masiva-top { grid-template-columns: 1fr 1fr; }
+  .masiva-acciones { grid-column: 1 / -1; }
+}
+@media screen and (max-width: 640px) {
+  .masiva-acciones { flex-wrap: wrap; }
+  .masiva-acciones #bulk-print-btn { width: 100%; }
+  .masiva-cab, .vista[data-vista="masiva"] .bulk-item { grid-template-columns: 64px minmax(0, 1fr) auto; gap: 8px; padding-left: 16px; padding-right: 16px; }
+  .masiva-cola .ui-card-head { padding: 16px; }
+  .vista[data-vista="masiva"] .bulk-actions-bar { padding: 12px 16px; flex-wrap: wrap; }
+  .ui-kpi-valor { font-size: 24px; }
+}
+
+/* ══ RÓTULO A4 (mockup "Rótulo A4": formulario a la izquierda, hoja a la derecha) ══ */
+.vista[data-vista="rotulo"] .rotulo-modal {
+  width: auto; max-height: none; overflow: visible; background: none; border-radius: 0; box-shadow: none; animation: none;
+  display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-rows: auto 1fr; column-gap: 32px; row-gap: 16px; align-items: start;
+}
+.vista[data-vista="rotulo"] .rotulo-modal-header { display: none; }
+.vista[data-vista="rotulo"] .rotulo-modal-body { display: contents; }
+.vista[data-vista="rotulo"] .rotulo-col-controles {
+  grid-column: 1; grid-row: 1;
+  padding: 24px; gap: 16px;
+  background: var(--ds-surface-container-lowest); border: 1px solid var(--ds-outline-variant); border-radius: var(--radius-lg);
+}
+.vista[data-vista="rotulo"] .rotulo-col-preview {
+  grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 107px;
+  padding: 32px; display: flex; flex-direction: column; gap: 24px;
+  background: var(--ds-surface-container-low); border: 1px solid var(--ds-outline-variant); border-radius: var(--radius-lg);
+}
+.rotulo-escenario-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.rotulo-escenario-cab .ui-title { font-size: 14px; line-height: 18px; }
+.vista[data-vista="rotulo"] .rotulo-preview { max-height: none; border: 2px solid var(--ds-on-surface); border-radius: 2px; box-shadow: 0 4px 12px rgba(26,27,34,.08); }
+.vista[data-vista="rotulo"] .rotulo-slider-principal { margin-top: 0; background: var(--ds-surface-container-lowest); border-color: var(--ds-outline-variant); }
+.vista[data-vista="rotulo"] .rotulo-modal-footer {
+  grid-column: 1; grid-row: 2; padding: 0; border: 0; display: flex; flex-direction: column; gap: 8px;
+}
+.vista[data-vista="rotulo"] .rotulo-modal-footer #rotulo-btn-imprimir { order: -1; min-height: 44px; }
+.vista[data-vista="rotulo"] .rotulo-modal-footer .btn-action { width: 100%; }
+.vista[data-vista="rotulo"] .rotulo-restablecer { margin: 0; }
+.vista[data-vista="rotulo"] .rotulo-grupo { border-color: var(--ds-outline-variant); border-radius: var(--radius-md); padding: 12px 16px 16px; }
+.vista[data-vista="rotulo"] .rotulo-grupo legend { font-size: 14px; line-height: 18px; font-weight: 600; letter-spacing: .1px; text-transform: none; color: var(--ds-on-surface); padding: 0 4px; }
+.vista[data-vista="rotulo"] .rotulo-opc { color: var(--ds-on-surface-variant); }
+.vista[data-vista="rotulo"] .rotulo-grupo select { min-height: 44px; }
+@media screen and (max-width: 1023px) {
+  .vista[data-vista="rotulo"] .rotulo-modal { grid-template-columns: minmax(0, 1fr); }
+  .vista[data-vista="rotulo"] .rotulo-col-preview { grid-column: 1; grid-row: 1; position: static; padding: 16px; }
+  .vista[data-vista="rotulo"] .rotulo-col-controles { grid-row: 2; padding: 16px; }
+  .vista[data-vista="rotulo"] .rotulo-modal-footer { grid-row: 3; }
+}
+.vista[data-vista="rotulo"] .rotulo-grupo select {
+  appearance: none; -webkit-appearance: none; width: 100%; padding: 0 40px 0 16px;
+  border: 1px solid var(--ds-outline-variant); border-radius: var(--radius-md); background-color: var(--ds-surface-container-lowest);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 -960 960 960' fill='%23444653'%3E%3Cpath d='M480-345 240-585l43-43 197 198 197-197 43 43-240 239Z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center; background-size: 20px; font: inherit; font-size: 14px; color: var(--ds-on-surface);
+}
+.coord-tabs { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
+
+/* ══ MÓDULOS NATIVOS dentro del shell ══
+ * El fondo y el alto de la página del módulo los pone el shell; las barras
+ * fijas inferiores de Conteos, Recepción y Cierre empiezan después del riel. */
+body.app .vista.vista-modulo { background: transparent; min-height: 0; padding: 0; margin: 0; display: block; }
+body.app .vista.vista-modulo[hidden] { display: none !important; }
+@media screen and (min-width: 1024px) {
+  body.app .vista.vista-modulo .bottom-bar { left: 264px; }
+}
+body.app .vista.vista-modulo .app-header { display: none !important; }
+/* Mercado: su cabecera tiene el "¿Quién eres?" y las pestañas; solo se quitan volver y título */
+body.app .vista.vista-modulo .mk-header .mk-back,
+body.app .vista.vista-modulo .mk-header .mk-titles { display: none !important; }
+@media print {
+  body.app:not(.print-single):not(.print-bulk) .rail,
+  body.app:not(.print-single):not(.print-bulk) .rail-velo,
+  body.app:not(.print-single):not(.print-bulk) .topbar,
+  body.app:not(.print-single):not(.print-bulk) .page-head { display: none !important; }
+  body.app:not(.print-single):not(.print-bulk) { display: block !important; background: #fff !important; }
+  body.app:not(.print-single):not(.print-bulk) .vistas { padding: 0 !important; }
+}
+/* Mercado dentro del shell: su cabecera es una tarjeta bajo el encabezado de página */
+/* Mercado: pestañas y "Usando: …" en una sola fila sobre la línea divisoria
+   (sin tarjeta alrededor); la línea del corte abierto va debajo */
+body.app .vista.vista-modulo .mk-header {
+  position: static; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 16px;
+  background: transparent; border: 0; border-bottom: 1px solid var(--ds-outline-variant); border-radius: 0; margin-bottom: 16px;
+}
+body.app .vista.vista-modulo .mk-header-row { grid-column: 2; grid-row: 1; min-height: 0; padding: 0; }
+body.app .vista.vista-modulo .mk-header .mk-quien { margin-left: 0; max-width: 320px; }
+body.app .vista.vista-modulo .mk-tabs { grid-column: 1; grid-row: 1; padding: 0; }
+body.app .vista.vista-modulo .mk-tab:first-child { padding-left: 4px; }
+body.app .vista.vista-modulo .mk-corte-bar { grid-column: 1 / -1; grid-row: 2; padding: 8px 0; background: transparent; border-top: 1px solid var(--ds-outline-variant); }
+body.app .vista.vista-modulo .mk-main { max-width: none; padding: 0; }
+.vista[data-vista="masiva"] .bulk-item > span:last-child { color: var(--ds-on-surface); opacity: 1; }
+.vista[data-vista="masiva"] .bulk-item .b-id { opacity: 1; font-size: 14px; }
+/* Botón principal deshabilitado: el mismo cobalto atenuado que en el generador */
+.vista[data-vista="masiva"] #bulk-print-btn:disabled { background: var(--ds-primary); border-color: var(--ds-primary); color: var(--ds-on-primary); opacity: var(--disabled-opacity); }
+
+/* ══ RIEL EN EL AZUL DE EFFICOMMERCE ══
+ * Fondo del panel lateral del diseño anterior (#0d1b6e) con la estructura,
+ * tipografías y componentes del rediseño. Textos e iconos claros con
+ * contraste AA; el elemento activo se destaca con el contenedor claro. */
+.rail {
+  --rail-bg: #0d1b6e;
+  --rail-txt: rgba(255, 255, 255, .86);
+  --rail-txt-tenue: rgba(255, 255, 255, .66);
+  --rail-linea: rgba(255, 255, 255, .12);
+  --focus-ring: #ffd54f;
+  background: var(--rail-bg);
+  border-right: 0;
+  color: var(--rail-txt);
+}
+.rail-marca-nombre { color: #fff; }
+.rail-marca-acento { color: #7a9df3; }
+.rail-marca-sub { color: var(--rail-txt-tenue); }
+/* Logo cargado en Configuración: en blanco sobre el azul, como antes */
+.rail #brand-logo-img { filter: brightness(0) invert(1); }
+.rail-cerrar { color: #fff; }
+.rail-cerrar:hover { background: rgba(255, 255, 255, .1) !important; color: #fff !important; }
+
+.rail-rol { background: rgba(255, 255, 255, .1); }
+.rail-rol > button { color: var(--rail-txt); }
+.rail-rol > button:hover { color: #fff; }
+.rail-rol > [aria-pressed="true"] { background: #fff; color: var(--ds-primary); box-shadow: none; }
+
+.rail-grupo-titulo { color: var(--rail-txt-tenue); }
+.rail .ui-nav-item { color: var(--rail-txt); }
+.rail .ui-nav-item:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+.rail .ui-nav-item[aria-current="page"] { background: var(--ds-secondary-container); color: var(--ds-on-secondary-container); }
+.rail .ui-nav-item[aria-current="page"] .nav-ico { color: var(--ds-primary); }
+
+.rail-nav { scrollbar-color: rgba(255, 255, 255, .25) transparent; }
+.rail-pie { border-top-color: var(--rail-linea); }
+.rail-estado-txt { color: var(--rail-txt-tenue); }
+.rail-estado-val { color: #86efac; }
+.rail-estado-val.mal { color: #fcd34d; }
+.rail-estado .ui-btn-ghost { color: #fff; }
+.rail-estado .ui-btn-ghost:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+
+/* ══ MÓDULOS SIN "APP DENTRO DE APP" ══
+ * Las páginas de los módulos traen su propio marco (tarjeta exterior con
+ * sombra y un "Panel de Control — X" que repite el título). Dentro del shell
+ * ese marco se quita y sus secciones quedan como tarjetas de primer nivel. */
+body.app .vista.vista-modulo .app-container {
+  max-width: none !important; margin: 0 !important; background: transparent !important;
+  border: 0 !important; border-radius: 0 !important; box-shadow: none !important; overflow: visible !important;
+}
+body.app .vista.vista-modulo .main-contenido > .section-header:first-child { display: none !important; }
+body.app .vista.vista-modulo .main-contenido > .section-content { padding: 0 !important; }
+/* Formularios de celular (Conteos, Recepción, Cierre): alineados con el
+   encabezado de página y un poco más anchos en pantallas grandes */
+body.app .vista.vista-modulo .page { max-width: 720px; margin: 0; padding-left: 0; padding-right: 0; padding-top: 0; }
+
+/* Módulos en iframe: el iframe ocupa exactamente el alto disponible, así la
+   página no se desplaza (un solo desplazamiento, el del módulo) y sus modales
+   fijos quedan siempre a la vista */
+body.app:is([data-ruta="manifiestos"], [data-ruta="almacen"], [data-ruta="trazabilidad"]) .app-main { height: 100vh; height: 100dvh; }
+body.app:is([data-ruta="manifiestos"], [data-ruta="almacen"], [data-ruta="trazabilidad"]) .vistas { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+body.app .vista.vista-modulo:has(> .vista-modulo-iframe):not([hidden]) { flex: 1; min-height: 0; display: flex !important; flex-direction: column; }
+body.app .vista-modulo-iframe { flex: 1; height: auto; min-height: 0; background: transparent; border-radius: 0; }
+body.app[data-ruta="almacen"] .vista-modulo-iframe { border: 1px solid var(--ds-outline-variant); border-radius: var(--radius-lg); background: var(--ds-surface-container-lowest); }
+@media screen and (max-width: 1023px) {
+  /* En celular y tableta el título ya está en la barra superior */
+  body.app:is([data-ruta="manifiestos"], [data-ruta="almacen"], [data-ruta="trazabilidad"]) .page-head { display: none; }
+  body.app[data-ruta="almacen"] .vistas { padding: 0; }
+  body.app[data-ruta="almacen"] .vista-modulo-iframe { border: 0; border-radius: 0; }
+}
+body.app:is([data-ruta="manifiestos"], [data-ruta="almacen"], [data-ruta="trazabilidad"]) #vistas-modulos { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+/* Impresión masiva entre 1024 y 1279 px: la tarjeta de acciones baja a su propia fila */
+@media screen and (max-width: 1279px) {
+  .masiva-top { grid-template-columns: 1fr 1fr; }
+  .masiva-acciones { grid-column: 1 / -1; }
+}
+/* Formularios del panel en una sola columna en celular */
+@media screen and (max-width: 640px) {
+  #coord-panel .form-row { grid-template-columns: minmax(0, 1fr); }
+  #coord-panel { padding: 0 16px 16px; }
+  .coord-tabs { margin: 0 -16px 16px; }
+}
+
+/* ══ REFINAMIENTO: menos elementos, más claridad ══════════════════════════
+ * Un solo título por pantalla, sin subtítulos que expliquen lo evidente ni
+ * la insignia "Sistema activo" (el estado ya está en el pie del riel; aquí
+ * solo aparece si hay un problema). Espaciados más compactos. */
+.page-head { min-height: 56px; padding: 12px 24px; }
+.page-sub:empty { display: none; }
+.page-titulo { font-size: 22px; line-height: 28px; }
+#estado-sistema.ui-badge-exito { display: none; }
+.vistas { padding: 24px; }
+@media screen and (max-width: 1023px) {
+  .page-head { padding: 12px 12px 8px; }
+  .page-titulo { font-size: 20px; line-height: 26px; }
+  .vistas { padding: 12px; }
+  /* En celular el título ya está en la barra superior */
+  body.app:not([data-ruta="panel"]) .page-head { display: none; }
+}
+.topbar-sub:empty { display: none; }
+@media screen and (max-width: 1023px) {
+  .topbar { min-height: 56px; padding: 8px 12px; }
+  .topbar-nombre { font-size: 20px; line-height: 24px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .topbar-estado.ui-badge-exito { display: none; }
+}
+
+/* ── Impresión masiva: una barra (tienda, búsqueda a todo el ancho, imprimir),
+   contadores en línea y la lista como protagonista ── */
+.masiva { gap: 0; }
+.masiva-barra { display: grid; grid-template-columns: minmax(200px, 280px) minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.masiva-barra .ui-select, .masiva-barra .ui-input { min-height: 40px; }
+.masiva-barra .bulk-search { width: auto; max-width: none; }
+.masiva-barra #bulk-print-btn { min-height: 40px; min-width: 128px; }
+.vista[data-vista="masiva"] .masiva-resumen {
+  display: flex; align-items: center; gap: 4px; padding: 8px 0; margin: 0; border: 0; background: none;
+  font-size: 13px; color: var(--ds-on-surface-variant);
+}
+.vista[data-vista="masiva"] .masiva-resumen > span:first-child { margin-right: auto; font-variant-numeric: tabular-nums; }
+.masiva-lista { border: 1px solid var(--ds-outline-variant); border-radius: var(--radius-lg); background: var(--ds-surface-container-lowest); overflow: hidden; }
+.vista[data-vista="masiva"] .masiva-cab { padding: 8px 16px; grid-template-columns: 88px minmax(0, 1fr) 128px; }
+.vista[data-vista="masiva"] .bulk-item { min-height: 48px; padding: 6px 16px; grid-template-columns: 88px minmax(0, 1fr) 128px; }
+.vista[data-vista="masiva"] .bulk-item:last-child { border-bottom: 0; }
+.vista[data-vista="masiva"] .bulk-qty-btn { width: 32px; height: 32px; }
+.vista[data-vista="masiva"] .bulk-qty-input { height: 32px; width: 40px; }
+@media screen and (max-width: 767px) {
+  .masiva-barra { grid-template-columns: minmax(0, 1fr); }
+  /* Imprimir siempre a mano, en una barra fija abajo */
+  .masiva-barra #bulk-print-btn {
+    position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 25; min-height: 48px;
+    box-shadow: 0 4px 16px rgba(0, 40, 142, .25);
+  }
+  .vista[data-vista="masiva"] { padding-bottom: 72px; }
+  .vista[data-vista="masiva"] .masiva-cab, .vista[data-vista="masiva"] .bulk-item { grid-template-columns: 56px minmax(0, 1fr) auto; gap: 8px; padding-left: 12px; padding-right: 12px; }
+}
+.masiva-barra #bulk-print-btn { min-height: 40px; }
+@media screen and (max-width: 767px) { .masiva-barra #bulk-print-btn { min-height: 48px; } }
+
+/* ── Generador: sin encabezado de tarjeta ni divisores, formatos compactos,
+   vista previa sin píldoras ── */
+.gen-form-cab { display: none; }
+.gen-form { gap: 16px; padding: 20px; }
+.gen-accion { border-top: 0; padding-top: 4px; }
+.ui-radio-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ui-radio-card { min-height: 44px; flex-direction: row; align-items: center; gap: 8px; padding: 8px 12px; }
+.ui-radio-card .rc-sub, .ui-radio-card .rc-dot { display: none; }
+.ui-radio-card .rc-titulo { margin: 0; font-size: 14px; }
+.gen-escenario { padding: 24px; gap: 16px; }
+.gen-escenario-cab { justify-content: flex-start; }
+.gen-escenario-tit .ui-title { display: none; }
+#gen-formato-pill { display: none; }
+.gen-escenario-tit .ui-pill-mono { border: 0; background: none; padding: 0; font-size: 12px; color: var(--ds-on-surface-variant); }
+.gen-grid { gap: 24px; }
+
+/* ── Rótulo: grupos como secciones con título pequeño, sin cajas ── */
+.vista[data-vista="rotulo"] .rotulo-grupo { border: 0; border-radius: 0; padding: 0; gap: 10px; }
+.vista[data-vista="rotulo"] .rotulo-grupo + .rotulo-grupo { padding-top: 16px; border-top: 1px solid var(--ds-surface-container-high); }
+.vista[data-vista="rotulo"] .rotulo-grupo legend { float: left; width: 100%; padding: 0 0 4px; font-size: 13px; color: var(--ds-on-surface-variant); }
+.vista[data-vista="rotulo"] .rotulo-col-controles { padding: 20px; gap: 16px; }
+.vista[data-vista="rotulo"] .rotulo-col-preview { padding: 24px; gap: 16px; }
+.vista[data-vista="rotulo"] .rotulo-slider-principal { border: 0; background: none; padding: 0; }
+.vista[data-vista="rotulo"] .rotulo-escenario-cab .ui-title { font-size: 13px; color: var(--ds-on-surface-variant); font-weight: 500; }
+.vista[data-vista="rotulo"] .rotulo-escenario-cab .ui-pill-mono { border: 0; background: none; padding: 0; color: var(--ds-on-surface-variant); }
+
+/* ── Panel de coordinador: sin tarjeta exterior; las pestañas son la cabecera ── */
+.vista[data-vista="panel"] #coord-panel { background: none; border: 0; border-radius: 0; padding: 0; }
+.vista[data-vista="panel"] .coord-tabs { margin: 0 0 20px; padding: 0; }
+@media screen and (max-width: 640px) {
+  .vista[data-vista="panel"] #coord-panel { padding: 0; }
+  .vista[data-vista="panel"] .coord-tabs { margin: 0 -12px 16px; padding: 0 4px; }
+}
+.vista[data-vista="rotulo"] .rotulo-col-preview { top: 80px; }
+@media screen and (max-width: 1023px) {
+  /* Panel en celular: el título ya está en la barra superior; queda solo el saludo */
+  body.app[data-ruta="panel"] .page-titulo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  body.app[data-ruta="panel"] .page-head { min-height: 0; padding: 8px 12px 0; border-bottom: 0; }
+}
+
+/* ══ COMPOSICIÓN POR DISPOSITIVO ══════════════════════════════════════════
+ * Celular: formularios en una columna con la acción fija abajo (sin cambios).
+ * Escritorio (desde 1024 px): Conteos, Recepción y Cierre se centran en un
+ * ancho de lectura y reparten sus bloques en dos columnas. Solo CSS: los
+ * nodos, ids y el orden de lectura y de tabulación no cambian. Las columnas
+ * se arman con float (cada columna crece por su cuenta, sin huecos entre
+ * tarjetas de distinta altura) y el encabezado de página se alinea con ellas. */
+@media screen and (min-width: 1024px) {
+  body.app[data-ruta="conteos"] { --ancho-modulo: 1080px; }
+  body.app[data-ruta="recepcion"] { --ancho-modulo: 880px; }
+  body.app[data-ruta="cierre"] { --ancho-modulo: 1120px; }
+  body.app:is([data-ruta="conteos"], [data-ruta="recepcion"], [data-ruta="cierre"]) .page-head {
+    padding-inline: max(24px, calc((100% - var(--ancho-modulo)) / 2));
+  }
+  body.app .vista.vista-modulo:is([data-vista="conteos"], [data-vista="recepcion"], [data-vista="cierre"]) .page {
+    max-width: var(--ancho-modulo); margin: 0 auto; padding-bottom: 24px;
+  }
+  body.app .vista.vista-modulo:is([data-vista="conteos"], [data-vista="recepcion"], [data-vista="cierre"]) .card {
+    margin-bottom: 16px; padding: 20px;
+  }
+  /* Con mouse y teclado: campos y botones de 40 px, como el resto de la suite
+     (en celular siguen de 48 px y 16 px de texto, que evita el zoom de iOS) */
+  body.app .vista.vista-modulo:is([data-vista="conteos"], [data-vista="recepcion"], [data-vista="cierre"]) :is(.field input:not([type="checkbox"]):not([type="radio"]), .field select) {
+    height: 40px; min-height: 40px; font-size: 14px; line-height: 38px;
+    background: var(--ds-surface-container-lowest); border-width: 1px; border-color: var(--ds-outline-variant);
+  }
+  body.app .vista.vista-modulo:is([data-vista="conteos"], [data-vista="recepcion"], [data-vista="cierre"]) .field textarea {
+    font-size: 14px; background: var(--ds-surface-container-lowest); border-width: 1px; border-color: var(--ds-outline-variant);
+  }
+  body.app .vista.vista-modulo:is([data-vista="conteos"], [data-vista="recepcion"], [data-vista="cierre"]) :is(.field input, .field select, .field textarea):focus {
+    border-color: var(--ds-primary); box-shadow: 0 0 0 1px var(--ds-primary);
+  }
+  body.app .vista.vista-modulo:is([data-vista="conteos"], [data-vista="recepcion"], [data-vista="cierre"]) .btn {
+    min-height: 40px; font-size: 14px; border-width: 1px;
+  }
+
+  /* Conteos: datos del conteo, artículo y medidas a la izquierda; lote y
+     vencimiento, foto e impresión a la derecha. Guardar al pie, sin barra fija. */
+  body.app .vista.vista-modulo[data-vista="conteos"] #form-conteo { display: flow-root; }
+  body.app .vista.vista-modulo[data-vista="conteos"] #form-conteo > section.card:nth-of-type(-n+3) {
+    float: left; clear: left; width: calc(50% - 8px);
+  }
+  body.app .vista.vista-modulo[data-vista="conteos"] #form-conteo > section.card:nth-of-type(n+4):not(.error-guardar) {
+    margin-left: calc(50% + 8px);
+  }
+  body.app .vista.vista-modulo[data-vista="conteos"] #form-conteo > .error-guardar { clear: both; }
+
+  /* Recepción: datos a la izquierda, foto a la derecha */
+  body.app .vista.vista-modulo[data-vista="recepcion"] #form-recepcion:not([hidden]) {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; align-items: start;
+  }
+  body.app .vista.vista-modulo[data-vista="recepcion"] #form-recepcion > :is(.error-guardar, .bottom-bar) { grid-column: 1 / -1; }
+
+  /* Conteos y Recepción: la acción principal queda al pie del formulario */
+  body.app .vista.vista-modulo:is([data-vista="conteos"], [data-vista="recepcion"]) .bottom-bar {
+    position: static; clear: both; display: flex; justify-content: flex-end;
+    padding: 8px 0 0; background: transparent; border: 0; box-shadow: none;
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  body.app .vista.vista-modulo:is([data-vista="conteos"], [data-vista="recepcion"]) .bottom-bar .btn {
+    width: auto; min-width: 200px; max-width: none; margin: 0;
+  }
+  body.app .vista.vista-modulo:is([data-vista="conteos"], [data-vista="recepcion"]) .ok-card { max-width: 560px; margin-inline: auto; }
+
+  /* Cierre: avance, días y bodega/responsable en la columna izquierda; los
+     puntos, observaciones y firma a la derecha. La barra con el avance y
+     Guardar sigue fija abajo, porque la lista es larga. */
+  body.app .vista.vista-modulo[data-vista="cierre"] .page { display: flow-root; padding-bottom: 96px; }
+  body.app .vista.vista-modulo[data-vista="cierre"] #form-cierre:not([hidden]) { display: contents; }
+  body.app .vista.vista-modulo[data-vista="cierre"] :is(.page > .hero, .page > .dias-card, #form-cierre > section.card:first-of-type) {
+    float: left; clear: left; width: 360px; margin-bottom: 16px;
+  }
+  body.app .vista.vista-modulo[data-vista="cierre"] :is(.page > .existente, #form-cierre > .aviso-rehacer, #secciones, #form-cierre > section.card:not(:first-of-type)) {
+    margin-left: 384px;
+  }
+  body.app .vista.vista-modulo[data-vista="cierre"] #form-cierre > section.card:first-of-type .row-2 { grid-template-columns: minmax(0, 1fr); }
+  body.app .vista.vista-modulo[data-vista="cierre"] .page > .ok-vista { max-width: 560px; margin-inline: auto; }
+  body.app .vista.vista-modulo[data-vista="cierre"] .bottom-bar { padding: 12px 24px; }
+  body.app .vista.vista-modulo[data-vista="cierre"] .bottom-inner {
+    max-width: var(--ancho-modulo); display: flex; align-items: center; gap: 24px;
+  }
+  body.app .vista.vista-modulo[data-vista="cierre"] .mini-progreso { flex: 1; height: 6px; margin: 0; border-radius: 999px; overflow: hidden; }
+  body.app .vista.vista-modulo[data-vista="cierre"] .bottom-inner .btn { width: auto; min-width: 240px; flex-shrink: 0; }
+}
+@media screen and (max-width: 767px) {
+  body.app .vista.vista-modulo .mk-header { grid-template-columns: minmax(0, 1fr); }
+  body.app .vista.vista-modulo .mk-header-row { grid-column: 1; grid-row: 1; justify-content: flex-end; padding-top: 4px; }
+  body.app .vista.vista-modulo .mk-tabs { grid-row: 2; }
+  body.app .vista.vista-modulo .mk-corte-bar { grid-row: 3; }
+}

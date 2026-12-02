@@ -1,3 +1,11 @@
+/* Vista "alistamiento": el código del módulo corre dentro de montar(entorno) para
+ * poder abrirse en el shell de la SPA (con document, window y temporizadores
+ * acotados a su vista) y también como página independiente, igual que antes.
+ * El cuerpo de la función es el código original del módulo. */
+(function () {
+function montar(entorno) {
+const { document, window, setInterval, clearInterval, setTimeout, clearTimeout, location, history } = entorno;
+// ───────────────────────────── código del módulo ─────────────────────────────
 /* ══ MÓDULO ALISTAMIENTO ══
  * Compara un Excel (fuente de verdad de qué guías se despachan) contra un
  * PDF con todas las etiquetas de guías, y genera un PDF filtrado que solo
@@ -52,7 +60,7 @@ function addLog(action, detail) {
 }
 function renderLogs() {
     const logEntriesDiv = document.getElementById('logEntries');
-    if (!auditLog.length) { logEntriesDiv.innerHTML = '<span style="color:rgba(255,255,255,.5)">Sin registros</span>'; return; }
+    if (!auditLog.length) { logEntriesDiv.innerHTML = '<span style="color:var(--ds-on-surface-variant, #444653)">Sin registros</span>'; return; }
     logEntriesDiv.innerHTML = auditLog.slice(0, 60).map(l => {
         const cls = /error|no encontrada/i.test(l.action) ? 'log-er' : 'log-ok';
         return `<div class="log-row"><span class="log-ts">[${esc(l.ts)}]</span> <span class="${cls}">${esc(l.action)}</span>${l.detail ? ` — <span class="log-gu">${esc(l.detail)}</span>` : ''}</div>`;
@@ -490,7 +498,7 @@ function renderGuidesTable(guideList, notFoundGuides) {
     document.getElementById('guidesTableCount').textContent = `${guideList.length} guías`;
 
     if (!guideList.length) {
-        tbody.innerHTML = `<tr><td colspan="3" style="padding:0;border:none;">${estadoVacio({icono:'busqueda',titulo:'Sin resultados',texto:'Carga el Excel y el PDF y pulsa "Comparar y Filtrar".'})}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="3" style="padding:0;border:none;">${estadoVacio({icono:'busqueda',titulo:'Sin resultados',texto:'Carga el Excel y el PDF y pulsa "Comparar y filtrar".'})}</td></tr>`;
         return;
     }
 
@@ -786,3 +794,13 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) load
 loadGroupPrintSetting();
 
 loadLogs();
+
+// ─────────────────────────────────────────────────────────────────────────────
+return {  };   // funciones que usan los onclick del HTML
+}
+(globalThis.EffiVistas = globalThis.EffiVistas || {})['alistamiento'] = montar;
+// Página independiente (/alistamiento/...): arranca sola con el documento real
+if (!globalThis.__EFFI_SHELL__) {
+  conectarAcciones(document, montar({ document, window, setInterval, clearInterval, setTimeout, clearTimeout, location, history }), goBackToApp);
+}
+})();

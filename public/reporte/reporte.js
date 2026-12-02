@@ -1,3 +1,11 @@
+/* Vista "reporte": el código del módulo corre dentro de montar(entorno) para
+ * poder abrirse en el shell de la SPA (con document, window y temporizadores
+ * acotados a su vista) y también como página independiente, igual que antes.
+ * El cuerpo de la función es el código original del módulo. */
+(function () {
+function montar(entorno) {
+const { document, window, setInterval, clearInterval, setTimeout, clearTimeout, location, history } = entorno;
+// ───────────────────────────── código del módulo ─────────────────────────────
 guardProtectedPage(); // protección de ruta — redirige a / sin sesión activa
 
 let DATA = [];
@@ -12,8 +20,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
 async function loadDatabaseData() {
   try {
-    const response = await fetch('/api/tiendas'); 
+    const response = await (entorno.fetch || fetch)('/api/tiendas');
     const result = await response.json();
+    entorno.signal?.throwIfAborted();
     dbData = result.tiendas || [];
     
     document.getElementById('generation-p').innerHTML = `Picking & Packing · Base de datos conectada · Alerta < 30 uds`;
@@ -22,6 +31,7 @@ async function loadDatabaseData() {
     renderExclusionPanel();
     document.getElementById('exclusionPanel').style.display = 'block';
   } catch (error) {
+    if (entorno.signal?.aborted) return;
     console.error('Error base de datos:', error);
     document.getElementById('generation-p').innerHTML = `Picking & Packing · <span style="color:var(--danger-mid); font-weight:600;">Error de enlace BD</span>`;
   }
@@ -325,7 +335,7 @@ function renderGroups(search = '', typeFilter = '') {
     div.id = 'group_' + gi;
 
     div.innerHTML = `
-      <button type="button" class="group-header" onclick="toggleGroup(${gi})">
+      <button type="button" class="group-header" data-grupo-reporte="${gi}">
         <span class="badge ${badgeClass}">${group.tipo.includes('Bodega Propia') ? 'BODEGA' : 'DROPSHIP'}</span>
         <span class="group-name">${esc(group.source)}</span>
         <div class="group-meta">
@@ -691,6 +701,11 @@ function applyFilters() {
   renderGroups(document.getElementById('searchInput').value, document.getElementById('filterType').value);
 }
 
+document.addEventListener('click', e => {
+  const grupo = e.target.closest('[data-grupo-reporte]');
+  if (grupo) toggleGroup(Number(grupo.dataset.grupoReporte));
+});
+
 document.getElementById('searchInput').addEventListener('input', debounce(applyFilters, 200));
 document.getElementById('filterType').addEventListener('change', applyFilters);
 
@@ -712,16 +727,16 @@ function renderExclusionPanel() {
     item.className = `exclusion-item${isExcluded ? ' excluded' : ''}`;
     item.id = `exc_${tienda.nombre.replace(/\s+/g,'_')}`;
     item.innerHTML = `
-      <input type="checkbox" ${isExcluded ? 'checked' : ''}
-             onchange="toggleExcludeStore('${esc(tienda.nombre.replace(/'/g,"\\'"))}', this.checked)"
-             onclick="event.stopPropagation()">
+      <input type="checkbox" ${isExcluded ? 'checked' : ''}>
       <div class="exclusion-item-info">
         <div class="exclusion-item-name" title="${esc(tienda.nombre)}">${esc(tienda.nombre)}</div>
         <div class="exclusion-item-type">${tipo === 'Bodega Propia' ? 'Bodega Propia' : 'Dropshipping'}</div>
       </div>
     `;
+    const cb = item.querySelector('input[type="checkbox"]');
+    cb.addEventListener('click', e => e.stopPropagation());
+    cb.addEventListener('change', () => toggleExcludeStore(tienda.nombre, cb.checked));
     item.addEventListener('click', () => {
-      const cb = item.querySelector('input[type="checkbox"]');
       cb.checked = !cb.checked;
       toggleExcludeStore(tienda.nombre, cb.checked);
     });
@@ -809,3 +824,13 @@ const zone = document.getElementById('fileZone');
 zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
 zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
 zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('dragover'); if(e.dataTransfer.files[0]) procesarArchivo(e.dataTransfer.files[0]); });
+
+// ─────────────────────────────────────────────────────────────────────────────
+return { collapseAll, expandAll, exportarExcelBonito, generarPDF, handleExcelUpload, setAllExclusion, toggleExclusionPanel, toggleLowOnly, toggleExcludeStore, toggleGroup };   // funciones que usan los onclick del HTML
+}
+(globalThis.EffiVistas = globalThis.EffiVistas || {})['reporte'] = montar;
+// Página independiente (/reporte/...): arranca sola con el documento real
+if (!globalThis.__EFFI_SHELL__) {
+  conectarAcciones(document, montar({ document, window, setInterval, clearInterval, setTimeout, clearTimeout, location, history }), goBackToApp);
+}
+})();
