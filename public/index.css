@@ -1039,8 +1039,10 @@ body {
   body.print-single.app, body.print-bulk.app { display: block !important; min-height: 0 !important; }
   body.print-single #anuncio-ruta, body.print-single #toast, body.print-bulk #toast,
   body.print-single #__notify_container, body.print-bulk #__notify_container { display: none !important; }
-  /* La estación imprime aunque el generador no sea la vista visible */
-  body.print-single .vista[data-vista="generador"] { display: block !important; }
+  /* La estación imprime aunque el generador no sea la vista visible. Sin
+     animación: al pasar de oculta a visible, "vista-entra" reinicia en
+     opacity 0 y la hoja sale en blanco. */
+  body.print-single .vista[data-vista="generador"] { display: block !important; animation: none !important; opacity: 1 !important; }
   body.print-single .app-main,
   body.print-single .vistas,
   body.print-single .vista[data-vista="generador"],

@@ -88,6 +88,9 @@ body.app {
 .vista { animation: vista-entra .18s var(--ease-enter); }
 @keyframes vista-entra { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .vista { animation: none; } }
+/* Al imprimir nunca se anima: una vista que aparece solo para imprimir
+   (estación de impresión) saldría con opacity 0, en blanco. */
+@media print { .vista { animation: none !important; } }
 
 /* ══ GENERADOR ══ */
 .gen-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 32px; align-items: start; }

@@ -107,9 +107,16 @@ test('la etiqueta se imprime completa aunque la vista visible sea otra (estació
   await expect(page.locator('#vista-generador')).toBeHidden();
   await elegir(page, { tienda: 1, producto: '4829', formato: 'estandar' });
   const m = await medirEtiqueta(page);
+  // La vista aparece solo para imprimir: sin animación de entrada, o sale en blanco
+  const opacidad = await page.evaluate(() => {
+    let el = document.getElementById('etiqueta'), min = 1;
+    for (; el; el = el.parentElement) min = Math.min(min, Number(getComputedStyle(el).opacity));
+    return min;
+  });
   const paginas = await pdfEtiqueta(page);
   const qr = await decodificarQR(page);
   await finImpresion(page);
+  expect(opacidad).toBe(1);
   expect(paginas).toEqual(base.paginas);
   expect(m.etiqueta).toEqual(base.etiqueta);
   expect(m.partes['#view-id']).toEqual(base.partes['#view-id']);
