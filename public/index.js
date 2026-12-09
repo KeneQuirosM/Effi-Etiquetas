@@ -461,6 +461,7 @@ function switchTab(id) {
   if (id === 'tab-conteos') { populateConteoTiendas(); if (!conteos) conteoPreset('semana'); }
   if (id === 'tab-recepciones') { populateRcTiendas(); cargarRecepciones(); }
   if (id === 'tab-cierres' && !cierresPanel) ciPreset('semana');
+  if (id === 'tab-salidas') window.abrirSalidas?.();   // panel-salidas.js
   if (id === 'tab-config') {
     if (puede('cfg-conteos')) cargarOpcionesConteos();
     if (puede('cfg-disp')) cargarDispositivos();
@@ -750,6 +751,7 @@ function lockCoord(motivo) {
   recepciones = null;
   bitacoraAbierta = false;
   limpiarDatosCierres();
+  window.limpiarSalidas?.();
   dispositivosLista = [];
   permisosRoles = inactividadRoles = null;
   limpiarDatosTraslado();
@@ -3135,6 +3137,7 @@ async function cargarPerfil() {
         document.getElementById('conteo-resumen')?.replaceChildren();
       }
       if (!puede('tab-cierres')) limpiarDatosCierres();
+      if (!puede('tab-salidas')) window.limpiarSalidas?.();
       if (!puede('tab-recepciones')) {
         recepciones = null;
         document.getElementById('rc-lista')?.replaceChildren();
@@ -3186,7 +3189,7 @@ function permisosUI() {
       ['tab-add-item', 'Agregar producto'], ['tab-add-tienda', 'Nueva tienda'],
       ['tab-manage', 'Gestionar inventario'], ['tab-devol', 'Devoluciones'],
       ['tab-conteos', 'Conteos'], ['tab-impresion', 'Impresión'], ['tab-recepciones', 'Recepciones'],
-      ['tab-cierres', 'Cierres de bodega']
+      ['tab-cierres', 'Cierres de bodega'], ['tab-salidas', 'Salidas por ID (mercado)']
     ] },
     { titulo: 'Secciones de Configuración', items: [
       ['cfg-logos', 'Logos'], ['cfg-qr', 'QR de ubicación'], ['cfg-grupo', 'Imprimir por grupo (Alistamiento)'],

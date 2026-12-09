@@ -17,9 +17,47 @@ export const TIENDAS = {
   ],
 };
 
+// Salidas por ID y tienda (GET /api/mercado?accion=salidas), con datos
+// sintéticos deterministas y el mismo formato compacto que mercado_salidas
+export function salidasSinteticas(desde, hasta) {
+  const tiendas = ['TIENDA PRUEBA NORTE DS', 'TIENDA PRUEBA SUR', 'DISTRIBUIDOR PRUEBA'];
+  const arts = [['4829', 'AUDIFONOS BLUETOOTH PRO X2'], ['3104', 'CAFETERA ESPRESSO 15 BAR'], ['5590', 'TECLADO MECANICO 75% RGB'],
+    ['7711', 'LAMPARA LED ESCRITORIO'], ['8820', 'BOTELLA TERMICA 1 L'], ['9013', 'MOUSE INALAMBRICO']];
+  const r = { cortes: [], articulos: [], tiendas: [], dias: [], repetidas: [], repetidas_total: 0, repetidas_unidades: 0,
+    alias: { 'TIENDA PRUEBA NORTE DS': 'Norte' } };
+  let id = 100;
+  for (let f = desde; f <= hasta; f = new Date(Date.parse(f + 'T12:00:00Z') + 86400000).toISOString().slice(0, 10)) {
+    const dia = new Date(f + 'T12:00:00Z').getUTCDay();
+    if (dia === 0) continue;                       // domingo sin cortes
+    const semilla = Number(f.slice(8, 10));
+    r.cortes.push({ id: ++id, fecha: f, horario: 'AM' }, { id: ++id, fecha: f, horario: 'PM' });
+    let du = 0, dg = 0;
+    tiendas.forEach((t, ti) => {
+      let tu = 0, tg = 0;
+      arts.forEach(([aid, desc], ai) => {
+        if ((ai + ti + semilla) % 3 === 0) return;
+        const u = ((semilla * (ai + 3) + ti * 7) % 9) + 1 + (ti === 0 ? 6 : 0);
+        const g = Math.max(1, Math.round(u * 0.7));
+        r.articulos.push([f, t, aid, desc, u, g]);
+        tu += u; tg += g;
+      });
+      if (tu) r.tiendas.push([f, t, tu, tg]);
+      du += tu; dg += tg;
+    });
+    r.dias.push([f, du, dg]);
+  }
+  if (r.cortes.length > 2) {
+    const c = r.cortes[r.cortes.length - 1], p = r.cortes[0];
+    r.repetidas.push({ guia: '1000306690', inventario: 'TIENDA PRUEBA SUR', fecha: c.fecha, horario: c.horario, corte_id: c.id,
+      unidades: 2, primer_corte: p.id, primera_fecha: p.fecha, primer_horario: p.horario });
+    r.repetidas_total = 1; r.repetidas_unidades = 2;
+  }
+  return { desde, hasta, ...r };
+}
+
 export const CONFIG = { mostrar_ubicacion: 'true', decoracion_tema: 'ninguna' };
 
-const PERMISOS_TODOS = ['tab-add-item','tab-add-tienda','tab-manage','tab-devol','tab-conteos','tab-impresion','tab-recepciones','tab-cierres',
+const PERMISOS_TODOS = ['tab-add-item','tab-add-tienda','tab-manage','tab-devol','tab-conteos','tab-impresion','tab-recepciones','tab-cierres','tab-salidas',
   'cfg-logos','cfg-qr','cfg-grupo','cfg-nav','cfg-decoracion','cfg-conteos','cfg-disp','cfg-feriados','cfg-json',
   'nav-masiva','nav-almacen','nav-devoluciones','nav-manifiestos','nav-rotulo','nav-alistamiento','nav-conteos','nav-recepcion',
   'nav-cierre','nav-trazabilidad','nav-reporte','nav-mercado','mercado-gestion','almacen-editar'];
@@ -82,6 +120,8 @@ export async function prepararPagina(page, { config = CONFIG, tiendas = TIENDAS,
       case 'GET /api/conteos?accion=por_imprimir': return json(200, { conteos: [], ultimo_id: 0, ahora: new Date().toISOString() });
       case 'GET /api/devoluciones': return json(200, { dias: [] });
       case 'GET /api/dispositivos': return json(200, { dispositivos: [], exigir: false });
+      case 'GET /api/mercado?accion=salidas':
+        return json(200, salidasSinteticas(u.searchParams.get('desde'), u.searchParams.get('hasta')));
       case 'GET /api/mercado?accion=cortes': return json(200, { cortes: [], mas: false });
       case 'GET /api/stockforge': return json(200, {
         con_costos: false, zonas: [], racks: [], cells: {}, people: [], tiendas: [], movements: [],

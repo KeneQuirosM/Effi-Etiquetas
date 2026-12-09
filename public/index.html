@@ -527,6 +527,7 @@
       <button class="tab-btn" data-tab="tab-impresion" data-permiso="tab-impresion" onclick="switchTab('tab-impresion')">Impresión</button>
       <button class="tab-btn" data-tab="tab-recepciones" data-permiso="tab-recepciones" onclick="switchTab('tab-recepciones')">Recepciones</button>
       <button class="tab-btn" data-tab="tab-cierres" data-permiso="tab-cierres" onclick="switchTab('tab-cierres')">Cierres</button>
+      <button class="tab-btn" data-tab="tab-salidas" data-permiso="tab-salidas" onclick="switchTab('tab-salidas')">Salidas</button>
     </div>
 
     <!-- TAB: Agregar producto -->
@@ -1162,6 +1163,82 @@
       <p style="font-size:11px;color:var(--muted);margin-top:8px">Los cierres se registran desde la pantalla "Cierre de bodega" (abierta para todos, pensada para el celular). Las firmas se abren con un enlace temporal de 1 hora. El PDF se genera con la ventana de impresión: elige "Guardar como PDF".</p>
     </div>
 
+    <!-- TAB: Salidas por ID y tienda (cortes de Mercado y alistamiento; lógica en panel-salidas.js) -->
+    <div id="tab-salidas" class="tab-content">
+      <p class="section-label" style="margin-bottom:10px">Salidas por ID y tienda</p>
+      <div class="devol-presets sl-presets" role="group" aria-label="Rangos rápidos">
+        <button type="button" class="btn-action btn-ghost" data-preset="hoy" onclick="slPreset('hoy')">Hoy</button>
+        <button type="button" class="btn-action btn-ghost" data-preset="ayer" onclick="slPreset('ayer')">Ayer</button>
+        <button type="button" class="btn-action btn-ghost" data-preset="semana" onclick="slPreset('semana')">Últimos 7 días</button>
+        <button type="button" class="btn-action btn-ghost" data-preset="mes" onclick="slPreset('mes')">Este mes</button>
+        <button type="button" class="btn-action btn-ghost" data-preset="30" onclick="slPreset('30')">Últimos 30 días</button>
+        <button type="button" class="btn-action btn-ghost" data-preset="anterior" onclick="slPreset('anterior')">Mes anterior</button>
+      </div>
+      <div class="devol-filtros sl-filtros">
+        <div class="form-group">
+          <label for="sl-desde">Desde</label>
+          <input type="date" id="sl-desde">
+        </div>
+        <div class="form-group">
+          <label for="sl-hasta">Hasta</label>
+          <input type="date" id="sl-hasta">
+        </div>
+        <div class="form-group">
+          <label for="sl-tienda">Tienda</label>
+          <select id="sl-tienda" onchange="slFiltrarTienda(this.value)"><option value="">Todas</option></select>
+        </div>
+        <button type="button" class="btn-action btn-primary" onclick="cargarSalidas()">Consultar</button>
+      </div>
+
+      <div class="sl-kpis" id="sl-kpis" aria-live="polite"></div>
+      <p class="sl-aviso-rep" id="sl-aviso-rep" hidden></p>
+
+      <div class="sl-graficos" id="sl-graficos" hidden>
+        <section class="sl-panel sl-panel-dias" id="sl-dias-wrap" aria-labelledby="sl-dias-tit">
+          <div class="sl-panel-cab">
+            <h3 class="sl-panel-tit" id="sl-dias-tit">Unidades por día</h3>
+            <span class="sl-panel-nota" id="sl-dias-nota"></span>
+          </div>
+          <div class="sl-dias" id="sl-dias"></div>
+          <div class="sl-tip" id="sl-tip" role="tooltip" hidden></div>
+        </section>
+        <section class="sl-panel sl-panel-tiendas" aria-labelledby="sl-tiendas-tit">
+          <div class="sl-panel-cab">
+            <h3 class="sl-panel-tit" id="sl-tiendas-tit">Por tienda</h3>
+            <span class="sl-panel-nota">Toca una tienda para filtrar</span>
+          </div>
+          <div class="sl-tiendas" id="sl-tiendas"></div>
+        </section>
+      </div>
+
+      <section class="sl-panel sl-panel-ids" id="sl-ids-wrap" hidden aria-labelledby="sl-ids-tit">
+        <div class="sl-panel-cab sl-ids-cab">
+          <h3 class="sl-panel-tit" id="sl-ids-tit">Unidades por ID</h3>
+          <div class="sl-herr">
+            <input type="search" id="sl-buscar" class="sl-buscar" placeholder="Buscar ID o descripción" aria-label="Buscar ID o descripción" autocomplete="off">
+            <div class="ci-filtro" role="group" aria-label="Agrupar">
+              <button type="button" class="ci-chip active" data-vista="tienda" aria-pressed="true" onclick="slVista('tienda')">Por tienda</button>
+              <button type="button" class="ci-chip" data-vista="ranking" aria-pressed="false" onclick="slVista('ranking')">Ranking</button>
+            </div>
+            <button type="button" class="btn-action btn-ghost sl-excel" onclick="exportarSalidasExcel()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="m9 13 4 5M13 13l-4 5"/></svg> Excel</button>
+          </div>
+        </div>
+        <div class="sl-tabla-wrap">
+          <table class="sl-tabla" id="sl-tabla"></table>
+        </div>
+        <div class="sl-mas" id="sl-mas"></div>
+      </section>
+
+      <details class="sl-panel sl-rep" id="sl-rep" hidden>
+        <summary class="sl-panel-tit" id="sl-rep-tit">Guías repetidas</summary>
+        <p class="sl-rep-txt">Estas guías ya habían salido en un corte anterior. Se cuentan solo en el primero, así no se suman dos veces.</p>
+        <div class="sl-tabla-wrap"><table class="sl-tabla sl-tabla-rep" id="sl-rep-tabla"></table></div>
+      </details>
+
+      <div class="sl-vacio" id="sl-vacio">Elige un rango y consulta.</div>
+      <p style="font-size:12px;color:var(--muted);margin-top:8px">Sale de los cortes guardados en Mercado y alistamiento (fecha del corte). Una guía que aparece en varios cortes cuenta una sola vez, en el primero donde salió.</p>
+    </div>
+
     <!-- TAB: Conteos registrados desde conteos.html (pantalla móvil pública) -->
     <div id="tab-conteos" class="tab-content">
       <p class="section-label" style="margin-bottom:10px">Conteos de mercancía registrados</p>
@@ -1262,6 +1339,7 @@
 <script src="/shared/cierre-checklist.js"></script>
 <script src="/shared/iconos-ds.js"></script>
 <script src="/index.js"></script>
+<script src="/panel-salidas.js"></script>
 <script src="/decoracion.js"></script>
 <script type="module" src="/app/shell.js"></script>
 </body>

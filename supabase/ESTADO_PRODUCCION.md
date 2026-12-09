@@ -1,6 +1,6 @@
 # Estado de seguridad de la base de producción
 
-Estado aplicado en Supabase el **2026-11-07** (Fase 4, Etapa 1) y verificado con `remediacion/etapa1/06_VERIFICACION.sql` → **10/10 OK**. Los `.sql` de esta carpeta reflejan ese estado: volver a ejecutarlos **no** reabre nada.
+Estado aplicado en Supabase el **2026-11-07** (Fase 4, Etapa 1) y verificado con `remediacion/etapa1/06_VERIFICACION.sql` → **10/10 OK**. Última verificación: **2026-12-09**, después de aplicar `mercado_salidas` → **11/11 OK** (la verificación ahora tiene 11 filas). Los `.sql` de esta carpeta reflejan ese estado: volver a ejecutarlos **no** reabre nada.
 
 ## Regla obligatoria
 
@@ -16,6 +16,7 @@ Estado aplicado en Supabase el **2026-11-07** (Fase 4, Etapa 1) y verificado con
 |---|---|---|
 | `upsert_config`, `replace_warehouse_state`, `trasladar_parcial_conteo`, `devoluciones_por_dia` | Sin EXECUTE para PUBLIC, anon y authenticated; EXECUTE solo para `service_role`; `search_path = public, pg_temp` | SEC-01 |
 | Funciones `mercado_*` | Igual (ya lo estaban: `mercado.sql`) | — |
+| `mercado_salidas(date, date)` (pestaña Salidas del panel, solo lectura) | Aplicada el 2026-12-09 con `mercado.sql`: sin EXECUTE para PUBLIC, anon y authenticated; EXECUTE solo para `service_role`; `search_path = public, pg_temp`. La vigila `regresion_mercado_salidas_cerrada` | — |
 | 12 tablas de StockForge (`audits`, `celda_responsables`, `celda_tiendas`, `celdas`, `changelog`, `movimientos`, `rack_responsables`, `rack_tiendas`, `racks`, `responsables`, `skus`, `zonas`) | RLS activado y **sin políticas**. Se eliminaron las 36 que existían solo en producción (`Allow all`, `escritura_auth_*`, `lectura_publica_*`, con nombres abreviados en 3 tablas) | NH-11 |
 | `bodega_config` | RLS activado, sin políticas | — |
 | 7 tablas principales (`configuracion`, `conteos`, `conteos_traslados`, `devoluciones_registro`, `productos`, `recepciones`, `tiendas`) | RLS activado y **sin políticas** (sin `escritura_coordinador_*` ni `lectura_publica_*`); sin INSERT, UPDATE, DELETE ni TRUNCATE para anon y authenticated | SEC-02 |

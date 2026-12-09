@@ -104,6 +104,7 @@ La aplicación es una SPA: `index.html` tiene el menú lateral persistente y cad
 - Configuración: personas, tiendas (nombre corto y persona habitual), rangos de transportadora, qué inventario usa qué tabla de ubicaciones, y carga de las tablas (MIIA, DONNA, BOCALI, LANEA) subiendo la hoja como .xlsx
 - Los cortes se guardan en la base (sin límite de historial), cada dato en su fila para poder auditar: el mercado, el alistamiento por guía (con destinatario), las asignaciones por persona y lo marcado como alistado. También tiendas, configuración y tablas de ubicaciones, así todo se comparte entre equipos
 - Público, como Conteos (sin iniciar sesión): cualquiera sube el corte, asigna, guarda, marca alistados e imprime. Al entrar se escoge "¿Quién eres?" de la lista de personas de Conteos (se recuerda en el equipo) y ese nombre queda en cada corte y en cada artículo marcado; el responsable del corte es obligatorio para guardar. Borrar cortes y la Configuración (rangos, ubicaciones, tiendas) piden sesión de coordinador con el permiso "Subir cortes, asignar y configurar". Con "Exigir dispositivo vinculado" encendido, solo los equipos vinculados pueden usarlo (también para ver, porque tiene nombres de clientes). El botón del menú está visible para todos; se puede ocultar en Configuración > Botones del menú
+- **Salidas por ID y tienda** (Panel de Coordinador > pestaña "Salidas", permiso "Salidas por ID (mercado)"): cuántas unidades salen de cada ID en cada tienda en un rango de fechas (de los cortes guardados, por la fecha del corte). Una guía que aparece en varios cortes cuenta **una sola vez**, en el primero donde salió (aunque ese corte quede antes del rango); las repeticiones se listan aparte. Trae franja de totales (unidades, guías, IDs, tiendas, cortes, promedio por día y por guía), barras por día con promedio, ranking de tiendas (tocar una filtra todo), tabla por tienda o ranking general con búsqueda, orden por columna, tendencia por ID y detalle por día al abrir una fila, y Excel (por ID y tienda con una columna por día, por tienda, por día y guías repetidas). Si el rango llega a hoy se refresca sola cada 2 minutos
 
 ---
 
@@ -147,7 +148,7 @@ El guardado del almacén reemplaza el estado completo en una sola transacción c
 - `mercado_asignaciones` — qué persona hizo cada tienda en cada corte
 - `mercado_alistado` — artículos marcados como alistados (quién y cuándo)
 - `mercado_inventarios`, `mercado_ubicaciones`, `mercado_ubicaciones_cargas` — tiendas (nombre corto, persona habitual) y tablas de ubicaciones
-- Funciones `mercado_guardar_corte`, `mercado_asignar`, `mercado_historial` y `mercado_reemplazar_ubicaciones`. Al final del archivo hay consultas de auditoría de ejemplo (unidades y guías por persona, por tienda y día, buscar una guía)
+- Funciones `mercado_guardar_corte`, `mercado_asignar`, `mercado_historial`, `mercado_reemplazar_ubicaciones` y `mercado_salidas` (solo lectura: salidas por ID y tienda sin contar dos veces una guía repetida). Al final del archivo hay consultas de auditoría de ejemplo (unidades y guías por persona, por tienda y día, buscar una guía)
 
 El campo `skus.producto_id` vincula STOCKFORGE con el catálogo de etiquetas. Cuando un SKU tiene `producto_id`, al guardar el almacén se actualiza automáticamente `productos.ubicacion` con la posición física.
 
@@ -178,6 +179,7 @@ effi-etiquetas/
 │   └── mercado.js            # mercado y alistamiento: cortes, asignaciones, avance, ubicaciones
 ├── public/
 │   ├── index.html/js/css     # generador de etiquetas + panel de coordinador ("/")
+│   ├── panel-salidas.js      # pestaña "Salidas" del panel (salidas por ID y tienda)
 │   ├── decoracion.js         # decoración de temporada
 │   ├── navidad.css           # tema Navidad (solo pantalla)
 │   ├── halloween.css         # tema Halloween (solo pantalla)
