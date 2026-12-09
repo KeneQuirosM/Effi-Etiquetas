@@ -65,6 +65,25 @@ SELECT 'regresion_mercado_cerrado',
 FROM mercado
 
 UNION ALL
+-- Regresión: mercado_salidas (pestaña Salidas, supabase/mercado.sql) cerrada al
+-- público. Mientras no se haya ejecutado mercado.sql la función no existe y
+-- cuenta como OK, así esta fila sirve igual antes y después de aplicarla.
+SELECT 'regresion_mercado_salidas_cerrada',
+       CASE WHEN to_regprocedure('public.mercado_salidas(date,date)') IS NULL THEN 'OK'
+            WHEN NOT has_function_privilege('anon', to_regprocedure('public.mercado_salidas(date,date)'), 'EXECUTE')
+             AND NOT has_function_privilege('authenticated', to_regprocedure('public.mercado_salidas(date,date)'), 'EXECUTE')
+             AND has_function_privilege('service_role', to_regprocedure('public.mercado_salidas(date,date)'), 'EXECUTE')
+             AND EXISTS (SELECT 1 FROM pg_proc p, unnest(p.proconfig) c
+                         WHERE p.oid = to_regprocedure('public.mercado_salidas(date,date)') AND c LIKE 'search_path=%')
+            THEN 'OK' ELSE 'FALLA' END,
+       CASE WHEN to_regprocedure('public.mercado_salidas(date,date)') IS NULL
+            THEN 'todavía no creada (ejecuta supabase/mercado.sql)'
+            WHEN has_function_privilege('anon', to_regprocedure('public.mercado_salidas(date,date)'), 'EXECUTE')
+              OR has_function_privilege('authenticated', to_regprocedure('public.mercado_salidas(date,date)'), 'EXECUTE')
+            THEN 'ABIERTA: anon o authenticated pueden ejecutarla'
+            ELSE 'sin anon/authenticated; revisa que service_role la ejecute y tenga search_path' END
+
+UNION ALL
 -- S2: 0 políticas en las 12 tablas de StockForge (NH-11)
 SELECT 'S2_stockforge_sin_politicas',
        CASE WHEN count(p.policyname) = 0 THEN 'OK' ELSE 'FALLA' END,
