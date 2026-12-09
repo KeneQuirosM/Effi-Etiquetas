@@ -286,6 +286,72 @@ BEGIN
 END;
 $$;
 
+-- ── Salidas por ID y tienda en un rango de fechas (pestaña "Salidas" del panel) ──
+-- Solo lectura. Una guía que sale en varios cortes cuenta UNA vez: en el
+-- primer corte donde apareció (fecha y luego id), aunque ese corte quede antes
+-- del rango. Las repeticiones del rango se devuelven aparte en "repetidas".
+-- Devuelve JSON compacto (arreglos en vez de objetos, porque un mes puede
+-- traer miles de combinaciones):
+--   cortes:    [{ id, fecha, horario }]
+--   articulos: [[fecha, inventario, id_articulo, descripcion, unidades, guias]]
+--   tiendas:   [[fecha, inventario, unidades, guias]]   (guías únicas por tienda y día)
+--   dias:      [[fecha, unidades, guias]]
+--   repetidas: [{ guia, inventario, fecha, horario, corte_id, unidades, primer_corte, primera_fecha, primer_horario }] (máx. 2000)
+--   repetidas_total, repetidas_unidades
+--   alias:     { inventario: nombre corto } (de mercado_inventarios)
+-- La llama GET /api/mercado?accion=salidas (sesión con 'tab-salidas').
+CREATE OR REPLACE FUNCTION mercado_salidas(p_desde date, p_hasta date)
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  WITH cortes AS (
+    SELECT id, fecha, horario FROM mercado_cortes WHERE fecha BETWEEN p_desde AND p_hasta
+  ),
+  g AS (
+    SELECT x.corte_id, c.fecha, c.horario, x.inventario, x.guia, x.id_articulo, x.descripcion, x.cantidad
+    FROM mercado_guias x JOIN cortes c ON c.id = x.corte_id
+  ),
+  -- Primer corte de cada guía del rango, buscando en todos los cortes guardados
+  primera AS (
+    SELECT DISTINCT ON (x.guia) x.guia, k.id AS corte_id, k.fecha, k.horario
+    FROM mercado_guias x JOIN mercado_cortes k ON k.id = x.corte_id
+    WHERE x.guia IN (SELECT DISTINCT guia FROM g)
+    ORDER BY x.guia, k.fecha, k.id
+  ),
+  contadas AS (
+    SELECT g.* FROM g JOIN primera p ON p.guia = g.guia AND p.corte_id = g.corte_id
+  ),
+  repetidas AS (
+    SELECT g.guia, min(g.inventario) AS inventario, g.fecha, g.horario, g.corte_id, sum(g.cantidad) AS unidades,
+           p.corte_id AS primer_corte, p.fecha AS primera_fecha, p.horario AS primer_horario
+    FROM g JOIN primera p ON p.guia = g.guia AND p.corte_id <> g.corte_id
+    GROUP BY g.guia, g.fecha, g.horario, g.corte_id, p.corte_id, p.fecha, p.horario
+  )
+  SELECT jsonb_build_object(
+    'cortes', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', id, 'fecha', fecha, 'horario', horario) ORDER BY fecha, id), '[]'::jsonb) FROM cortes),
+    'articulos', (SELECT coalesce(jsonb_agg(jsonb_build_array(fecha, inventario, id_articulo, descripcion, unidades, guias)
+                                            ORDER BY fecha, inventario, id_articulo), '[]'::jsonb)
+                  FROM (SELECT fecha, inventario, id_articulo,
+                               mode() WITHIN GROUP (ORDER BY descripcion) AS descripcion,
+                               sum(cantidad) AS unidades, count(DISTINCT guia) AS guias
+                        FROM contadas GROUP BY fecha, inventario, id_articulo) a),
+    'tiendas', (SELECT coalesce(jsonb_agg(jsonb_build_array(fecha, inventario, unidades, guias) ORDER BY fecha, inventario), '[]'::jsonb)
+                FROM (SELECT fecha, inventario, sum(cantidad) AS unidades, count(DISTINCT guia) AS guias
+                      FROM contadas GROUP BY fecha, inventario) t),
+    'dias', (SELECT coalesce(jsonb_agg(jsonb_build_array(fecha, unidades, guias) ORDER BY fecha), '[]'::jsonb)
+             FROM (SELECT fecha, sum(cantidad) AS unidades, count(DISTINCT guia) AS guias FROM contadas GROUP BY fecha) d),
+    'repetidas', (SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY r.fecha DESC, r.corte_id DESC, r.guia), '[]'::jsonb)
+                  FROM (SELECT * FROM repetidas ORDER BY fecha DESC, corte_id DESC, guia LIMIT 2000) r),
+    'repetidas_total', (SELECT count(*) FROM repetidas),
+    'repetidas_unidades', (SELECT coalesce(sum(unidades), 0) FROM repetidas),
+    'alias', (SELECT coalesce(jsonb_object_agg(nombre, alias), '{}'::jsonb)
+              FROM mercado_inventarios WHERE coalesce(trim(alias), '') <> '')
+  );
+$$;
+
 REVOKE ALL ON FUNCTION mercado_guardar_corte(jsonb) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION mercado_asignar(bigint, jsonb) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION mercado_historial(bigint, int) FROM PUBLIC, anon, authenticated;
@@ -294,6 +360,8 @@ GRANT EXECUTE ON FUNCTION mercado_guardar_corte(jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION mercado_asignar(bigint, jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION mercado_historial(bigint, int) TO service_role;
 GRANT EXECUTE ON FUNCTION mercado_reemplazar_ubicaciones(text, jsonb, text, text) TO service_role;
+REVOKE ALL ON FUNCTION mercado_salidas(date, date) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION mercado_salidas(date, date) TO service_role;
 
 -- =============================================
 -- CONSULTAS DE AUDITORÍA (ejemplos para el SQL Editor; ahí no hay límite de 1000 filas)

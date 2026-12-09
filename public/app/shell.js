@@ -24,7 +24,7 @@ const RUTAS = {
 const PANEL_TABS = {
   productos: 'tab-add-item', tiendas: 'tab-add-tienda', inventario: 'tab-manage', configuracion: 'tab-config',
   usuarios: 'tab-users', bitacora: 'tab-bitacora', devoluciones: 'tab-devol', conteos: 'tab-conteos',
-  impresion: 'tab-impresion', recepciones: 'tab-recepciones', cierres: 'tab-cierres',
+  impresion: 'tab-impresion', recepciones: 'tab-recepciones', cierres: 'tab-cierres', salidas: 'tab-salidas',
 };
 const SLUG_DE_TAB = Object.fromEntries(Object.entries(PANEL_TABS).map(([s, t]) => [t, s]));
 

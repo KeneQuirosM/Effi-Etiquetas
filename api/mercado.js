@@ -33,6 +33,8 @@ import { leerPersonas, normalizarNombre } from './_personas.js';
  *   POST   ?accion=config              { rangos, tablas }                (gestión)
  *   POST   ?accion=ubicaciones         { tabla, archivo, filas }         (gestión)
  *   DELETE ?accion=corte&id=N                                            (gestión)
+ *   GET    ?accion=salidas&desde&hasta  unidades por ID y tienda, cada guía una
+ *                                       sola vez (panel, 'tab-salidas')
  */
 const GESTION = 'mercado-gestion';
 const CONFIG_CLAVE = 'mercado_config';
@@ -41,6 +43,8 @@ const MAX_LINEAS = 20000;
 const MAX_UBICACIONES = 50000;
 const FECHA_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TABLA_RE = /^[A-Z0-9_]{1,30}$/;
+const SALIDAS_PERMISO = 'tab-salidas';
+const SALIDAS_MAX_DIAS = 400;
 
 const txt = (v, max = 300) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
@@ -163,6 +167,33 @@ export default async function handler(req, res) {
   const accion = String(req.query?.accion || '');
 
   try {
+    // ════ SALIDAS POR ID Y TIENDA (panel de coordinador) ════
+    // Agrega en la base (mercado_salidas): una guía repetida en varios cortes
+    // cuenta solo en el primero donde apareció.
+    if (req.method === 'GET' && accion === 'salidas') {
+      const user = await requirePermiso(req, res, SALIDAS_PERMISO);
+      if (!user) return;
+      const { desde, hasta } = req.query || {};
+      if (!fechaValida(desde) || !fechaValida(hasta) || desde > hasta) {
+        return res.status(400).json({ error: 'Revisa el rango de fechas' });
+      }
+      const dias = (Date.parse(hasta) - Date.parse(desde)) / 86400000 + 1;
+      if (dias > SALIDAS_MAX_DIAS) {
+        return res.status(400).json({ error: `El rango puede tener como máximo ${SALIDAS_MAX_DIAS} días` });
+      }
+      const { data, error } = await supabaseAdmin.rpc('mercado_salidas', { p_desde: desde, p_hasta: hasta });
+      if (error) {
+        console.error('mercado: salidas', error);
+        return res.status(500).json({
+          error: faltaTabla(error)
+            ? 'Falta crear la consulta de salidas: ejecuta supabase/mercado.sql en Supabase'
+            : 'No se pudieron leer las salidas'
+        });
+      }
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(200).json({ desde, hasta, ...(data || {}) });
+    }
+
     // ════ LECTURAS ════
     if (req.method === 'GET') {
       if (!(await accesoPublico(req, res, 600))) return;
