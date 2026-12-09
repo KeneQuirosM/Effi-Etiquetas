@@ -387,8 +387,8 @@
         }
         tr:last-child td { border-bottom: none; }
         tr:hover td { background: var(--brand-50); color: var(--neutral-800); }
-        tbody tr:nth-child(even) td { background: var(--neutral-50); }
-        tbody tr:nth-child(even):hover td { background: var(--brand-50); }
+        tbody tr.par td { background: var(--neutral-50); }
+        tbody tr.par:hover td { background: var(--brand-50); }
 
         .row-dev td { background: var(--success-bg) !important; color: var(--neutral-800); }
         .row-dev:hover td { background: #c8e6c9 !important; }
@@ -400,8 +400,11 @@
         #dataTable th:first-child, #dataTable td:first-child { position: sticky; left: 0; z-index: 1; box-shadow: inset -1px 0 0 var(--neutral-200); }
         #dataTable thead th:first-child { z-index: 11; }
         #dataTable tbody td:first-child { background: white; }
-        #dataTable tbody tr:nth-child(even) td:first-child { background: var(--neutral-50); }
+        #dataTable tbody tr.par td:first-child { background: var(--neutral-50); }
         #dataTable tbody tr:hover td:first-child { background: var(--brand-50); }
+        /* Tabla virtual: filas espaciadoras que conservan el alto de las filas no pintadas */
+        #dataTable tr.tbl-espaciador td { position: static; padding: 0; border: 0; background: transparent !important; box-shadow: none; }
+        #dataTable td.tbl-sin-resultados { position: static; text-align: center; padding: 24px; color: var(--neutral-600); background: white; }
         .tbl-hint { display: none; margin: 0 0 8px; font-size: .78rem; color: var(--neutral-600); }
         @media (max-width: 900px) {
             .tbl-hint { display: block; }

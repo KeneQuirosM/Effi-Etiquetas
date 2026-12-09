@@ -31,6 +31,25 @@ const apiRequestJSON = entorno.apiRequestJSON || globalThis.apiRequestJSON;
     const progressBar     = document.getElementById('progressBar');
     const progressPct     = document.getElementById('progressPct');
     const logEntriesDiv   = document.getElementById('logEntries');
+    const tblWrap         = document.querySelector('.tbl-wrap');
+
+    /* ── ÍNDICES Y TABLA VIRTUAL ──
+     * Con bases de 30-40 mil registros, poner todas las filas en el DOM (cientos
+     * de miles de celdas) congelaba la página: cada escaneo reubicaba filas en
+     * esa tabla gigante y el navegador recalculaba el layout completo. Ahora:
+     *  - filasInfo/porGuia indexan la base una sola vez al cargarla, así buscar
+     *    una guía o sus artículos es O(1) en vez de recorrer todo el arreglo.
+     *  - vista es el orden visible (devueltas arriba, la más reciente primero;
+     *    luego pendientes en el orden del Excel) ya filtrado por el buscador.
+     *  - pintarFilas() solo pone en el DOM las filas que caben en el marco con
+     *    scroll (más un colchón) y dos filas espaciadoras que conservan el alto
+     *    total, así la barra de scroll se comporta como con la tabla completa.
+     */
+    let filasInfo=[], porGuia=new Map(), vista=[], filtro='';
+    let marcaOrden=new Map(), seqMarca=0;
+    let colId=null, colNombre=null, colCantidad=null;
+    let altoFila=38, rangoPintado='';
+    const COLCHON_FILAS=15;
 
     /* ── SONIDO DE LA PISTOLA (Web Audio, sin archivos) ──
      * En bodega el operario no mira la pantalla: cada lectura suena distinto.
@@ -138,8 +157,14 @@ const apiRequestJSON = entorno.apiRequestJSON || globalThis.apiRequestJSON;
         const pr=document.getElementById('progressRight');
         if(pl) pl.innerText=`${dev} devueltas`;
         if(pr) pr.innerText=`de ${total} totales`;
+        actualizarContador();
+    }
+
+    function actualizarContador(){
         const cnt=document.getElementById('tablaContador');
-        if(cnt) cnt.innerText=originalRowsData.length;
+        if(!cnt) return;
+        const total=originalRowsData.length;
+        cnt.textContent=filtro&&total?`${vista.length} de ${total}`:total;
     }
 
     function showLastScan(guia,dist,prov,cliente,marcada,articulos){
@@ -165,126 +190,143 @@ const apiRequestJSON = entorno.apiRequestJSON || globalThis.apiRequestJSON;
         lastScanCard.style.display='block';
     }
 
+    function indexarFilas(){
+        porGuia=new Map();
+        filasInfo=originalRowsData.map((row,idx)=>{
+            const guia=row['Guía transportadora']!==undefined?String(row['Guía transportadora']):'';
+            const texto=headers.map(h=>String(row[h]??'')).join(' ').toLowerCase();
+            const info={row,idx,guia,texto};
+            const lista=porGuia.get(guia);
+            if(lista) lista.push(info); else porGuia.set(guia,[info]);
+            return info;
+        });
+        colId=getIdColumnName();
+        colNombre=['Descripción original artículo','Descripcion original articulo','Descripción artículo','Nombre artículo','Nombre','nombre'].find(c=>headers.includes(c))||null;
+        colCantidad=getQtyColumnName();
+    }
+    function filaDeGuia(guia){ const l=porGuia.get(guia); return l?l[0].row:null; }
+
+    function construirVista(){
+        const dev=[], pend=[];
+        for(const f of filasInfo){
+            if(filtro&&!f.texto.includes(filtro)) continue;
+            (devolutionSet.has(f.guia)?dev:pend).push(f);
+        }
+        dev.sort((a,b)=>((marcaOrden.get(b.guia)||0)-(marcaOrden.get(a.guia)||0))||(a.idx-b.idx));
+        vista=dev.length?dev.concat(pend):pend;
+    }
+
+    function filaHTML(f,i){
+        const isDev=devolutionSet.has(f.guia);
+        const g=esc(f.guia);
+        const cells=headers.map(h=>`<td>${esc(String(f.row[h]??''))}</td>`).join('');
+        return `<tr class="${i%2?'par':''}${isDev?' row-dev':''}" aria-rowindex="${i+2}" data-guia="${g}"><td style="text-align:center"><input type="checkbox" class="chk" data-guia="${g}" aria-label="Marcar guía ${g} como devuelta" ${isDev?'checked':''}></td>${cells}</tr>`;
+    }
+    function espaciador(alto){
+        return alto>0?`<tr class="tbl-espaciador" aria-hidden="true"><td colspan="${headers.length+1}" style="height:${alto}px"></td></tr>`:'';
+    }
+
+    // Pinta solo la ventana visible de "vista". forzar=true repinta aunque el
+    // rango no haya cambiado (cambió una marca o el filtro).
+    function pintarFilas(forzar){
+        if(!filasInfo.length) return;
+        if(!vista.length){
+            rangoPintado='';
+            tableBody.innerHTML=`<tr><td colspan="${headers.length+1}" class="tbl-sin-resultados">Ninguna guía coincide con la búsqueda</td></tr>`;
+            return;
+        }
+        const altoVisible=tblWrap&&tblWrap.clientHeight||460;
+        const scroll=tblWrap?tblWrap.scrollTop:0;
+        const desde=Math.max(0,Math.floor(scroll/altoFila)-COLCHON_FILAS);
+        const hasta=Math.min(vista.length,Math.ceil((scroll+altoVisible)/altoFila)+COLCHON_FILAS);
+        const rango=desde+':'+hasta+':'+vista.length;
+        if(!forzar&&rango===rangoPintado) return;
+        rangoPintado=rango;
+        let html=espaciador(desde*altoFila);
+        for(let i=desde;i<hasta;i++) html+=filaHTML(vista[i],i);
+        html+=espaciador((vista.length-hasta)*altoFila);
+        tableBody.innerHTML=html;
+        // El alto real de fila depende del CSS (en móvil la casilla es más
+        // grande): se mide una vez pintado y, si difiere, se recalcula.
+        const tr=tableBody.querySelector('tr[aria-rowindex]');
+        const medido=tr?tr.getBoundingClientRect().height:0;
+        if(medido>0&&Math.abs(medido-altoFila)>0.5){ altoFila=medido; pintarFilas(true); }
+    }
+
     function renderTable(){
         if(!originalRowsData.length){
+            rangoPintado='';
             tableBody.innerHTML=`<tr><td colspan="99" style="padding:0;border:none;">${estadoVacio({icono:'archivo',titulo:'Sin datos cargados',texto:'Carga un archivo Excel para comenzar'})}</td></tr>`;
             updateStats(); return;
         }
-        // Índice original (posición en el Excel, antes de agrupar devueltas
-        // arriba) — se guarda en data-original-index para poder devolver una
-        // fila a su lugar cuando se desmarca. Un Map evita una búsqueda O(n)
-        // por fila (indexOf) que con 9000 filas sería O(n²).
-        const origIndexMap=new Map(originalRowsData.map((row,idx)=>[row,idx]));
-        const sorted=[...originalRowsData].sort((a,b)=>{
-            const dA=devolutionSet.has(String(a['Guía transportadora']||''));
-            const dB=devolutionSet.has(String(b['Guía transportadora']||''));
-            return dA===dB?0:dA?-1:1;
-        });
-        tableBody.innerHTML=sorted.map(row=>{
-            const guia=row['Guía transportadora']!==undefined?String(row['Guía transportadora']):'';
-            const isDev=devolutionSet.has(guia);
-            const cells=headers.map(h=>`<td>${esc(String(row[h]??''))}</td>`).join('');
-            return `<tr class="${isDev?'row-dev':''}" data-guia="${esc(guia)}" data-original-index="${origIndexMap.get(row)}"><td style="text-align:center"><input type="checkbox" class="chk" data-guia="${esc(guia)}" aria-label="Marcar guía ${esc(guia)} como devuelta" ${isDev?'checked':''}></td>${cells}</tr>`;
-        }).join('');
-
-        // Los listeners se atan una sola vez acá (renderTable completo solo
-        // corre en la carga inicial y en initTable) — marcar/desmarcar una
-        // guía después ya no reconstruye la tabla, ver updateRowStatus().
-        document.querySelectorAll('.chk').forEach(cb=>{
-            cb.addEventListener('change',()=>{
-                const g=cb.getAttribute('data-guia'); if(!g) return;
-                const r=originalRowsData.find(x=>String(x['Guía transportadora'])===g);
-                const dist=r?.['Distribuidor']||'';
-                const prov=r?.['Proveedor Dropshipping']||'';
-                const cliente=r?.['Destinatario']||'Desconocido';
-                const articulos=getProductArticulos(g);
-                const prod=articulos.length?articulos.map(a=>a.nombre||a.id).join(', '):'Producto';
-                if(cb.checked){
-                    devolutionSet.add(g); addLog(g,dist,prov,cliente,prod,'MARCADA');
-                    showLastScan(g,dist,prov,cliente,true,articulos);
-                    notify(`Guía ${g} marcada`,'ok');
-                } else {
-                    devolutionSet.delete(g); addLog(g,dist,prov,cliente,prod,'DESMARCADA');
-                    showLastScan(g,dist,prov,cliente,false,articulos);
-                    notify(`Guía ${g} desmarcada`,'inf');
-                }
-                updateRowStatus(g,cb.checked);
-                saveMarks(); updateStats();
-            });
-        });
+        construirVista();
+        pintarFilas(true);
         updateStats();
     }
 
-    // Actualiza en el DOM ya existente la(s) fila(s) de una guía (clase CSS +
-    // estado del checkbox) sin reconstruir la tabla — evita el freeze de
-    // varios segundos que causaba renderTable() completo con 9000 filas.
-    // Una guía puede tener más de una fila (varios artículos por guía, ver
-    // getProductArticulos) — por eso se usa querySelectorAll, no querySelector.
-    // Al marcar: se mueven al inicio del <tbody> (mismo agrupamiento que hacía
-    // el sort de renderTable). Al desmarcar: cada fila vuelve a su posición
-    // original entre las demás filas pendientes, usando data-original-index.
+    // Marcar/desmarcar una guía: anota el orden de marcado (las devueltas más
+    // recientes quedan arriba, como antes al moverlas al inicio del <tbody>) y
+    // repinta solo la ventana visible.
     function updateRowStatus(guia,isDev){
-        const trs=[...tableBody.querySelectorAll(`tr[data-guia="${CSS.escape(guia)}"]`)];
-        if(!trs.length) return false;
-        trs.forEach(tr=>{
-            tr.classList.toggle('row-dev',isDev);
-            const cb=tr.querySelector('.chk');
-            if(cb) cb.checked=isDev;
-        });
-        if(isDev){
-            // Fragment para mover el grupo de filas en un solo paso,
-            // preservando su orden relativo entre sí.
-            const frag=document.createDocumentFragment();
-            trs.forEach(tr=>frag.appendChild(tr));
-            tableBody.prepend(frag);
-        } else {
-            // Se procesa el grupo en orden ascendente de índice original y,
-            // al buscar dónde reinsertar cada fila, se ignoran las demás
-            // filas del mismo grupo que todavía no fueron reubicadas — si no,
-            // dos filas de una misma guía pueden terminar intercaladas mal
-            // porque ambas siguen "adelante" (recién desmarcadas) hasta que
-            // les toca su turno.
-            const sortedGroup=[...trs].sort((a,b)=>parseInt(a.dataset.originalIndex,10)-parseInt(b.dataset.originalIndex,10));
-            sortedGroup.forEach((tr,i)=>{
-                const pending=new Set(sortedGroup.slice(i+1));
-                const myIdx=parseInt(tr.dataset.originalIndex,10);
-                const siblings=[...tableBody.querySelectorAll('tr[data-original-index]:not(.row-dev)')].filter(el=>el!==tr&&!pending.has(el));
-                const next=siblings.find(el=>parseInt(el.dataset.originalIndex,10)>myIdx);
-                if(next) tableBody.insertBefore(tr,next);
-                else tableBody.appendChild(tr);
-            });
-        }
+        if(!porGuia.has(guia)) return false;
+        if(isDev) marcaOrden.set(guia,++seqMarca); else marcaOrden.delete(guia);
+        construirVista();
+        pintarFilas(true);
+        actualizarContador();
         return true;
+    }
+
+    // Un solo listener delegado para todas las casillas (antes uno por fila).
+    tableBody.addEventListener('change',e=>{
+        const cb=e.target;
+        if(!cb.classList||!cb.classList.contains('chk')) return;
+        const g=cb.getAttribute('data-guia'); if(!g) return;
+        const r=filaDeGuia(g);
+        const dist=r?.['Distribuidor']||'';
+        const prov=r?.['Proveedor Dropshipping']||'';
+        const cliente=r?.['Destinatario']||'Desconocido';
+        const articulos=getProductArticulos(g);
+        const prod=articulos.length?articulos.map(a=>a.nombre||a.id).join(', '):'Producto';
+        if(cb.checked){
+            devolutionSet.add(g); addLog(g,dist,prov,cliente,prod,'MARCADA');
+            showLastScan(g,dist,prov,cliente,true,articulos);
+            notify(`Guía ${g} marcada`,'ok');
+        } else {
+            devolutionSet.delete(g); addLog(g,dist,prov,cliente,prod,'DESMARCADA');
+            showLastScan(g,dist,prov,cliente,false,articulos);
+            notify(`Guía ${g} desmarcada`,'inf');
+        }
+        updateRowStatus(g,cb.checked);
+        saveMarks(); updateStats();
+    });
+
+    if(tblWrap){
+        let pendiente=false;
+        const alDesplazar=()=>{
+            if(pendiente) return; pendiente=true;
+            requestAnimationFrame(()=>{ pendiente=false; pintarFilas(false); });
+        };
+        tblWrap.addEventListener('scroll',alDesplazar,{passive:true});
+        window.addEventListener('resize',alDesplazar);
     }
 
     function initTable(){
         if(!originalRowsData.length) return;
         tableHeader.innerHTML=`<tr><th style="width:46px;text-align:center;"><span class="sr-only">Devuelta</span></th>${headers.map(h=>`<th>${esc(h)}</th>`).join('')}</tr>`;
+        const tabla=document.getElementById('dataTable');
+        if(tabla) tabla.setAttribute('aria-rowcount',String(originalRowsData.length+1));
+        indexarFilas();
+        if(tblWrap) tblWrap.scrollTop=0;
         renderTable();
     }
 
     const filtrarTablaDebounced = debounce(function(query){
-        const term=query.trim().toLowerCase();
-        // Calcular el índice real de la columna "Guía transportadora" en la tabla
-        // columna 0 = checkbox, columna 1+ = headers
-        const guiaColIdx = headers.indexOf('Guía transportadora');
-        const tdIdx = guiaColIdx >= 0 ? guiaColIdx + 2 : 2; // +1 por checkbox, +1 porque nth-child es 1-based
-        const filas=document.querySelectorAll('#tableBody tr');
-        let visibles=0;
-        filas.forEach(tr=>{
-            if(tr.querySelector('.empty')){ tr.style.display=''; return; }
-            if(!term){ tr.style.display=''; visibles++; return; }
-            // Buscar en toda la fila para mayor flexibilidad
-            const textoFila=tr.textContent.trim().toLowerCase();
-            const coincide=textoFila.includes(term);
-            tr.style.display=coincide?'':'none';
-            if(coincide) visibles++;
-        });
-        const cnt=document.getElementById('tablaContador');
-        if(cnt){
-            const total=Array.from(filas).filter(tr=>!tr.querySelector('.empty')).length;
-            cnt.textContent=term?`${visibles} de ${total}`:total;
-        }
+        filtro=String(query||'').trim().toLowerCase();
+        if(!filasInfo.length) return;
+        if(tblWrap) tblWrap.scrollTop=0;
+        construirVista();
+        pintarFilas(true);
+        actualizarContador();
     }, 200);
     function filtrarTabla(query) { filtrarTablaDebounced(query); }
 
@@ -302,29 +344,24 @@ const apiRequestJSON = entorno.apiRequestJSON || globalThis.apiRequestJSON;
 
     function getProductArticulos(guia){
         // Devuelve array de {id, nombre, cantidad} únicos para todas las filas de esa guía
-        const idCol=getIdColumnName();
-        const nombreCandidates=['Descripción original artículo','Descripcion original articulo','Descripción artículo','Nombre artículo','Nombre','nombre'];
-        const nombreCol=nombreCandidates.find(c=>headers.includes(c))||null;
-        const qtyCol=getQtyColumnName();
-        const rows=originalRowsData.filter(x=>String(x['Guía transportadora'])===guia);
+        const rows=(porGuia.get(guia)||[]).map(f=>f.row);
         const seen=new Map();
         rows.forEach(r=>{
-            const id=idCol?String(r[idCol]||'').trim():'';
-            const nombre=nombreCol?String(r[nombreCol]||'').trim():'';
+            const id=colId?String(r[colId]||'').trim():'';
+            const nombre=colNombre?String(r[colNombre]||'').trim():'';
             if(!id&&!nombre) return;
             const key=id+'|'+nombre;
-            const qty=qtyCol?(parseFloat(String(r[qtyCol]).replace(',','.'))||0):1;
+            const qty=colCantidad?(parseFloat(String(r[colCantidad]).replace(',','.'))||0):1;
             if(seen.has(key)){ seen.get(key).cantidad+=qty; }
             else{ seen.set(key,{id,nombre,cantidad:qty}); }
         });
-        const articulos=[...seen.values()];
-        return articulos;
+        return [...seen.values()];
     }
 
     function marcarGuia(raw){
         const guia=String(raw).trim();
         if(!guia){ notify('Ingresa un número de guía','err'); guiaInput.focus(); return 'vacio'; }
-        const r=originalRowsData.find(x=>String(x['Guía transportadora'])===guia);
+        const r=filaDeGuia(guia);
         if(!r){ sonar('error'); destello('error'); notify(`Guía ${guia} no encontrada`,'err'); guiaInput.value=''; guiaInput.focus(); return 'error'; }
         const dist=r['Distribuidor']||'', prov=r['Proveedor Dropshipping']||'';
         const cliente=r['Destinatario']||'Desconocido';
@@ -357,9 +394,13 @@ const apiRequestJSON = entorno.apiRequestJSON || globalThis.apiRequestJSON;
                     workbookOriginal=wb; sheetName=wb.SheetNames[0]; worksheetOriginal=wb.Sheets[sheetName];
                     const json=XLSX.utils.sheet_to_json(worksheetOriginal,{defval:""});
                     if(!json.length){ notify("Excel sin datos",'err'); return; }
-                    const sh=XLSX.utils.sheet_to_json(worksheetOriginal,{header:1})[0];
+                    // Solo la primera fila: convertir la hoja entera de nuevo duplicaba el trabajo.
+                    const rango=XLSX.utils.decode_range(worksheetOriginal['!ref']);
+                    rango.e.r=rango.s.r;
+                    const sh=XLSX.utils.sheet_to_json(worksheetOriginal,{header:1,range:rango})[0];
                     headers=sh?[...sh]:Object.keys(json[0]);
                     originalRowsData=json.map(row=>{ const nr={}; headers.forEach(h=>nr[h]=row[h]??''); return nr; });
+                    marcaOrden.clear(); seqMarca=0;
                     loadMarks(); initTable();
                     lastScanCard.style.display='none'; updateStats();
                     notify(`${originalRowsData.length} registros cargados`,'ok');
@@ -438,11 +479,12 @@ const apiRequestJSON = entorno.apiRequestJSON || globalThis.apiRequestJSON;
         if(auditLog.length>300) auditLog.length=300;
         if(nuevas.length){ renderLogs(); saveLogs(); }
 
-        // Pocas guías: mover filas en el DOM. Muchas: un solo re-render es más
-        // rápido que cientos de updateRowStatus() sobre una tabla grande.
-        if(nuevas.length>50) renderTable();
-        else nuevas.forEach(g=>updateRowStatus(g,true));
-        saveMarks(); updateStats();
+        // Todo el lote comparte un mismo orden de marcado (queda arriba, en el
+        // orden del Excel) y se repinta una sola vez.
+        const seq=++seqMarca;
+        nuevas.forEach(g=>marcaOrden.set(g,seq));
+        renderTable();
+        saveMarks();
 
         renderBulkResult(nuevas.length,yaMarcadas,noEncontradas,nombre);
         if(nuevas.length) notify(`${nuevas.length} guía(s) marcadas desde la lista`,'ok');
@@ -512,14 +554,12 @@ const apiRequestJSON = entorno.apiRequestJSON || globalThis.apiRequestJSON;
     async function resetAll(){
         if(!originalRowsData.length) return;
         if(!(await confirmar({ titulo:'Reiniciar marcas', mensaje:'¿Reiniciar todas las marcas? Se quitan todas las guías marcadas como devueltas.', aceptar:'Reiniciar', peligro:true }))) return;
-        devolutionSet.clear(); addLog('SISTEMA','','','Admin','Todas','REINICIO');
+        devolutionSet.clear(); marcaOrden.clear(); addLog('SISTEMA','','','Admin','Todas','REINICIO');
         // Un solo re-render en vez de updateRowStatus() por guía: desmarcar
         // una guía recorre toda la tabla para reubicar la fila, así que con
         // miles de marcas eso era O(n²) y congelaba la pestaña (30k+ filas).
         // Sin marcas, renderTable() deja las filas en su orden original.
         renderTable();
-        const buscador=document.querySelector('.tabla-search');
-        if(buscador&&buscador.value.trim()) filtrarTabla(buscador.value);
         lastScanCard.style.display='none';
         saveMarks(); updateStats(); guiaInput.focus();
         notify('Marcas reiniciadas','inf');
