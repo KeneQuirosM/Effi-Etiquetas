@@ -1,6 +1,6 @@
 # Estado de seguridad de la base de producción
 
-Estado aplicado en Supabase el **2026-11-07** (Fase 4, Etapa 1) y verificado con `remediacion/etapa1/06_VERIFICACION.sql` → **10/10 OK**. Última verificación: **2026-12-09**, después de aplicar `mercado_salidas` → **11/11 OK** (la verificación ahora tiene 11 filas). Los `.sql` de esta carpeta reflejan ese estado: volver a ejecutarlos **no** reabre nada.
+Estado aplicado en Supabase el **2026-11-07** (Fase 4, Etapa 1) y verificado con `remediacion/etapa1/06_VERIFICACION.sql` → **10/10 OK**. Última verificación: **2026-12-10**, después de aplicar `etiquetas_cola.sql` → **12/12 OK** (la verificación ahora tiene 12 filas). Los `.sql` de esta carpeta reflejan ese estado: volver a ejecutarlos **no** reabre nada.
 
 ## Regla obligatoria
 
@@ -21,7 +21,7 @@ Estado aplicado en Supabase el **2026-11-07** (Fase 4, Etapa 1) y verificado con
 | `bodega_config` | RLS activado, sin políticas | — |
 | 7 tablas principales (`configuracion`, `conteos`, `conteos_traslados`, `devoluciones_registro`, `productos`, `recepciones`, `tiendas`) | RLS activado y **sin políticas** (sin `escritura_coordinador_*` ni `lectura_publica_*`); sin INSERT, UPDATE, DELETE ni TRUNCATE para anon y authenticated | SEC-02 |
 | `bitacora`, `dispositivos`, `mercado_*` | RLS + `REVOKE ALL` (ya lo estaban) | — |
-| `etiquetas_cola` (cola de etiquetas, campanita) | **Pendiente de aplicar** `etiquetas_cola.sql`: crea la tabla con RLS sin políticas y `REVOKE ALL` para anon y authenticated (tabla y secuencia). La vigila `regresion_etiquetas_cola_cerrada` (OK también mientras la tabla no exista; la verificación ahora tiene 12 filas) | — |
+| `etiquetas_cola` (cola de etiquetas, campanita) | Aplicada el 2026-12-10 con `etiquetas_cola.sql`: RLS sin políticas y `REVOKE ALL` para anon y authenticated (tabla y secuencia). La vigila `regresion_etiquetas_cola_cerrada` | — |
 | Cuentas de Supabase Auth | Todas con `app_metadata.rol` explícito (0 sin rol) | SEC-03 (preparación) |
 | Registro público de Auth | Desactivado | SEC-03 |
 | "Exigir dispositivo vinculado" | **Activado** (`configuracion.exigir_dispositivo = 'true'`) | SEC-04, SEC-05 |
