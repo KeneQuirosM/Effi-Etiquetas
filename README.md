@@ -4,7 +4,7 @@ Suite web para gestión de inventario, etiquetas de bodega, almacén físico, ma
 
 **Frontend**: HTML/CSS/JS vanilla (sin frameworks, sin build ni bundler)
 **Backend**: Vercel Serverless Functions (Node.js ESM)
-**Base de datos**: Supabase PostgreSQL (30 tablas) + Supabase Storage (fotos de conteos y recepciones)
+**Base de datos**: Supabase PostgreSQL (31 tablas) + Supabase Storage (fotos de conteos y recepciones)
 **Deploy**: Vercel (producción automática desde `main`)
 
 ---
@@ -19,6 +19,7 @@ La aplicación es una SPA: `index.html` tiene el menú lateral persistente y cad
 - Cuatro formatos: Estándar, Solo Observaciones, Frágil y Numeración (hoja de corte)
 - QR de ubicación física (activable/desactivable por el coordinador)
 - Impresión individual y masiva por tienda
+- **Cola de etiquetas (campanita)**: desde Impresión masiva, "Enviar a la cola" deja los productos y las copias pendientes (por ejemplo, desde el celular en el pasillo). Una estación de impresión activa los imprime sola; si no hay, quedan en la campanita de la barra superior, que todos ven, para imprimirlos o quitarlos. Las etiquetas de Conteos que nadie imprimió también aparecen ahí. Todo dura 1 hora
 - Rótulo A4 horizontal para identificación de estanterías
 - Logo de etiqueta y logo de rótulo personalizables (guardados en Supabase)
 - **Panel de Coordinador** (requiere login), con pestañas:
@@ -27,7 +28,7 @@ La aplicación es una SPA: `index.html` tiene el menú lateral persistente y cad
   - *Usuarios* — listar, crear y eliminar coordinadores
   - *Devoluciones* — guías devueltas por día, semana y mes
   - *Conteos* — consulta, traslado, exportación y sincronización con Google Sheets de los conteos
-  - *Impresión* — estación de impresión automática de etiquetas de conteos
+  - *Impresión* — estación de impresión automática de etiquetas de conteos y de la cola de etiquetas
 - Decoración de temporada (solo en pantalla, nunca se imprime): `auto` (Halloween del 1 de oct al 2 de nov, Navidad del 3 de nov al 6 de ene), `halloween`, `navidad` o `ninguna`
 
 ### 2. STOCKFORGE — Gestión de Almacén (`/stockforge/almacen4.html`)
@@ -110,7 +111,7 @@ La aplicación es una SPA: `index.html` tiene el menú lateral persistente y cad
 
 ## Base de datos
 
-La BD tiene 30 tablas en Supabase PostgreSQL. **Todas tienen RLS activado y ninguna política**: con la anon key o el JWT de un usuario no se puede leer ni escribir ninguna tabla ni ejecutar ninguna función directamente. Toda lectura y escritura pasa por la API (`api/*.js`), que usa la service role y aplica perfiles y permisos. Las tablas principales tampoco conceden INSERT/UPDATE/DELETE/TRUNCATE a `anon` ni `authenticated`, y las funciones solo las ejecuta `service_role` (con `search_path` fijo). El estado aplicado en producción y la regla para cambios están en [`supabase/ESTADO_PRODUCCION.md`](supabase/ESTADO_PRODUCCION.md).
+La BD tiene 31 tablas en Supabase PostgreSQL. **Todas tienen RLS activado y ninguna política**: con la anon key o el JWT de un usuario no se puede leer ni escribir ninguna tabla ni ejecutar ninguna función directamente. Toda lectura y escritura pasa por la API (`api/*.js`), que usa la service role y aplica perfiles y permisos. Las tablas principales tampoco conceden INSERT/UPDATE/DELETE/TRUNCATE a `anon` ni `authenticated`, y las funciones solo las ejecuta `service_role` (con `search_path` fijo). El estado aplicado en producción y la regla para cambios están en [`supabase/ESTADO_PRODUCCION.md`](supabase/ESTADO_PRODUCCION.md).
 
 **Core (etiquetas e inventario)** — `supabase-schema.sql`:
 - `tiendas` — catálogo de tiendas
@@ -134,6 +135,9 @@ El guardado del almacén reemplaza el estado completo en una sola transacción c
 **Conteos** — `supabase/conteos.sql`:
 - `conteos` — un registro por conteo de mercancía. El script también crea el bucket privado `conteos` para las fotos y la función `trasladar_parcial_conteo`
 - `conteos_traslados` — historial de traslados de conteos entre tiendas/IDs (quién, cuándo, de dónde a dónde)
+
+**Cola de etiquetas** — `supabase/etiquetas_cola.sql`:
+- `etiquetas_cola` — etiquetas enviadas desde Impresión masiva para imprimir después (la campanita): tienda, producto, copias, quién la pidió y cuándo se imprimió. Duran 1 hora
 
 **Recepciones** — `supabase/recepciones.sql`:
 - `recepciones` — una fila por recepción de mercancía (tienda, cajas, recibido por, foto, fecha y hora del servidor) y su seguimiento: llegada del ajuste de inventario y cierre (quién y cuándo)

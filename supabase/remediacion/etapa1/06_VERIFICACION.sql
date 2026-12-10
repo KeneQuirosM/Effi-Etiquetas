@@ -84,6 +84,21 @@ SELECT 'regresion_mercado_salidas_cerrada',
             ELSE 'sin anon/authenticated; revisa que service_role la ejecute y tenga search_path' END
 
 UNION ALL
+-- Regresión: etiquetas_cola (campanita de impresión, supabase/etiquetas_cola.sql)
+-- con RLS, sin políticas y sin privilegios para anon/authenticated. Mientras
+-- no se haya ejecutado etiquetas_cola.sql la tabla no existe y cuenta como OK.
+SELECT 'regresion_etiquetas_cola_cerrada',
+       CASE WHEN to_regclass('public.etiquetas_cola') IS NULL THEN 'OK'
+            WHEN (SELECT relrowsecurity FROM pg_class WHERE oid = to_regclass('public.etiquetas_cola'))
+             AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'etiquetas_cola')
+             AND NOT has_table_privilege('anon', 'public.etiquetas_cola', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE')
+             AND NOT has_table_privilege('authenticated', 'public.etiquetas_cola', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE')
+            THEN 'OK' ELSE 'FALLA' END,
+       CASE WHEN to_regclass('public.etiquetas_cola') IS NULL
+            THEN 'todavía no creada (ejecuta supabase/etiquetas_cola.sql)'
+            ELSE 'RLS sin políticas; anon/authenticated sin privilegios' END
+
+UNION ALL
 -- S2: 0 políticas en las 12 tablas de StockForge (NH-11)
 SELECT 'S2_stockforge_sin_politicas',
        CASE WHEN count(p.policyname) = 0 THEN 'OK' ELSE 'FALLA' END,

@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { CLAVE_PERSONAS, PERSONAS_DEFECTO, limpiarPersonas, leerPersonas } from './_personas.js';
 import { supabaseAdmin } from './_supabase.js';
 import { setCors } from './_cors.js';
-import { requirePermiso, nombreDe } from './_permisos.js';
+import { requirePermiso, nombreDe, rolDe, permisosDe } from './_permisos.js';
+import { usuarioOpcional } from './_auth.js';
 import { registrar } from './_bitacora.js';
 import { rateLimit } from './_rateLimit.js';
 import { sheetsHabilitado, enviarConteoASheets, eliminarConteoDeSheets } from './_sheets.js';
@@ -15,6 +16,10 @@ const MAX_RANGO_DIAS = 400;
 const MAX_FILAS = 1000;
 const URL_FIRMADA_SEG = 60 * 60;
 const IMPRESION_LOTE = 10;          // conteos que la estación de impresión toma por consulta
+const COLA_VIGENCIA_MS = 60 * 60 * 1000;   // una etiqueta en la cola dura 1 hora
+const COLA_MAX_ITEMS = 100;                 // productos por envío a la cola
+const COLA_MAX_COPIAS = 99;
+const COLA_MAX_FILAS = 200;                 // filas que devuelve GET ?accion=cola
 const SYNC_LOTE = 5;
 const TRASLADO_LOTE = 5;             // conteos por llamada de "trasladar" (cada uno toca Sheets 2 veces)              // conteos enviados a Sheets por llamada de "Enviar pendientes"
 const FECHA_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -93,6 +98,20 @@ function medida(v) {
   if (v === null || v === undefined || v === '') return null;
   const n = Number(v);
   return Number.isFinite(n) && n >= 0 && n <= 100000 ? Math.round(n * 100) / 100 : undefined;
+}
+
+// Acceso a la cola de etiquetas: una sesión con la pestaña Impresión (la PC
+// de la estación) entra sin más; el resto, como Conteos: dispositivo
+// vinculado si el coordinador lo exige. Devuelve { user } o null (ya respondió).
+async function accesoCola(req, res) {
+  const user = await usuarioOpcional(req);
+  if (user) {
+    if (rolDe(user) === 'administrador') return { user };
+    try { if ((await permisosDe(user))['tab-impresion']) return { user }; }
+    catch (e) { console.error('Error leyendo permisos para la cola:', e); }
+  }
+  if (!(await exigirDispositivo(req, res))) return null;
+  return { user: null };
 }
 
 export default async function handler(req, res) {
@@ -174,6 +193,159 @@ export default async function handler(req, res) {
         return res.status(500).json({ error: 'No se pudo marcar como impreso' });
       }
       return res.status(200).json({ reclamado: Boolean(data) });
+    }
+
+    // ── COLA DE ETIQUETAS (la "campanita") ──
+    // Desde Impresión masiva se envían productos y copias a la cola; una
+    // estación activa los imprime sola y, si no hay, quedan pendientes en la
+    // campanita para que cualquiera los imprima. Las etiquetas pedidas desde
+    // Conteos siguen su camino (la estación), pero si nadie las imprime
+    // aparecen también en la campanita. Todo dura 1 hora.
+    //   GET    ?accion=cola                         -> { pendientes, impresas, ahora }
+    //   POST   ?accion=cola { quien, tienda_id, items: [{ producto_codigo, copias }] }
+    //   POST   ?accion=cola_impreso { tipo: 'cola'|'conteo', id, quien? } -> { reclamado }
+    //   DELETE ?accion=cola { id }                   -> quita una etiqueta pendiente
+    // Acceso: público como Conteos (dispositivo vinculado si se exige); una
+    // sesión con la pestaña Impresión (la PC de la estación) no lo necesita.
+    const accionCola = req.query?.accion;
+    if ((accionCola === 'cola' && ['GET', 'POST', 'DELETE'].includes(req.method))
+        || (accionCola === 'cola_impreso' && req.method === 'POST')) {
+      // La lectura no pasa por rateLimit: el contador es uno por IP y toda la
+      // bodega sale por la misma; la campanita consulta cada 30 s en cada equipo
+      if (req.method !== 'GET' && !rateLimit(req, res, { max: 60, windowMs: 60000 })) return;
+      const acceso = await accesoCola(req, res);
+      if (!acceso) return;
+      const limite = new Date(Date.now() - COLA_VIGENCIA_MS).toISOString();
+
+      if (req.method === 'GET') {
+        const [pend, imp, cont] = await Promise.all([
+          supabaseAdmin.from('etiquetas_cola').select('*')
+            .is('impreso_en', null).gte('pedido_en', limite)
+            .order('pedido_en', { ascending: true }).order('id', { ascending: true }).limit(COLA_MAX_FILAS),
+          supabaseAdmin.from('etiquetas_cola').select('*')
+            .not('impreso_en', 'is', null).gte('impreso_en', limite)
+            .order('impreso_en', { ascending: false }).limit(20),
+          supabaseAdmin.from('conteos')
+            .select('id, tienda_id, tienda_nombre, producto_codigo, producto_nombre, lote, vencimiento, mesa, contado_por, imprimir_solicitado_en')
+            .eq('imprimir', true).is('impreso_en', null).gte('imprimir_solicitado_en', limite)
+            .order('imprimir_solicitado_en', { ascending: true }).limit(COLA_MAX_FILAS),
+        ]);
+        if (pend.error || imp.error) {
+          const e = pend.error || imp.error;
+          console.error('Error leyendo la cola de etiquetas:', e);
+          const falta = /etiquetas_cola/.test(e.message || '') && /exist|schema cache/i.test(e.message || '');
+          return res.status(500).json({ error: falta
+            ? 'Falta crear la cola de etiquetas (ejecuta supabase/etiquetas_cola.sql)'
+            : 'No se pudo leer la cola de etiquetas' });
+        }
+        // Sin la columna imprimir_solicitado_en (conteos.sql viejo) la cola
+        // sigue funcionando, solo sin los conteos
+        if (cont.error) console.error('Error leyendo conteos para la cola:', cont.error);
+        const deCola = r => ({ tipo: 'cola', ...r });
+        const conteosPend = (cont.data || []).map(({ imprimir_solicitado_en, contado_por, ...r }) => ({
+          tipo: 'conteo', ...r, contado_por, copias: 1, pedido_por: contado_por, pedido_en: imprimir_solicitado_en,
+        }));
+        const pendientes = [...(pend.data || []).map(deCola), ...conteosPend]
+          .sort((a, b) => Date.parse(a.pedido_en) - Date.parse(b.pedido_en));
+        return res.status(200).json({ pendientes, impresas: (imp.data || []).map(deCola), ahora: new Date().toISOString() });
+      }
+
+      const b = req.body || {};
+
+      if (req.method === 'POST' && accionCola === 'cola') {
+        let quien;
+        if (acceso.user) quien = nombreDe(acceso.user);
+        else {
+          const personas = await leerPersonas();
+          quien = personas.find(p => normalizarNombre(p) === normalizarNombre(b.quien));
+          if (!quien) return res.status(400).json({ error: 'Elige quién eres de la lista' });
+        }
+        const tiendaId = Number(b.tienda_id);
+        if (!Number.isInteger(tiendaId) || tiendaId <= 0) return res.status(400).json({ error: 'Tienda inválida' });
+        const items = Array.isArray(b.items) ? b.items : [];
+        if (!items.length || items.length > COLA_MAX_ITEMS) {
+          return res.status(400).json({ error: `Envía entre 1 y ${COLA_MAX_ITEMS} productos` });
+        }
+        const copiasPor = new Map();
+        for (const it of items) {
+          const codigo = texto(it?.producto_codigo, 100);
+          const copias = Number(it?.copias);
+          if (!codigo || !Number.isInteger(copias) || copias < 1 || copias > COLA_MAX_COPIAS) {
+            return res.status(400).json({ error: 'Producto o cantidad de copias inválida' });
+          }
+          copiasPor.set(codigo, Math.min(COLA_MAX_COPIAS, (copiasPor.get(codigo) || 0) + copias));
+        }
+
+        const { data: tienda, error: tErr } = await supabaseAdmin
+          .from('tiendas').select('id, nombre').eq('id', tiendaId).maybeSingle();
+        if (tErr) throw tErr;
+        if (!tienda) return res.status(400).json({ error: 'La tienda no existe' });
+        const codigos = [...copiasPor.keys()];
+        const { data: prods, error: pErr } = await supabaseAdmin
+          .from('productos').select('codigo, nombre').eq('tienda_id', tiendaId).in('codigo', codigos);
+        if (pErr) throw pErr;
+        const nombres = new Map((prods || []).map(p => [String(p.codigo), p.nombre]));
+        const faltan = codigos.filter(c => !nombres.has(c));
+        if (faltan.length) return res.status(400).json({ error: `No existen en ${tienda.nombre}: ${faltan.slice(0, 5).join(', ')}` });
+
+        // Lo vencido se borra aquí (impreso o no): la cola nunca crece
+        const { error: lErr } = await supabaseAdmin.from('etiquetas_cola').delete().lt('pedido_en', limite);
+        if (lErr) console.error('Error limpiando la cola de etiquetas:', lErr);
+
+        // Si el producto ya está pendiente se suman las copias (y se renueva la hora)
+        const { data: previas, error: eErr } = await supabaseAdmin
+          .from('etiquetas_cola').select('id, producto_codigo, copias')
+          .eq('tienda_id', tiendaId).in('producto_codigo', codigos).is('impreso_en', null).gte('pedido_en', limite);
+        if (eErr) throw eErr;
+        const ahora = new Date().toISOString();
+        const nuevas = [];
+        let etiquetas = 0;
+        for (const codigo of codigos) {
+          const copias = copiasPor.get(codigo);
+          etiquetas += copias;
+          const previa = (previas || []).find(p => p.producto_codigo === codigo);
+          if (previa) {
+            const { error } = await supabaseAdmin.from('etiquetas_cola')
+              .update({ copias: Math.min(COLA_MAX_COPIAS, previa.copias + copias), pedido_por: quien, pedido_en: ahora })
+              .eq('id', previa.id).is('impreso_en', null);
+            if (error) throw error;
+          } else {
+            nuevas.push({ tienda_id: tiendaId, tienda_nombre: tienda.nombre, producto_codigo: codigo,
+              producto_nombre: nombres.get(codigo), copias, pedido_por: quien, pedido_en: ahora });
+          }
+        }
+        if (nuevas.length) {
+          const { error } = await supabaseAdmin.from('etiquetas_cola').insert(nuevas);
+          if (error) throw error;
+        }
+        return res.status(201).json({ productos: codigos.length, etiquetas, sumadas: codigos.length - nuevas.length });
+      }
+
+      if (req.method === 'POST' && accionCola === 'cola_impreso') {
+        const id = Number(b.id);
+        if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'ID inválido' });
+        if (b.tipo !== 'cola' && b.tipo !== 'conteo') return res.status(400).json({ error: 'Tipo inválido' });
+        const ahora = new Date().toISOString();
+        const { data, error } = b.tipo === 'conteo'
+          ? await supabaseAdmin.from('conteos').update({ impreso_en: ahora })
+            .eq('id', id).eq('imprimir', true).is('impreso_en', null).select('id').maybeSingle()
+          : await supabaseAdmin.from('etiquetas_cola')
+            .update({ impreso_en: ahora, impreso_por: acceso.user ? nombreDe(acceso.user) : (texto(b.quien, 80) || null) })
+            .eq('id', id).is('impreso_en', null).select('id').maybeSingle();
+        if (error) {
+          console.error('Error marcando etiqueta impresa:', error);
+          return res.status(500).json({ error: 'No se pudo marcar como impresa' });
+        }
+        return res.status(200).json({ reclamado: Boolean(data) });
+      }
+
+      // DELETE: solo etiquetas pendientes de la cola (un conteo sigue su camino)
+      const id = Number(b.id);
+      if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'ID inválido' });
+      const { data, error } = await supabaseAdmin.from('etiquetas_cola')
+        .delete().eq('id', id).is('impreso_en', null).select('id').maybeSingle();
+      if (error) throw error;
+      return res.status(200).json({ quitada: Boolean(data) });
     }
 
     // ── POST ?accion=trasladar (solo coordinador) ──

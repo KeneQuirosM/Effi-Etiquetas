@@ -117,6 +117,7 @@ export async function prepararPagina(page, { config = CONFIG, tiendas = TIENDAS,
       case 'GET /api/conteos': return json(200, { conteos: [], truncado: false, sheets: { activo: false } });
       case 'GET /api/conteos?accion=recepciones': return json(200, { recepciones: [], truncado: false, ahora: new Date().toISOString() });
       case 'GET /api/conteos?accion=cierres_panel': return json(200, { cierres: [] });
+      case 'GET /api/conteos?accion=cola': return json(200, { pendientes: [], impresas: [], ahora: new Date().toISOString() });
       case 'GET /api/conteos?accion=por_imprimir': return json(200, { conteos: [], ultimo_id: 0, ahora: new Date().toISOString() });
       case 'GET /api/devoluciones': return json(200, { dias: [] });
       case 'GET /api/dispositivos': return json(200, { dispositivos: [], exigir: false });

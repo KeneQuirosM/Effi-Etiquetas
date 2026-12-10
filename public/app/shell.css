@@ -626,3 +626,66 @@ body.app:is([data-ruta="manifiestos"], [data-ruta="almacen"], [data-ruta="trazab
   body.app .vista.vista-modulo .mk-tabs { grid-row: 2; }
   body.app .vista.vista-modulo .mk-corte-bar { grid-row: 3; }
 }
+
+/* ══ COLA DE ETIQUETAS (campanita, cola-etiquetas.js) ══════════════════════
+ * Un botón en el encabezado de la página (escritorio) y otro en la barra
+ * superior (celular); el número es la cantidad de etiquetas pendientes. */
+.cola-campana { position: relative; flex-shrink: 0; color: var(--ds-on-surface-variant); }
+.cola-campana.cola-hay { color: var(--ds-primary); }
+.cola-num {
+  position: absolute; top: 2px; right: 0; min-width: 18px; height: 18px; padding: 0 4px;
+  border-radius: 999px; background: var(--ds-error); color: #fff;
+  font-size: 12px; line-height: 18px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.cola-num[hidden] { display: none; }
+.cola-campana.cola-nueva .ds-ico { animation: cola-sacudir .6s ease-in-out 2; transform-origin: 50% 10%; }
+@keyframes cola-sacudir { 0%, 100% { transform: none; } 25% { transform: rotate(14deg); } 75% { transform: rotate(-14deg); } }
+@media (prefers-reduced-motion: reduce) { .cola-campana.cola-nueva .ds-ico { animation: none; } }
+
+.cola-dialogo { width: min(560px, calc(100vw - 24px)); max-height: min(720px, calc(100vh - 32px)); overflow-y: auto; overscroll-behavior: contain; }
+/* Todo el diálogo se desplaza; los botones quedan fijos abajo */
+.cola-dialogo > .ui-confirm-pie { position: sticky; bottom: 0; background: var(--color-surface); border-top: 1px solid var(--ds-outline-variant); margin-top: 8px; }
+.cola-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 16px 16px 0 24px; }
+.cola-cab .ui-confirm-titulo { margin: 0; }
+.cola-nota { margin: 4px 24px 8px; font-size: 13px; color: var(--ds-on-surface-variant); }
+.cola-nota:empty { display: none; }
+.cola-nota.cola-nota-error { color: var(--ds-error); }
+.cola-dialogo > .cola-lista { padding: 0 24px; }
+.cola-item {
+  display: flex; align-items: center; gap: 12px; padding: 10px 0;
+  border-bottom: 1px solid var(--ds-outline-variant);
+}
+.cola-item:last-child { border-bottom: 0; }
+.cola-item-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cola-item-txt strong { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.cola-item-txt span { font-size: 12px; color: var(--ds-on-surface-variant); overflow-wrap: anywhere; }
+.cola-item-acc { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.cola-vacia { margin: 8px 0 16px; font-size: 14px; color: var(--ds-on-surface-variant); }
+.cola-impresas { margin: 8px 24px 0; font-size: 13px; }
+.cola-impresas summary { cursor: pointer; padding: 6px 0; color: var(--ds-on-surface-variant); }
+.cola-quien { margin-top: 16px; }
+.cola-quien[hidden] { display: none; }
+@media (max-width: 480px) {
+  .cola-item { flex-wrap: wrap; }
+  .cola-item-acc { width: 100%; justify-content: flex-end; }
+}
+
+/* Impresión masiva: "Enviar a la cola" junto a Imprimir. En celular es la
+   acción principal (barra fija abajo) e Imprimir queda a su lado. */
+.masiva-barra { grid-template-columns: minmax(200px, 280px) minmax(0, 1fr) auto auto; }
+.masiva-barra #bulk-cola-btn { min-height: 40px; }
+@media screen and (max-width: 767px) {
+  .masiva-barra { grid-template-columns: minmax(0, 1fr); }
+  .masiva-barra #bulk-cola-btn {
+    position: fixed; left: 12px; right: calc(12px + 112px + 8px); bottom: 12px; z-index: 25; min-height: 48px;
+    background: var(--ds-primary); border-color: var(--ds-primary); color: var(--ds-on-primary);
+    box-shadow: 0 4px 16px rgba(0, 40, 142, .25);
+  }
+  .masiva-barra #bulk-cola-btn:disabled { opacity: var(--disabled-opacity); }
+  .masiva-barra #bulk-print-btn {
+    left: auto; width: 112px; min-width: 0;
+    background: var(--ds-surface-container-lowest); border-color: var(--ds-outline); color: var(--ds-primary);
+  }
+  .vista[data-vista="masiva"] #bulk-print-btn:disabled { background: var(--ds-surface-container-lowest); border-color: var(--ds-outline); color: var(--ds-primary); }
+}

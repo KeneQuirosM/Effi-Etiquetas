@@ -113,6 +113,7 @@
   <header class="topbar" id="topbar">
     <button type="button" class="ui-btn ui-btn-icon topbar-menu" id="topbar-menu" aria-label="Abrir menú de módulos" aria-controls="rail" aria-expanded="false"><span data-icono="menu"></span></button>
     <div class="topbar-marca"><span class="topbar-nombre">Efficommerce</span><span class="topbar-sub" id="topbar-sub">Etiquetas · Bodega</span></div>
+    <button type="button" class="ui-btn ui-btn-ghost ui-btn-icon cola-campana topbar-campana" data-cola-abrir aria-haspopup="dialog" aria-label="Cola de etiquetas: sin pendientes"><span data-icono="notifications"></span><span class="cola-num" hidden></span></button>
     <span class="ui-badge ui-badge-exito topbar-estado" id="topbar-estado" role="status"><span class="punto"></span><span>Activo</span></span>
   </header>
 
@@ -122,6 +123,7 @@
       <p class="page-sub" id="page-sub">Configura el rótulo y valida la vista previa antes de imprimir.</p>
     </div>
     <div class="page-head-acc" id="page-head-acc">
+      <button type="button" class="ui-btn ui-btn-ghost ui-btn-icon cola-campana" data-cola-abrir aria-haspopup="dialog" aria-label="Cola de etiquetas: sin pendientes"><span data-icono="notifications"></span><span class="cola-num" hidden></span></button>
       <span class="ui-badge ui-badge-exito" id="estado-sistema" role="status"><span class="punto"></span><span id="estado-sistema-txt">Sistema activo</span></span>
     </div>
   </header>
@@ -301,6 +303,7 @@
         <span data-icono="search"></span>
         <input type="search" id="bulk-search" class="ui-input" placeholder="Buscar por nombre o ID" autocomplete="off" aria-label="Buscar producto por nombre o ID" oninput="filterBulkList()" disabled>
       </div>
+      <button class="ui-btn ui-btn-secundario" id="bulk-cola-btn" onclick="abrirEnvioCola()" disabled>Enviar a la cola</button>
       <button class="ui-btn ui-btn-primary" id="bulk-print-btn" onclick="printBulk()" disabled>Imprimir</button>
     </div>
     <div class="masiva-resumen bulk-actions-bar">
@@ -1052,7 +1055,7 @@
     </div>
     <!-- TAB: Estación de impresión (PC de la impresora de etiquetas) -->
     <div id="tab-impresion" class="tab-content">
-      <p class="section-label" style="margin-bottom:10px">Estación de impresión de conteos</p>
+      <p class="section-label" style="margin-bottom:10px">Estación de impresión</p>
       <div class="estacion-box" id="estacion-box">
         <div class="estacion-estado">
           <span class="estacion-dot" aria-hidden="true"></span>
@@ -1063,7 +1066,7 @@
         </div>
         <button type="button" class="btn-action btn-primary" id="estacion-btn" onclick="toggleEstacion()">Activar estación</button>
       </div>
-      <p style="font-size:12px;color:var(--muted);margin:10px 0 14px">Mientras esté activa, cada conteo que se guarde desde un celular con la casilla "Imprimir etiqueta" marcada se imprime aquí con la etiqueta 4x6 normal. Deja esta pestaña abierta (puede quedar detrás de otras ventanas). Si la PC se reinicia, vuelve a abrir esta página: la estación se reactiva sola.</p>
+      <p style="font-size:12px;color:var(--muted);margin:10px 0 14px">Mientras esté activa se imprime aquí, con la etiqueta 4x6 normal, cada conteo que se guarde desde un celular con la casilla "Imprimir etiqueta" marcada y todo lo que se envíe a la cola de etiquetas desde Impresión masiva (la campanita). Deja esta pestaña abierta (puede quedar detrás de otras ventanas). Si la PC se reinicia, vuelve a abrir esta página: la estación se reactiva sola.</p>
 
       <p class="section-label" style="margin-bottom:8px">Impresas en esta sesión</p>
       <div class="inv-list" id="estacion-log">
@@ -1331,6 +1334,41 @@
   </div>
 </div>
 
+<!-- COLA DE ETIQUETAS (campanita; lógica en cola-etiquetas.js) -->
+<dialog class="ui-confirm cola-dialogo" id="cola-dialogo" aria-labelledby="cola-titulo">
+  <div class="cola-cab">
+    <h2 class="ui-confirm-titulo" id="cola-titulo">Etiquetas por imprimir</h2>
+    <button type="button" class="ui-btn ui-btn-ghost ui-btn-icon" data-cola-cerrar aria-label="Cerrar"><span data-icono="close"></span></button>
+  </div>
+  <p class="cola-nota" id="cola-nota" aria-live="polite"></p>
+  <div class="cola-lista" id="cola-lista"></div>
+  <details class="cola-impresas" id="cola-impresas-box" hidden>
+    <summary>Impresas en la última hora</summary>
+    <div class="cola-lista" id="cola-impresas"></div>
+  </details>
+  <div class="ui-confirm-pie">
+    <button type="button" class="ui-btn" data-cola-cerrar>Cerrar</button>
+    <button type="button" class="ui-btn ui-btn-primario" id="cola-imprimir-todo" disabled>Imprimir todo</button>
+  </div>
+</dialog>
+
+<dialog class="ui-confirm" id="cola-envio" aria-labelledby="cola-envio-titulo">
+  <form method="dialog" id="cola-envio-form">
+    <div class="ui-confirm-cuerpo">
+      <h2 class="ui-confirm-titulo" id="cola-envio-titulo">Enviar a la cola</h2>
+      <p class="ui-confirm-texto" id="cola-envio-resumen"></p>
+      <div class="ui-field cola-quien" id="cola-quien-campo">
+        <label for="cola-quien">¿Quién eres?</label>
+        <select class="ui-select" id="cola-quien" required><option value="">-- Selecciona --</option></select>
+      </div>
+    </div>
+    <div class="ui-confirm-pie">
+      <button type="button" class="ui-btn" data-cola-envio-cancelar>Cancelar</button>
+      <button type="submit" class="ui-btn ui-btn-primario" id="cola-envio-ok">Enviar</button>
+    </div>
+  </form>
+</dialog>
+
 <script src="/shared/dom-utils.js"></script>
 <script src="/shared/confirmar.js"></script>
 <script src="/shared/api.js"></script>
@@ -1340,6 +1378,7 @@
 <script src="/shared/iconos-ds.js"></script>
 <script src="/index.js"></script>
 <script src="/panel-salidas.js"></script>
+<script src="/cola-etiquetas.js"></script>
 <script src="/decoracion.js"></script>
 <script type="module" src="/app/shell.js"></script>
 </body>

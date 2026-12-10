@@ -2073,24 +2073,29 @@ function renderEstacion(detalle, error) {
   box.classList.toggle('error', !!error);
   document.getElementById('estacion-titulo').textContent = !estacion.activa
     ? 'Estación detenida'
-    : error ? 'Estación activa, con problemas' : 'Estación activa: esperando conteos';
+    : error ? 'Estación activa, con problemas' : 'Estación activa: esperando etiquetas';
   document.getElementById('estacion-detalle').textContent = detalle;
   document.getElementById('estacion-btn').textContent = estacion.activa ? 'Detener estación' : 'Activar estación';
 
   const log = document.getElementById('estacion-log');
   log.innerHTML = estacion.impresas.length
-    ? estacion.impresas.map(c => `
+    ? estacion.impresas.map((c, i) => `
       <div class="inv-item">
         <span class="item-id">${esc(c.hora)}</span>
-        <span class="item-name">ID ${esc(c.producto_codigo)} · ${esc(c.producto_nombre || '')} · ${esc(c.tienda_nombre)} · Mesa ${esc(c.mesa ?? '-')} · ${esc(c.contado_por)}</span>
-        <button type="button" class="conteo-print" onclick="reimprimirEstacion(${Number(c.id)})" title="Reimprimir" aria-label="Reimprimir ${esc(c.producto_codigo)}">${PRINT_ICON_SVG}</button>
+        <span class="item-name">ID ${esc(c.producto_codigo)} · ${esc(c.producto_nombre || '')} · ${esc(c.tienda_nombre)} · ${c.tipo === 'cola'
+          ? `${Number(c.copias)} copia${c.copias === 1 ? '' : 's'} · Cola · ${esc(c.pedido_por)}`
+          : `Mesa ${esc(c.mesa ?? '-')} · ${esc(c.contado_por)}`}</span>
+        <button type="button" class="conteo-print" onclick="reimprimirEstacion(${i})" title="Reimprimir" aria-label="Reimprimir ${esc(c.producto_codigo)}">${PRINT_ICON_SVG}</button>
       </div>`).join('')
     : '<div class="inv-item"><span class="item-name" style="color:var(--muted)">Todavía no se ha impreso nada</span></div>';
 }
 
-function reimprimirEstacion(id) {
-  const c = estacion.impresas.find(x => x.id === id);
-  if (c) imprimirEtiquetaConteo(c);
+// Por posición en el registro: un conteo y una etiqueta de la cola pueden tener el mismo id
+function reimprimirEstacion(i) {
+  const c = estacion.impresas[i];
+  if (!c) return;
+  if (c.tipo === 'cola') window.imprimirColaItems?.([c]);
+  else imprimirEtiquetaConteo(c);
 }
 
 async function cicloEstacion() {
@@ -2111,6 +2116,13 @@ async function cicloEstacion() {
       imprimirEtiquetaConteo(c);
       const hora = new Date().toLocaleTimeString('es-CR', { hour: '2-digit', minute: '2-digit' });
       estacion.impresas.unshift({ ...c, hora });
+      estacion.impresas = estacion.impresas.slice(0, 30);
+    }
+    // Cola de etiquetas (campanita, cola-etiquetas.js): todo lo pendiente
+    if (estacion.activa && window.imprimirColaEnEstacion) {
+      const hechas = await window.imprimirColaEnEstacion(signal);
+      const hora = new Date().toLocaleTimeString('es-CR', { hour: '2-digit', minute: '2-digit' });
+      hechas.forEach(c => estacion.impresas.unshift({ ...c, hora }));
       estacion.impresas = estacion.impresas.slice(0, 30);
     }
     renderEstacion(`Última revisión: ${new Date().toLocaleTimeString('es-CR')}`);
@@ -2141,7 +2153,7 @@ async function iniciarEstacion() {
   try { localStorage.setItem(ESTACION_KEY, '1'); } catch (_) {}
   estacion.timer = crearRelojEstacion(cicloEstacion, ESTACION_INTERVALO_MS);
   cicloEstacion();
-  renderEstacion('Lista. Los conteos nuevos con "Imprimir etiqueta" y los trasladados se imprimen aquí.');
+  renderEstacion('Lista. Se imprimen aquí la cola de etiquetas, los conteos nuevos con "Imprimir etiqueta" y los trasladados.');
 }
 
 function cancelarPeticionesEstacion() {
@@ -2419,27 +2431,49 @@ function updateBulkCount() {
     printBtn.disabled = m === 0;
     printBtn.textContent = m > 0 ? `Imprimir ${m}` : 'Imprimir';
   }
+  const colaBtn = document.getElementById('bulk-cola-btn');
+  if (colaBtn) {
+    colaBtn.disabled = m === 0;
+    colaBtn.textContent = m > 0 ? `Enviar ${m} a la cola` : 'Enviar a la cola';
+  }
 }
 
 function printBulk() {
   const tiendaIdx = document.getElementById('bulk-select-tienda').value;
+  const items = itemsBulkSeleccionados();
+  if (!items.length) return notify('Selecciona al menos un producto', 'danger');
+  const tiendaNombre = getTienda(tiendaIdx)?.nombre || '';
   // Cada fila se repite tantas veces como su cantidad, en el orden de la lista (por ID)
-  const selected = [...document.querySelectorAll('#bulk-list .bulk-item[data-id]')]
-    .flatMap(row => Array(bulkQty.get(row.dataset.id) || 0).fill(row));
-  if (!selected.length) return notify('Selecciona al menos un producto', 'danger');
+  const etiquetas = items.flatMap(it => Array(it.copias).fill({ id: it.id, nombre: it.nombre, tienda: tiendaNombre }));
+  closeBulk();
+  imprimirEtiquetasMasivas(etiquetas);
+}
 
-  const tiendaNombre = (getTienda(tiendaIdx)?.nombre || '').toUpperCase();
+// Productos elegidos en Impresión masiva, en el orden de la lista: [{ id, nombre, copias }]
+function itemsBulkSeleccionados() {
+  return [...document.querySelectorAll('#bulk-list .bulk-item[data-id]')]
+    .filter(row => (bulkQty.get(row.dataset.id) || 0) > 0)
+    .map(row => ({
+      id: row.querySelector('.b-id').textContent.replace('#', ''),
+      nombre: row.querySelector('span:last-child').textContent,
+      copias: bulkQty.get(row.dataset.id),
+    }));
+}
+
+// Imprime etiquetas de impresión masiva: una por elemento de [{ id, nombre, tienda }].
+// La usan Impresión masiva, la cola de etiquetas (campanita) y la estación.
+function imprimirEtiquetasMasivas(etiquetas) {
+  if (!etiquetas.length) return;
   const logoSrc = localStorage.getItem(LOGO_KEY);
-
-  // Build one label per selected item
   const logoHTML = logoSrc
     ? `<img src="${esc(logoSrc)}" style="max-width:80%;max-height:1in;display:block;margin:0 auto">`
     : `<div style="font-family:'Space Mono',monospace;font-size:22pt;font-weight:700;color:#1a2a6c;letter-spacing:-1px;padding:14px 0 4px">Effi<span style="color:#f2a900">commerce</span></div>
        <div style="font-size:9pt;letter-spacing:2px;color:#7a80a0;text-transform:uppercase;margin-bottom:4px">Logística Interna</div>`;
 
-  const labelsHTML = selected.map(row => {
-    const id = row.querySelector('.b-id').textContent.replace('#', '');
-    const nombre = row.querySelector('span:last-child').textContent.toUpperCase();
+  const labelsHTML = etiquetas.map(e => {
+    const id = String(e.id);
+    const nombre = String(e.nombre || '').toUpperCase();
+    const tiendaNombre = String(e.tienda || '').toUpperCase();
     const len = nombre.length;
     const size = len <= 12 ? '34pt' : len <= 20 ? '28pt' : len <= 30 ? '22pt' : len <= 45 ? '17pt' : '13pt';
     return `
@@ -2456,8 +2490,6 @@ function printBulk() {
   }).join('');
 
   document.getElementById('bulk-print-area').innerHTML = labelsHTML;
-
-  closeBulk();
   document.body.classList.add('print-bulk');
   window.print();
   document.body.classList.remove('print-bulk');

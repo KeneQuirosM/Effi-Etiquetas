@@ -63,7 +63,7 @@ export function instalarSimulacion(cliente, { usuarios = {}, tablas = {}, rpc = 
       return { data: filas, error: null, count: filas.length };
     };
     const q = {
-      select: () => q, order: () => q, in: () => q, is: () => q, lt: () => q, lte: () => q, gte: () => q, or: () => q, ilike: () => q,
+      select: () => q, order: () => q, in: () => q, is: () => q, not: () => q, lt: () => q, lte: () => q, gte: () => q, or: () => q, ilike: () => q,
       limit: () => q,
       eq: (c, v) => { estado.filtros.push([c, v]); return q; },
       range: (a, b) => { estado.rango = [a, b]; return q; },
