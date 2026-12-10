@@ -183,7 +183,7 @@ effi-etiquetas/
 │   └── mercado.js            # mercado y alistamiento: cortes, asignaciones, avance, ubicaciones
 ├── public/
 │   ├── index.html/js/css     # generador de etiquetas + panel de coordinador ("/")
-│   ├── panel-salidas.js      # pestaña "Salidas" del panel (salidas por ID y tienda)
+│   ├── panel-salidas.js/css  # pestaña "Salidas" del panel (salidas por ID y tienda; ?v= en index.html)
 │   ├── decoracion.js         # decoración de temporada
 │   ├── navidad.css           # tema Navidad (solo pantalla)
 │   ├── halloween.css         # tema Halloween (solo pantalla)
