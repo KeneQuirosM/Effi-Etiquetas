@@ -2119,11 +2119,18 @@ async function cicloEstacion() {
       estacion.impresas = estacion.impresas.slice(0, 30);
     }
     // Cola de etiquetas (campanita, cola-etiquetas.js): todo lo pendiente
+    // Si la cola falla (p. ej. falta etiquetas_cola.sql), los conteos siguen
+    // imprimiéndose y la estación no se marca con problemas por eso
     if (estacion.activa && window.imprimirColaEnEstacion) {
-      const hechas = await window.imprimirColaEnEstacion(signal);
-      const hora = new Date().toLocaleTimeString('es-CR', { hour: '2-digit', minute: '2-digit' });
-      hechas.forEach(c => estacion.impresas.unshift({ ...c, hora }));
-      estacion.impresas = estacion.impresas.slice(0, 30);
+      try {
+        const hechas = await window.imprimirColaEnEstacion(signal);
+        const hora = new Date().toLocaleTimeString('es-CR', { hour: '2-digit', minute: '2-digit' });
+        hechas.forEach(c => estacion.impresas.unshift({ ...c, hora }));
+        estacion.impresas = estacion.impresas.slice(0, 30);
+      } catch (e) {
+        if (signal.aborted) throw e;
+        console.warn('Cola de etiquetas no disponible en la estación:', e.message);
+      }
     }
     renderEstacion(`Última revisión: ${new Date().toLocaleTimeString('es-CR')}`);
   } catch (e) {

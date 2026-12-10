@@ -209,3 +209,20 @@ test('estación activa: imprime la cola sola en un trabajo y deja los conteos a 
   await expect.poll(() => page.evaluate(() => window.impresiones.length)).toBe(2);
   expect((await page.evaluate(() => window.impresiones))[1].etiquetas).toHaveLength(2);
 });
+
+test('estación: si la cola falla, los conteos se siguen imprimiendo sin marcar error', async ({ page }) => {
+  let entregado = false;
+  await conSesion(page);
+  await capturarImpresiones(page);
+  await prepararPagina(page, { rutas: {
+    'GET /api/conteos?accion=por_imprimir': ({ u }) => u.searchParams.has('despues_de')
+      ? { conteos: entregado ? [] : [{ ...conteo, id: 22 }] } : { ultimo_id: 20, ahora: new Date().toISOString() },
+    'POST /api/conteos?accion=impreso': () => { entregado = true; return { reclamado: true }; },
+    'GET /api/conteos?accion=cola': () => ({ status: 500, body: { error: 'Falta crear la cola de etiquetas' } }),
+  } });
+  await page.goto('/#/panel/impresion');
+  await page.locator('#estacion-btn').click();
+  await expect.poll(() => page.evaluate(() => window.impresiones), { timeout: 10000 })
+    .toEqual([{ modo: 'sencilla', lote: 'LOTE-SINTETICO' }]);
+  await expect(page.locator('#estacion-box')).not.toHaveClass(/error/);
+});
