@@ -27,6 +27,8 @@ let excelGuideColumn = null;
 let excelGuideSet = new Set();
 let excelProductColumn = null;
 let excelGuideProductMap = new Map();
+// guía -> tienda (INVENTARIO), calculada igual que en Mercado y Alistamiento
+let excelGuideStoreMap = new Map();
 
 // PDFs cargados, en el orden en que se procesan: [{ file, numPages }].
 // Se tratan como un solo PDF continuo (el primero, luego el segundo...).
@@ -147,6 +149,29 @@ function buildGuideProductMap(rows, guideColumn, productColumn) {
         if (!gid || map.has(gid)) return;
         const prod = String(r[productColumn] ?? '').trim();
         if (prod) map.set(gid, prod);
+    });
+    return map;
+}
+
+/* ── TIENDA DE CADA GUÍA ─────────────────────────────────
+ * Misma regla que Mercado y Alistamiento (MercadoCore.inventarioDe):
+ * "Proveedor Dropshipping" + " DS" si trae proveedor; si no, "Distribuidor".
+ * Las columnas se buscan por nombre sin importar tildes ni mayúsculas. Si
+ * el Excel no trae ninguna de las dos, los grupos se muestran sin tienda.
+ */
+function buildGuideStoreMap(rows, headers, guideColumn) {
+    const map = new Map();
+    const core = globalThis.MercadoCore;
+    if (!core) return map;
+    const buscar = (nombre) => headers.find(h => core.clave(h) === core.clave(nombre));
+    const colDist = buscar(core.COLUMNAS.distribuidor);
+    const colProv = buscar(core.COLUMNAS.proveedor);
+    if (!colDist && !colProv) return map;
+    rows.forEach(r => {
+        const gid = String(r[guideColumn] ?? '').trim();
+        if (!gid || map.has(gid)) return;
+        const tienda = core.inventarioDe(colDist ? r[colDist] : '', colProv ? r[colProv] : '');
+        if (tienda) map.set(gid, tienda);
     });
     return map;
 }
@@ -273,6 +298,7 @@ function finalizeExcel(column) {
 
     excelProductColumn = detectProductColumn(excelHeaders);
     excelGuideProductMap = buildGuideProductMap(excelRows, column, excelProductColumn);
+    excelGuideStoreMap = buildGuideStoreMap(excelRows, excelHeaders, column);
     const byProductOption = document.querySelector('#sortModeSelect option[value="byProduct"]');
     if (excelProductColumn) {
         byProductOption.disabled = false;
@@ -704,20 +730,24 @@ async function printSelected() {
  * del PDF original — ninguna página se modifica, regenera ni se
  * reescribe su contenido, fuentes o imágenes.
  */
-// Agrupa las guías encontradas por producto: [{ name, guias: [guiaId, ...] }],
-// grupos en orden alfabético y guías de cada grupo en su orden del PDF
-// original. Lo usan el PDF completo agrupado y la impresión por grupo.
+// Agrupa las guías encontradas por producto y tienda:
+// [{ name, tienda, guias: [guiaId, ...] }]. El mismo producto de dos tiendas
+// queda en dos grupos. Grupos en orden alfabético (producto y luego tienda)
+// y guías de cada grupo en su orden del PDF original. Lo usan el PDF
+// completo agrupado y la impresión por grupo.
 function getProductGroups() {
-    const groups = new Map(); // nombre de producto -> [guiaId, ...]
+    const groups = new Map(); // producto + tienda -> { name, tienda, guias }
     [...guidePagesMap.keys()].forEach(gid => {
-        const prod = excelGuideProductMap.get(gid) || 'Sin producto identificado';
-        if (!groups.has(prod)) groups.set(prod, []);
-        groups.get(prod).push(gid);
+        const name = excelGuideProductMap.get(gid) || 'Sin producto identificado';
+        const tienda = excelGuideStoreMap.get(gid) || '';
+        const k = name + '\u0001' + tienda;
+        if (!groups.has(k)) groups.set(k, { name, tienda, guias: [] });
+        groups.get(k).guias.push(gid);
     });
-    groups.forEach(list => list.sort((a, b) => guidePagesMap.get(a)[0] - guidePagesMap.get(b)[0]));
-    return [...groups.keys()]
-        .sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }))
-        .map(name => ({ name, guias: groups.get(name) }));
+    groups.forEach(g => g.guias.sort((a, b) => guidePagesMap.get(a)[0] - guidePagesMap.get(b)[0]));
+    return [...groups.values()].sort((a, b) =>
+        a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }) ||
+        a.tienda.localeCompare(b.tienda, 'es', { sensitivity: 'base' }));
 }
 
 function computePageOrder() {
@@ -760,6 +790,7 @@ function renderProductGroupsSummary() {
             <input type="checkbox" class="grp-chk" data-sel-grupo="${i}" aria-label="Seleccionar ${esc(g.name)}">
             <i class="fas fa-box"></i>
             <span class="product-group-name">${esc(g.name)}</span>
+            ${g.tienda ? `<span class="product-group-store" title="Tienda">${esc(g.tienda)}</span>` : ''}
             <span class="badge-printed" hidden><i class="fas fa-check"></i> Impreso</span>
             <span class="product-group-count">${g.guias.length} ${g.guias.length === 1 ? 'guía' : 'guías'}</span>
             <button type="button" class="print-guide-btn print-group-btn" data-group="${i}"><i class="fas fa-print"></i> Imprimir</button>
@@ -831,7 +862,7 @@ async function printProductGroup(idx) {
     try {
         const blob = await buildOutputPdf(pages);
         window.open(URL.createObjectURL(blob), '_blank');
-        addLog('IMPRESIÓN POR PRODUCTO', `${group.name} · ${group.guias.length} guía(s) · ${pages.length} página(s)`);
+        addLog('IMPRESIÓN POR PRODUCTO', `${group.name}${group.tienda ? ` (${group.tienda})` : ''} · ${group.guias.length} guía(s) · ${pages.length} página(s)`);
         marcarImpresas(group.guias);
     } catch (err) {
         notify(`Error al preparar la impresión: ${err.message}`, 'err');

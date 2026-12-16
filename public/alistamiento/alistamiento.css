@@ -399,6 +399,14 @@ tbody tr:nth-child(even):hover td { background: var(--brand-50); }
 }
 .product-group-row i { color: var(--brand-500); flex-shrink: 0; }
 .product-group-name { flex: 1; min-width: 0; color: var(--neutral-800); font-weight: 500; }
+.product-group-store {
+    flex-shrink: 0; max-width: 40%;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: 12px; font-weight: 600;
+    color: var(--brand-700);
+    background: var(--brand-50); border: 1px solid var(--brand-100);
+    padding: 2px 8px; border-radius: 999px;
+}
 .product-group-count, .print-group-btn { flex-shrink: 0; }
 .product-group-count {
     font-family: var(--mono); font-size: 12px;

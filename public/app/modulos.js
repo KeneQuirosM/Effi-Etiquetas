@@ -143,7 +143,7 @@ const ICONOS = '/shared/iconos.js';
 
 const SCRIPTS_MODULO = {
   alistamiento: [SHEETJS, 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
-    'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js', DOM_UTILS, ICONOS, 'alistamiento.js'],
+    'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js', DOM_UTILS, ICONOS, '/mercado/mercado-core.js', 'alistamiento.js'],
   cierre: [DOM_UTILS, API, CONFIRMAR, DISPOSITIVO, '/shared/cierre-checklist.js', 'cierre.js'],
   conteos: [DOM_UTILS, API, DISPOSITIVO, 'conteos.js'],
   devoluciones: [SHEETJS, DOM_UTILS, ICONOS, CONFIRMAR, API, DISPOSITIVO, 'devoluciones.js'],
