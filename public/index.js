@@ -2595,7 +2595,7 @@ const ROTULO_DEFECTO_4X6 = {
   hoja: '4x6', autoAjuste: true, tamNombre: 40,
   tamSub: 14, tamId: 12, posId: 'sup-der',
   logo: 'inf-izq', tamLogo: 24, logo2: 'inf-der', tamLogo2: 24,
-  borde: 0.4, margen: 2.5
+  borde: 0.4, margen: 2.5, filas: 15
 };
 // [mínimo, máximo, unidad que se muestra junto al deslizador]
 const ROTULO_RANGOS = {
@@ -2639,6 +2639,16 @@ function rotuloLeer(es4x6) {
     return c && typeof c === 'object' ? c : null;
   } catch { return null; }
 }
+
+// Una sola vez: la 4×6 pasó de 10 a 15 nombres por columna; quien tenía el
+// valor anterior sin tocar recibe el nuevo.
+try {
+  if (!localStorage.getItem(STORAGE_KEYS.ROTULO_4X6_FILAS15)) {
+    const c = rotuloLeer(true);
+    if (c && c.filas === 10) localStorage.setItem(STORAGE_KEYS.ROTULO_AJUSTES_4X6, JSON.stringify({ ...c, filas: 15 }));
+    localStorage.setItem(STORAGE_KEYS.ROTULO_4X6_FILAS15, '1');
+  }
+} catch {}
 
 let rotuloCfg = (() => {
   let es4x6 = false;
@@ -2771,7 +2781,7 @@ function rotuloListaTam(c, nombres) {
     const txt = c.mayusculas ? n.toUpperCase() : n;
     ancho = Math.max(ancho, ctx.measureText(txt).width + txt.length * c.espaciado);
   });
-  const px = Math.min((celdaW - 3 * MM_PX) * 100 / ancho, (celdaH - 1 * MM_PX) / Math.max(1, c.interlineado));
+  const px = Math.min((celdaW - 3 * MM_PX) * 100 / ancho, (celdaH - 1.5 * MM_PX) / (1.2 * Math.max(1, c.interlineado)));
   const [min, max] = ROTULO_RANGOS.tamNombre;
   return Math.max(min, Math.min(max, Math.floor(px / PT_PX * 2) / 2));
 }
