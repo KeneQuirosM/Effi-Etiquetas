@@ -54,7 +54,7 @@ test('rótulo 4×6 con muchos nombres pequeños para cortar', async ({ page }) =
   await expect(page.locator('#rotulo-nombre-label')).toHaveText('Nombres (uno por línea)');
   await expect(page.locator('#rotulo-input-sub')).toBeHidden();
   await page.fill('#rotulo-input-name', 'Ana Rodríguez\nLuis\nMaría <b>José</b>\nBodega norte');
-  await expect(page.locator('#rotulo-hoja .rn-celda')).toHaveCount(30);
+  await expect(page.locator('#rotulo-hoja .rn-celda')).toHaveCount(45);
   await expect(page.locator('#rotulo-aviso')).toBeHidden();
   if (process.env.E2E_CAPTURAS) await page.locator('.rotulo-modal').screenshot({ path: 'test-capturas/rotulo-4x6-lista.png' });
 
@@ -62,7 +62,7 @@ test('rótulo 4×6 con muchos nombres pequeños para cortar', async ({ page }) =
   await page.uncheck('[data-rc="repetir"]');
   await page.fill('[data-rc="filas"]', '1');
   await expect(page.locator('#rotulo-aviso')).toContainText('más nombres que espacios');
-  await page.fill('[data-rc="filas"]', '10');
+  await page.fill('[data-rc="filas"]', '15');
 
   const html = await page.evaluate(async () => {
     let blob = null;
@@ -74,6 +74,6 @@ test('rótulo 4×6 con muchos nombres pequeños para cortar', async ({ page }) =
   });
   expect(html).toContain('@page { size: 4in 6in; margin: 0; }');
   expect(html).toContain('María &lt;b&gt;José');
-  expect((html.match(/class="rn-celda"/g) || []).length).toBe(30);
+  expect((html.match(/class="rn-celda"/g) || []).length).toBe(45);
   await sinPeticionesProhibidas(page);
 });

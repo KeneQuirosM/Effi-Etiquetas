@@ -13,6 +13,7 @@ const STORAGE_KEYS = {
   ROTULO_AJUSTES: 'effi_rotulo_ajustes_v1',
   ROTULO_AJUSTES_4X6: 'effi_rotulo_ajustes_4x6_v1',
   ROTULO_FORMATO: 'effi_rotulo_formato_v1',
+  ROTULO_4X6_FILAS15: 'effi_rotulo_4x6_filas15_v1',
   INVENTARIO_CACHE: 'effi_inventario_cache_v1',
   COORD_SESSION: 'effi_coord_session_v1',
   CONTEOS_PREFS: 'effi_conteos_prefs_v1',
