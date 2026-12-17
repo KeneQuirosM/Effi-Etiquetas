@@ -887,6 +887,8 @@ body {
 .rotulo-fila2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
 .rotulo-opc { font-weight: 400; color: var(--muted); text-transform: none; }
 .rotulo-ayuda { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; }
+.rotulo-logo2-subir { display: flex; flex-wrap: wrap; gap: 8px; }
+.rotulo-ayuda[hidden] { display: none; }
 
 .rotulo-rango {
   display: grid;

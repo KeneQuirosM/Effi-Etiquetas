@@ -53,7 +53,7 @@ envolver('rotuloActualizar', () => {
     const vertical = c.orientacion === 'vertical';
     const [a, b] = vertical ? [h.h, h.w] : [h.w, h.h];
     const cm = v => (Math.round(v) / 10).toFixed(1);
-    $('rotulo-hoja-titulo').textContent = `Hoja ${c.hoja === 'a4' ? 'A4' : 'Carta'} ${vertical ? 'vertical' : 'horizontal'}`;
+    $('rotulo-hoja-titulo').textContent = `${h.etiqueta ? h.nombre : 'Hoja ' + (c.hoja === 'a4' ? 'A4' : 'carta')} ${vertical ? 'vertical' : 'horizontal'}`;
     $('rotulo-hoja-medidas').textContent = `${cm(a)} × ${cm(b)} cm`;
   } catch {}
 });

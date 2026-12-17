@@ -8,6 +8,7 @@ import { registrar } from './_bitacora.js';
 const PERMISO_DE_CLAVE = {
   sf_logo:                     'cfg-logos',   // STORAGE_KEYS.LOGO
   effi_rotulo_logo_v1:         'cfg-logos',   // STORAGE_KEYS.ROTULO_LOGO
+  effi_rotulo_logo2_v1:        'cfg-logos',   // STORAGE_KEYS.ROTULO_LOGO2
   mostrar_ubicacion:           'cfg-qr',
   alistamiento_imprimir_grupo: 'cfg-grupo',
   decoracion_tema:             'cfg-decoracion',
@@ -20,6 +21,7 @@ const PERMISO_DE_CLAVE = {
 const NOMBRE_CLAVE = {
   sf_logo: 'el logo de la etiqueta',
   effi_rotulo_logo_v1: 'el logo del rótulo A4',
+  effi_rotulo_logo2_v1: 'el logo 2 del rótulo',
   mostrar_ubicacion: 'QR de ubicación',
   alistamiento_imprimir_grupo: 'Imprimir por grupo (Alistamiento)',
   decoracion_tema: 'Decoración de temporada',
@@ -30,7 +32,7 @@ const NOMBRE_CLAVE = {
 };
 function detalleConfig(clave, valor) {
   const v = String(valor);
-  if (clave === 'sf_logo' || clave === 'effi_rotulo_logo_v1') {
+  if (clave === 'sf_logo' || clave === 'effi_rotulo_logo_v1' || clave === 'effi_rotulo_logo2_v1') {
     return `${v ? 'Cambió' : 'Quitó'} ${NOMBRE_CLAVE[clave]}`;
   }
   if (clave === 'feriados') {
