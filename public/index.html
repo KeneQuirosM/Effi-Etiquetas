@@ -338,10 +338,10 @@
         </div>
         <div class="rotulo-slider-principal">
           <div class="rotulo-slider-cab">
-            <label for="rotulo-tam-nombre">Tamaño del nombre</label>
+            <label for="rotulo-tam-nombre" id="rotulo-tam-label">Tamaño del nombre</label>
             <output data-rc-out="tamNombre" for="rotulo-tam-nombre"></output>
           </div>
-          <input type="range" id="rotulo-tam-nombre" data-rc="tamNombre" min="12" max="400" step="1">
+          <input type="range" id="rotulo-tam-nombre" data-rc="tamNombre" min="6" max="400" step="1">
           <label class="rotulo-check">
             <input type="checkbox" data-rc="autoAjuste"> Ajustar automáticamente al espacio
           </label>
@@ -369,21 +369,44 @@
               </select>
             </div>
           </div>
+          <div class="form-group">
+            <label for="rotulo-modo">Contenido</label>
+            <select id="rotulo-modo" data-rc="modo">
+              <option value="uno">Un rótulo (texto grande)</option>
+              <option value="lista">Muchos nombres pequeños (para cortar)</option>
+            </select>
+          </div>
           <span class="rotulo-ayuda">La etiqueta 4×6 recuerda su propio diseño, aparte del de carta y A4.</span>
+        </fieldset>
+
+        <fieldset class="rotulo-grupo" data-solo-lista hidden>
+          <legend>Muchos nombres</legend>
+          <div class="rotulo-rango">
+            <label for="rotulo-columnas">Columnas</label>
+            <output data-rc-out="columnas" for="rotulo-columnas"></output>
+            <input type="range" id="rotulo-columnas" data-rc="columnas" min="1" max="8" step="1">
+          </div>
+          <div class="rotulo-rango">
+            <label for="rotulo-filas">Filas</label>
+            <output data-rc-out="filas" for="rotulo-filas"></output>
+            <input type="range" id="rotulo-filas" data-rc="filas" min="1" max="40" step="1">
+          </div>
+          <label class="rotulo-check"><input type="checkbox" data-rc="repetir"> Repetir los nombres hasta llenar la hoja</label>
+          <label class="rotulo-check"><input type="checkbox" data-rc="lineasCorte"> Líneas de corte</label>
         </fieldset>
 
         <fieldset class="rotulo-grupo">
           <legend>Texto</legend>
           <div class="form-group">
-            <label for="rotulo-input-name">Nombre (texto grande)</label>
+            <label for="rotulo-input-name" id="rotulo-nombre-label">Nombre (texto grande)</label>
             <textarea id="rotulo-input-name" rows="2" placeholder="Ej: SICOMMER"></textarea>
             <span class="rotulo-ayuda">Enter agrega otra línea.</span>
           </div>
-          <div class="form-group">
+          <div class="form-group" data-solo-uno>
             <label for="rotulo-input-sub">Texto secundario <span class="rotulo-opc">(opcional)</span></label>
             <input type="text" id="rotulo-input-sub" placeholder="Ej: Pasillo 3 · Rack B">
           </div>
-          <div class="form-group">
+          <div class="form-group" data-solo-uno>
             <label for="rotulo-input-id">ID <span class="rotulo-opc">(opcional)</span></label>
             <input type="text" id="rotulo-input-id" placeholder="Ej: 39753">
           </div>
@@ -445,7 +468,7 @@
           </div>
         </fieldset>
 
-        <fieldset class="rotulo-grupo">
+        <fieldset class="rotulo-grupo" data-solo-uno>
           <legend>Texto secundario e ID</legend>
           <div class="rotulo-rango">
             <label for="rotulo-tam-sub">Tamaño del texto secundario</label>
@@ -468,7 +491,7 @@
           </div>
         </fieldset>
 
-        <fieldset class="rotulo-grupo">
+        <fieldset class="rotulo-grupo" data-solo-uno>
           <legend>Logos</legend>
           <div class="form-group">
             <label for="rotulo-logo-pos">Logo 1</label>

@@ -2584,7 +2584,9 @@ const ROTULO_DEFECTO = {
   tamSub: 36, tamId: 20, posId: 'inf-der',
   logo: 'sup-izq', tamLogo: 23,
   logo2: 'oculto', tamLogo2: 23,
-  borde: 1.3, margen: 1.3, colorBorde: '#000000'
+  borde: 1.3, margen: 1.3, colorBorde: '#000000',
+  // modo 'lista': cuadrícula de nombres pequeños para cortar (lapiceros, etc.)
+  modo: 'uno', columnas: 3, filas: 10, repetir: true, lineasCorte: true
 };
 // La etiqueta 4×6 guarda su propio diseño (STORAGE_KEYS.ROTULO_AJUSTES_4X6):
 // cambiar entre Carta/A4 y 4×6 no pisa el de la otra.
@@ -2597,7 +2599,7 @@ const ROTULO_DEFECTO_4X6 = {
 };
 // [mínimo, máximo, unidad que se muestra junto al deslizador]
 const ROTULO_RANGOS = {
-  tamNombre: [12, 400, 'pt'], tamSub: [8, 200, 'pt'], tamId: [8, 120, 'pt'],
+  tamNombre: [6, 400, 'pt'], columnas: [1, 8, ''], filas: [1, 40, ''], tamSub: [8, 200, 'pt'], tamId: [8, 120, 'pt'],
   tamLogo: [8, 80, 'mm'], tamLogo2: [8, 80, 'mm'], borde: [0, 8, 'mm'], margen: [0, 20, 'mm'],
   espaciado: [-5, 30, ''], interlineado: [0.8, 1.6, '']
 };
@@ -2607,9 +2609,10 @@ const ROTULO_OPCIONES = {
   alinH: ['left', 'center', 'right'], alinV: ['flex-start', 'center', 'flex-end'],
   posId: ['inf-der', 'inf-izq', 'sup-der', 'bajo'],
   logo: ['sup-izq', 'sup-centro', 'sup-der', 'inf-izq', 'inf-centro', 'inf-der', 'oculto'],
-  logo2: ['sup-izq', 'sup-centro', 'sup-der', 'inf-izq', 'inf-centro', 'inf-der', 'oculto']
+  logo2: ['sup-izq', 'sup-centro', 'sup-der', 'inf-izq', 'inf-centro', 'inf-der', 'oculto'],
+  modo: ['uno', 'lista']
 };
-const ROTULO_BOOLEANOS = ['autoAjuste', 'mayusculas'];
+const ROTULO_BOOLEANOS = ['autoAjuste', 'mayusculas', 'repetir', 'lineasCorte'];
 const ROTULO_COLORES = ['colorTexto', 'colorBorde'];
 
 const rotuloEs4x6 = c => c && c.hoja === '4x6';
@@ -2678,6 +2681,7 @@ function rotuloTextos() {
 // HTML de la hoja (contenido de .rotulo-hoja / .page). Todo texto pasa por esc().
 // enVista: en la vista previa, un logo 2 sin imagen se muestra como recuadro guía.
 function rotuloMarcado(c, t, enVista = false) {
+  if (c.modo === 'lista') return rotuloMarcadoLista(c, t);
   const { w } = rotuloHojaPx(c);
   const m = c.margen * MM_PX, b = c.borde * MM_PX, pad = (rotuloEs4x6(c) ? 3 : 8) * MM_PX, sep = (rotuloEs4x6(c) ? 2 : 4) * MM_PX;
   const ins = m + b + pad;
@@ -2736,8 +2740,63 @@ ${logoHTML}
 ${idHTML}`;
 }
 
+/* ── Modo "muchos nombres": un nombre por línea, repartidos en una cuadrícula
+ * de columnas × filas con líneas de corte. Todos con el mismo tamaño. */
+function rotuloNombresLista(t) {
+  return String(t.nombre || '').split('\n').map(n => n.trim()).filter(Boolean);
+}
+
+function rotuloListaGeometria(c) {
+  const { w, h } = rotuloHojaPx(c);
+  const m = c.margen * MM_PX, b = c.borde * MM_PX;
+  const ins = m + b;
+  return { ins, celdaW: (w - 2 * ins) / c.columnas, celdaH: (h - 2 * ins) / c.filas };
+}
+
+function rotuloListaCeldas(c, nombres) {
+  const total = c.columnas * c.filas;
+  if (!nombres.length) return Array(total).fill('');
+  return Array.from({ length: total }, (_, i) => c.repetir ? nombres[i % nombres.length] : (nombres[i] || ''));
+}
+
+// Mayor tamaño (pt) con el que el nombre más largo cabe en una línea de su celda
+let rotuloCanvas = null;
+function rotuloListaTam(c, nombres) {
+  const { celdaW, celdaH } = rotuloListaGeometria(c);
+  rotuloCanvas = rotuloCanvas || document.createElement('canvas');
+  const ctx = rotuloCanvas.getContext('2d');
+  ctx.font = `${c.peso} 100px ${ROTULO_FUENTES[c.fuente]}`;
+  let ancho = 1;
+  nombres.forEach(n => {
+    const txt = c.mayusculas ? n.toUpperCase() : n;
+    ancho = Math.max(ancho, ctx.measureText(txt).width + txt.length * c.espaciado);
+  });
+  const px = Math.min((celdaW - 3 * MM_PX) * 100 / ancho, (celdaH - 1 * MM_PX) / Math.max(1, c.interlineado));
+  const [min, max] = ROTULO_RANGOS.tamNombre;
+  return Math.max(min, Math.min(max, Math.floor(px / PT_PX * 2) / 2));
+}
+
+function rotuloMarcadoLista(c, t) {
+  const { ins } = rotuloListaGeometria(c);
+  const m = c.margen * MM_PX, b = c.borde * MM_PX;
+  const celdas = rotuloListaCeldas(c, rotuloNombresLista(t));
+  const corte = c.lineasCorte ? `0.25mm dashed ${c.colorBorde}` : '0';
+  const alin = { left: 'flex-start', center: 'center', right: 'flex-end' }[c.alinH];
+  const base = `font-family:${ROTULO_FUENTES[c.fuente]};color:${c.colorTexto};text-transform:${c.mayusculas ? 'uppercase' : 'none'};font-size:${rotuloTamActual * PT_PX}px;font-weight:${c.peso};letter-spacing:${c.espaciado / 100}em;line-height:${c.interlineado};white-space:nowrap;overflow:hidden;max-width:100%`;
+  const html = celdas.map((n, i) => {
+    const col = i % c.columnas, fila = Math.floor(i / c.columnas);
+    const bordes = `border-right:${col < c.columnas - 1 ? corte : '0'};border-bottom:${fila < c.filas - 1 ? corte : '0'}`;
+    return `<div class="rn-celda" style="box-sizing:border-box;min-width:0;min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:${alin};padding:0 ${1.5 * MM_PX}px;${bordes}"><span style="${base}">${esc(n)}</span></div>`;
+  }).join('');
+  return `
+<div style="position:absolute;inset:${m}px;border:${b}px solid ${c.colorBorde};${b ? '' : 'border:none;'}"></div>
+<div class="rn-lista" style="position:absolute;inset:${ins}px;display:grid;grid-template-columns:repeat(${c.columnas},minmax(0,1fr));grid-template-rows:repeat(${c.filas},minmax(0,1fr))">${html}</div>`;
+}
+
 // ¿El contenido cabe en el área? (medidas de layout, no afectadas por el transform)
 function rotuloCabe(hoja) {
+  const lista = hoja.querySelector('.rn-lista');
+  if (lista) return [...lista.querySelectorAll('.rn-celda span')].every(el => el.scrollWidth <= el.clientWidth + 1 && el.offsetHeight <= el.parentNode.clientHeight + 1);
   const area = hoja.querySelector('.rn-area');
   if (!area) return true;
   if (area.scrollHeight > area.clientHeight + 1) return false;
@@ -2792,11 +2851,23 @@ function rotuloActualizar() {
   caja.style.aspectRatio = `${w} / ${h}`;
   hoja.style.width = w + 'px';
   hoja.style.height = h + 'px';
-  rotuloTamActual = c.tamNombre;
-  hoja.innerHTML = rotuloMarcado(c, { ...t, nombre: t.nombre || 'NOMBRE' }, true);
+  const lista = c.modo === 'lista';
+  const vista = { ...t, nombre: t.nombre || 'NOMBRE' };
+  rotuloTamActual = lista && c.autoAjuste ? rotuloListaTam(c, rotuloNombresLista(vista)) : c.tamNombre;
+  hoja.innerHTML = rotuloMarcado(c, vista, true);
   rotuloEscalar();
-  if (c.autoAjuste) rotuloTamActual = rotuloAjustar(hoja);
-  document.getElementById('rotulo-aviso').hidden = rotuloCabe(hoja);
+  if (c.autoAjuste && !lista) rotuloTamActual = rotuloAjustar(hoja);
+  const sobran = lista && !c.repetir && rotuloNombresLista(t).length > c.columnas * c.filas;
+  const aviso = document.getElementById('rotulo-aviso');
+  aviso.hidden = rotuloCabe(hoja) && !sobran;
+  aviso.textContent = sobran
+    ? `Hay más nombres que espacios (${c.columnas * c.filas}): agrega filas o columnas.`
+    : 'El texto no cabe en la hoja: baja el tamaño o activa el ajuste automático.';
+  document.querySelectorAll('#rotulo-overlay [data-solo-uno]').forEach(el => { el.hidden = lista; });
+  document.querySelectorAll('#rotulo-overlay [data-solo-lista]').forEach(el => { el.hidden = !lista; });
+  document.getElementById('rotulo-nombre-label').textContent = lista ? 'Nombres (uno por línea)' : 'Nombre (texto grande)';
+  document.getElementById('rotulo-input-name').placeholder = lista ? 'Ej: Ana\nLuis\nMaría' : 'Ej: SICOMMER';
+  document.getElementById('rotulo-tam-label').textContent = lista ? 'Tamaño de los nombres' : 'Tamaño del nombre';
   document.getElementById('rotulo-input-name').style.textTransform = c.mayusculas ? 'uppercase' : 'none';
   document.getElementById('rotulo-input-sub').style.textTransform = c.mayusculas ? 'uppercase' : 'none';
   document.getElementById('rotulo-btn-imprimir').textContent =

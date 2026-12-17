@@ -43,3 +43,37 @@ test('rótulo 4×6 con dos logos y diseño propio', async ({ page }) => {
   await expect(page.locator('#rotulo-logo2-pos')).toHaveValue('inf-der');
   await sinPeticionesProhibidas(page);
 });
+
+test('rótulo 4×6 con muchos nombres pequeños para cortar', async ({ page }) => {
+  await prepararPagina(page);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/#/rotulo');
+  await page.waitForFunction(() => typeof openRotulo === 'function');
+  await page.selectOption('#rotulo-hoja-tam', '4x6');
+  await page.selectOption('#rotulo-modo', 'lista');
+  await expect(page.locator('#rotulo-nombre-label')).toHaveText('Nombres (uno por línea)');
+  await expect(page.locator('#rotulo-input-sub')).toBeHidden();
+  await page.fill('#rotulo-input-name', 'Ana Rodríguez\nLuis\nMaría <b>José</b>\nBodega norte');
+  await expect(page.locator('#rotulo-hoja .rn-celda')).toHaveCount(30);
+  await expect(page.locator('#rotulo-aviso')).toBeHidden();
+  if (process.env.E2E_CAPTURAS) await page.locator('.rotulo-modal').screenshot({ path: 'test-capturas/rotulo-4x6-lista.png' });
+
+  // Sin repetir y con más nombres que espacios: aviso
+  await page.uncheck('[data-rc="repetir"]');
+  await page.fill('[data-rc="filas"]', '1');
+  await expect(page.locator('#rotulo-aviso')).toContainText('más nombres que espacios');
+  await page.fill('[data-rc="filas"]', '10');
+
+  const html = await page.evaluate(async () => {
+    let blob = null;
+    const orig = URL.createObjectURL;
+    URL.createObjectURL = b => { blob = b; return orig.call(URL, b); };
+    window.open = () => ({ close() {} });
+    printRotulo();
+    return blob ? await blob.text() : null;
+  });
+  expect(html).toContain('@page { size: 4in 6in; margin: 0; }');
+  expect(html).toContain('María &lt;b&gt;José');
+  expect((html.match(/class="rn-celda"/g) || []).length).toBe(30);
+  await sinPeticionesProhibidas(page);
+});
