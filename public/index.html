@@ -338,10 +338,10 @@
         </div>
         <div class="rotulo-slider-principal">
           <div class="rotulo-slider-cab">
-            <label for="rotulo-tam-nombre">Tamaño del nombre</label>
+            <label for="rotulo-tam-nombre" id="rotulo-tam-label">Tamaño del nombre</label>
             <output data-rc-out="tamNombre" for="rotulo-tam-nombre"></output>
           </div>
-          <input type="range" id="rotulo-tam-nombre" data-rc="tamNombre" min="12" max="400" step="1">
+          <input type="range" id="rotulo-tam-nombre" data-rc="tamNombre" min="6" max="400" step="1">
           <label class="rotulo-check">
             <input type="checkbox" data-rc="autoAjuste"> Ajustar automáticamente al espacio
           </label>
@@ -351,17 +351,62 @@
 
       <div class="rotulo-col-controles">
         <fieldset class="rotulo-grupo">
+          <legend>Formato</legend>
+          <div class="rotulo-fila2">
+            <div class="form-group">
+              <label for="rotulo-hoja-tam">Tamaño</label>
+              <select id="rotulo-hoja-tam" data-rc="hoja">
+                <option value="carta">Hoja carta</option>
+                <option value="a4">Hoja A4</option>
+                <option value="4x6">Etiqueta 4×6</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="rotulo-orient">Orientación</label>
+              <select id="rotulo-orient" data-rc="orientacion">
+                <option value="horizontal">Horizontal</option>
+                <option value="vertical">Vertical</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="rotulo-modo">Contenido</label>
+            <select id="rotulo-modo" data-rc="modo">
+              <option value="uno">Un rótulo (texto grande)</option>
+              <option value="lista">Muchos nombres pequeños (para cortar)</option>
+            </select>
+          </div>
+          <span class="rotulo-ayuda">La etiqueta 4×6 recuerda su propio diseño, aparte del de carta y A4.</span>
+        </fieldset>
+
+        <fieldset class="rotulo-grupo" data-solo-lista hidden>
+          <legend>Muchos nombres</legend>
+          <div class="rotulo-rango">
+            <label for="rotulo-columnas">Columnas</label>
+            <output data-rc-out="columnas" for="rotulo-columnas"></output>
+            <input type="range" id="rotulo-columnas" data-rc="columnas" min="1" max="8" step="1">
+          </div>
+          <div class="rotulo-rango">
+            <label for="rotulo-filas">Filas</label>
+            <output data-rc-out="filas" for="rotulo-filas"></output>
+            <input type="range" id="rotulo-filas" data-rc="filas" min="1" max="40" step="1">
+          </div>
+          <label class="rotulo-check"><input type="checkbox" data-rc="repetir"> Repetir los nombres hasta llenar la hoja</label>
+          <label class="rotulo-check"><input type="checkbox" data-rc="lineasCorte"> Líneas de corte</label>
+        </fieldset>
+
+        <fieldset class="rotulo-grupo">
           <legend>Texto</legend>
           <div class="form-group">
-            <label for="rotulo-input-name">Nombre (texto grande)</label>
+            <label for="rotulo-input-name" id="rotulo-nombre-label">Nombre (texto grande)</label>
             <textarea id="rotulo-input-name" rows="2" placeholder="Ej: SICOMMER"></textarea>
             <span class="rotulo-ayuda">Enter agrega otra línea.</span>
           </div>
-          <div class="form-group">
+          <div class="form-group" data-solo-uno>
             <label for="rotulo-input-sub">Texto secundario <span class="rotulo-opc">(opcional)</span></label>
             <input type="text" id="rotulo-input-sub" placeholder="Ej: Pasillo 3 · Rack B">
           </div>
-          <div class="form-group">
+          <div class="form-group" data-solo-uno>
             <label for="rotulo-input-id">ID <span class="rotulo-opc">(opcional)</span></label>
             <input type="text" id="rotulo-input-id" placeholder="Ej: 39753">
           </div>
@@ -423,8 +468,8 @@
           </div>
         </fieldset>
 
-        <fieldset class="rotulo-grupo">
-          <legend>Texto secundario, ID y logo</legend>
+        <fieldset class="rotulo-grupo" data-solo-uno>
+          <legend>Texto secundario e ID</legend>
           <div class="rotulo-rango">
             <label for="rotulo-tam-sub">Tamaño del texto secundario</label>
             <output data-rc-out="tamSub" for="rotulo-tam-sub"></output>
@@ -435,13 +480,7 @@
             <output data-rc-out="tamId" for="rotulo-tam-id"></output>
             <input type="range" id="rotulo-tam-id" data-rc="tamId" min="8" max="120" step="1">
           </div>
-          <div class="rotulo-rango">
-            <label for="rotulo-tam-logo">Tamaño del logo</label>
-            <output data-rc-out="tamLogo" for="rotulo-tam-logo"></output>
-            <input type="range" id="rotulo-tam-logo" data-rc="tamLogo" min="8" max="80" step="1">
-          </div>
-          <div class="rotulo-fila2">
-            <div class="form-group">
+          <div class="form-group">
               <label for="rotulo-pos-id">Ubicación del ID</label>
               <select id="rotulo-pos-id" data-rc="posId">
                 <option value="inf-der">Abajo a la derecha</option>
@@ -449,37 +488,58 @@
                 <option value="sup-der">Arriba a la derecha</option>
                 <option value="bajo">Debajo del nombre</option>
               </select>
-            </div>
-            <div class="form-group">
-              <label for="rotulo-logo-pos">Logo</label>
-              <select id="rotulo-logo-pos" data-rc="logo">
-                <option value="sup-izq">Arriba a la izquierda</option>
-                <option value="sup-centro">Arriba al centro</option>
-                <option value="sup-der">Arriba a la derecha</option>
-                <option value="oculto">Sin logo</option>
-              </select>
-            </div>
           </div>
         </fieldset>
 
-        <fieldset class="rotulo-grupo">
-          <legend>Hoja y borde</legend>
-          <div class="rotulo-fila2">
-            <div class="form-group">
-              <label for="rotulo-hoja-tam">Tamaño de hoja</label>
-              <select id="rotulo-hoja-tam" data-rc="hoja">
-                <option value="carta">Carta</option>
-                <option value="a4">A4</option>
+        <fieldset class="rotulo-grupo" data-solo-uno>
+          <legend>Logos</legend>
+          <div class="form-group">
+            <label for="rotulo-logo-pos">Logo 1</label>
+            <select id="rotulo-logo-pos" data-rc="logo">
+                <option value="sup-izq">Arriba a la izquierda</option>
+                <option value="sup-centro">Arriba al centro</option>
+                <option value="sup-der">Arriba a la derecha</option>
+                <option value="inf-izq">Abajo a la izquierda</option>
+                <option value="inf-centro">Abajo al centro</option>
+                <option value="inf-der">Abajo a la derecha</option>
+                <option value="oculto">Sin logo 1</option>
               </select>
-            </div>
-            <div class="form-group">
-              <label for="rotulo-orient">Orientación</label>
-              <select id="rotulo-orient" data-rc="orientacion">
-                <option value="horizontal">Horizontal</option>
-                <option value="vertical">Vertical</option>
-              </select>
-            </div>
           </div>
+          <div class="rotulo-rango">
+            <label for="rotulo-tam-logo">Tamaño del logo 1</label>
+            <output data-rc-out="tamLogo" for="rotulo-tam-logo"></output>
+            <input type="range" id="rotulo-tam-logo" data-rc="tamLogo" min="8" max="80" step="1">
+          </div>
+          <div class="form-group">
+            <label for="rotulo-logo2-pos">Logo 2</label>
+            <select id="rotulo-logo2-pos" data-rc="logo2">
+                <option value="sup-izq">Arriba a la izquierda</option>
+                <option value="sup-centro">Arriba al centro</option>
+                <option value="sup-der">Arriba a la derecha</option>
+                <option value="inf-izq">Abajo a la izquierda</option>
+                <option value="inf-centro">Abajo al centro</option>
+                <option value="inf-der">Abajo a la derecha</option>
+                <option value="oculto">Sin logo 2</option>
+              </select>
+          </div>
+          <div class="rotulo-rango">
+            <label for="rotulo-tam-logo2">Tamaño del logo 2</label>
+            <output data-rc-out="tamLogo2" for="rotulo-tam-logo2"></output>
+            <input type="range" id="rotulo-tam-logo2" data-rc="tamLogo2" min="8" max="80" step="1">
+          </div>
+          <div class="rotulo-logo2-subir">
+            <label class="btn-action btn-sm btn-primary" style="cursor:pointer">
+              Subir logo 2
+              <input type="file" id="rotulo-logo2-subir" accept="image/*" style="display:none" onchange="handleRotuloLogo2Upload(this)">
+            </label>
+            <button type="button" class="btn-action btn-sm btn-ghost" onclick="removeRotuloLogo2()">Quitar logo 2</button>
+          </div>
+          <p class="rotulo-ayuda" id="rotulo-logo2-aviso" hidden>Sube el logo 2 (por ejemplo, el de la transportadora): sin imagen no se imprime.</p>
+          <span class="rotulo-ayuda">El logo 1 se cambia en Configuración &gt; Logos.</span>
+        </fieldset>
+
+        <fieldset class="rotulo-grupo">
+          <legend>Borde</legend>
           <div class="rotulo-rango">
             <label for="rotulo-borde">Grosor del borde</label>
             <output data-rc-out="borde" for="rotulo-borde"></output>
@@ -645,6 +705,23 @@
               </div>
             </div>
             <p style="font-size:11px;color:var(--muted);margin-bottom:22px">Logo independiente del rótulo. Si no se sube, usa el mismo que la etiqueta.</p>
+
+            <!-- Logo 2 del rótulo -->
+            <p class="section-label" style="margin-bottom:10px">Logo 2 del rótulo</p>
+            <div style="display:flex;align-items:center;gap:14px;margin-bottom:18px">
+              <div id="rotulo-logo2-preview-box" style="width:90px;height:60px;border:1px dashed var(--border);border-radius:var(--radius-md);display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--bg);flex-shrink:0">
+                <span id="rotulo-logo2-preview-placeholder" style="font-size:11px;color:var(--muted);text-align:center;padding:4px">Sin logo</span>
+                <img id="rotulo-logo2-preview-img" alt="" style="max-width:100%;max-height:100%;display:none;object-fit:contain">
+              </div>
+              <div style="display:flex;flex-direction:column;gap:8px">
+                <label class="btn-action btn-sm btn-primary" style="cursor:pointer">
+                  Subir imagen
+                  <input type="file" id="rotulo-logo2-file-input" accept="image/*" style="display:none" onchange="handleRotuloLogo2Upload(this)">
+                </label>
+                <button class="btn-action btn-sm btn-ghost" onclick="removeRotuloLogo2()">✕ Quitar logo</button>
+              </div>
+            </div>
+            <p style="font-size:11px;color:var(--muted);margin-bottom:22px">Segundo logo del rótulo (por ejemplo, el de la transportadora). Su posición se elige en el rótulo.</p>
           </div>
         </section>
         <section class="cfg-sec" data-permiso="cfg-qr">

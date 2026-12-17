@@ -3,6 +3,7 @@
 const API = '';  // vacío = mismo dominio en Vercel
 const LOGO_KEY = STORAGE_KEYS.LOGO;
 const ROTULO_LOGO_KEY = STORAGE_KEYS.ROTULO_LOGO;
+const ROTULO_LOGO2_KEY = STORAGE_KEYS.ROTULO_LOGO2;
 const CACHE_KEY = STORAGE_KEYS.INVENTARIO_CACHE;      // offline cache
 const SESSION_KEY = STORAGE_KEYS.COORD_SESSION;        // localStorage access token — persiste entre pestañas
 const REFRESH_KEY = 'effi_coord_refresh_v1';        // localStorage refresh token — persiste entre pestañas
@@ -924,6 +925,54 @@ function loadRotuloLogo(config) {
   }
   const saved = localStorage.getItem(ROTULO_LOGO_KEY);
   if (saved) applyRotuloLogo(saved);
+}
+
+/* ── RÓTULO LOGO 2 (p. ej. el de la transportadora) ─── */
+function applyRotuloLogo2(base64) {
+  const img = document.getElementById('rotulo-logo2-preview-img');
+  const ph = document.getElementById('rotulo-logo2-preview-placeholder');
+  if (img && ph) {
+    if (base64) { img.src = base64; img.style.display = 'block'; ph.style.display = 'none'; }
+    else { img.style.display = 'none'; ph.style.display = 'block'; }
+  }
+  updateRotuloPrevLogo();
+}
+
+function handleRotuloLogo2Upload(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async e => {
+    const b64 = e.target.result;
+    try { localStorage.setItem(ROTULO_LOGO2_KEY, b64); }
+    catch { return notify('La imagen es muy pesada: usa una más liviana', 'error'); }
+    let enServidor = false;
+    if (coordToken) {
+      try { await apiPost('/api/config', { clave: ROTULO_LOGO2_KEY, valor: b64 }); enServidor = true; } catch(e) {}
+    }
+    applyRotuloLogo2(b64);
+    notify(enServidor ? 'Logo 2 del rótulo actualizado' : 'Logo 2 guardado en este dispositivo (inicia sesión con permiso de Logos para guardarlo para todos)', enServidor ? 'success' : 'info', enServidor ? undefined : 6000);
+  };
+  reader.readAsDataURL(file);
+  input.value = '';
+}
+
+async function removeRotuloLogo2() {
+  localStorage.removeItem(ROTULO_LOGO2_KEY);
+  if (coordToken) {
+    try { await apiPost('/api/config', { clave: ROTULO_LOGO2_KEY, valor: '' }); } catch(e) {}
+  }
+  applyRotuloLogo2(null);
+  notify('Logo 2 del rótulo eliminado');
+}
+
+function loadRotuloLogo2(config) {
+  if (config && config[ROTULO_LOGO2_KEY]) {
+    localStorage.setItem(ROTULO_LOGO2_KEY, config[ROTULO_LOGO2_KEY]);
+  } else if (config && config[ROTULO_LOGO2_KEY] === '') {
+    localStorage.removeItem(ROTULO_LOGO2_KEY);
+  }
+  applyRotuloLogo2(localStorage.getItem(ROTULO_LOGO2_KEY));
 }
 
 /* ── JSON EXPORT / IMPORT ───────────────────────────── */
@@ -2511,8 +2560,11 @@ function imprimirEtiquetasMasivas(etiquetas) {
  */
 const MM_PX = 96 / 25.4, PT_PX = 96 / 72;
 const ROTULO_HOJAS = {
-  carta: { w: 279.4, h: 215.9, css: 'letter' },
-  a4:    { w: 297,   h: 210,   css: 'A4' }
+  carta: { w: 279.4, h: 215.9, css: 'letter', nombre: 'Carta' },
+  a4:    { w: 297,   h: 210,   css: 'A4', nombre: 'A4' },
+  // Etiqueta térmica: siempre se imprime en una página 4in × 6in (como la
+  // etiqueta del generador); en horizontal el contenido se gira 90° al imprimir.
+  '4x6': { w: 152.4, h: 101.6, css: '4in 6in', nombre: 'Etiqueta 4×6', etiqueta: true }
 };
 const ROTULO_FUENTES = {
   arial:      'Arial, Helvetica, sans-serif',
@@ -2531,12 +2583,24 @@ const ROTULO_DEFECTO = {
   colorTexto: '#000000',
   tamSub: 36, tamId: 20, posId: 'inf-der',
   logo: 'sup-izq', tamLogo: 23,
-  borde: 1.3, margen: 1.3, colorBorde: '#000000'
+  logo2: 'oculto', tamLogo2: 23,
+  borde: 1.3, margen: 1.3, colorBorde: '#000000',
+  // modo 'lista': cuadrícula de nombres pequeños para cortar (lapiceros, etc.)
+  modo: 'uno', columnas: 3, filas: 10, repetir: true, lineasCorte: true
+};
+// La etiqueta 4×6 guarda su propio diseño (STORAGE_KEYS.ROTULO_AJUSTES_4X6):
+// cambiar entre Carta/A4 y 4×6 no pisa el de la otra.
+const ROTULO_DEFECTO_4X6 = {
+  ...ROTULO_DEFECTO,
+  hoja: '4x6', autoAjuste: true, tamNombre: 40,
+  tamSub: 14, tamId: 12, posId: 'sup-der',
+  logo: 'inf-izq', tamLogo: 24, logo2: 'inf-der', tamLogo2: 24,
+  borde: 0.4, margen: 2.5
 };
 // [mínimo, máximo, unidad que se muestra junto al deslizador]
 const ROTULO_RANGOS = {
-  tamNombre: [12, 400, 'pt'], tamSub: [8, 200, 'pt'], tamId: [8, 120, 'pt'],
-  tamLogo: [8, 80, 'mm'], borde: [0, 8, 'mm'], margen: [0, 20, 'mm'],
+  tamNombre: [6, 400, 'pt'], columnas: [1, 8, ''], filas: [1, 40, ''], tamSub: [8, 200, 'pt'], tamId: [8, 120, 'pt'],
+  tamLogo: [8, 80, 'mm'], tamLogo2: [8, 80, 'mm'], borde: [0, 8, 'mm'], margen: [0, 20, 'mm'],
   espaciado: [-5, 30, ''], interlineado: [0.8, 1.6, '']
 };
 const ROTULO_OPCIONES = {
@@ -2544,13 +2608,17 @@ const ROTULO_OPCIONES = {
   fuente: Object.keys(ROTULO_FUENTES), peso: ['400', '700', '900'],
   alinH: ['left', 'center', 'right'], alinV: ['flex-start', 'center', 'flex-end'],
   posId: ['inf-der', 'inf-izq', 'sup-der', 'bajo'],
-  logo: ['sup-izq', 'sup-centro', 'sup-der', 'oculto']
+  logo: ['sup-izq', 'sup-centro', 'sup-der', 'inf-izq', 'inf-centro', 'inf-der', 'oculto'],
+  logo2: ['sup-izq', 'sup-centro', 'sup-der', 'inf-izq', 'inf-centro', 'inf-der', 'oculto'],
+  modo: ['uno', 'lista']
 };
-const ROTULO_BOOLEANOS = ['autoAjuste', 'mayusculas'];
+const ROTULO_BOOLEANOS = ['autoAjuste', 'mayusculas', 'repetir', 'lineasCorte'];
 const ROTULO_COLORES = ['colorTexto', 'colorBorde'];
 
+const rotuloEs4x6 = c => c && c.hoja === '4x6';
+
 function rotuloNormalizar(c) {
-  const r = { ...ROTULO_DEFECTO };
+  const r = { ...(rotuloEs4x6(c) ? ROTULO_DEFECTO_4X6 : ROTULO_DEFECTO) };
   if (!c || typeof c !== 'object') return r;
   for (const [k, [min, max]] of Object.entries(ROTULO_RANGOS)) {
     const n = Number(c[k]);
@@ -2562,14 +2630,38 @@ function rotuloNormalizar(c) {
   return r;
 }
 
+const rotuloClave = c => rotuloEs4x6(c) ? STORAGE_KEYS.ROTULO_AJUSTES_4X6 : STORAGE_KEYS.ROTULO_AJUSTES;
+
+// Diseño guardado de un formato (es4x6) o null si no hay
+function rotuloLeer(es4x6) {
+  try {
+    const c = JSON.parse(localStorage.getItem(es4x6 ? STORAGE_KEYS.ROTULO_AJUSTES_4X6 : STORAGE_KEYS.ROTULO_AJUSTES));
+    return c && typeof c === 'object' ? c : null;
+  } catch { return null; }
+}
+
 let rotuloCfg = (() => {
-  try { return rotuloNormalizar(JSON.parse(localStorage.getItem(STORAGE_KEYS.ROTULO_AJUSTES))); }
-  catch { return rotuloNormalizar(null); }
+  let es4x6 = false;
+  try { es4x6 = localStorage.getItem(STORAGE_KEYS.ROTULO_FORMATO) === '4x6'; } catch {}
+  const c = rotuloLeer(es4x6);
+  return rotuloNormalizar(es4x6 ? { ...c, hoja: '4x6' } : (c && c.hoja !== '4x6' ? c : null));
 })();
 let rotuloTamActual = rotuloCfg.tamNombre;
 
 function rotuloGuardar() {
-  try { localStorage.setItem(STORAGE_KEYS.ROTULO_AJUSTES, JSON.stringify(rotuloCfg)); } catch {}
+  try {
+    localStorage.setItem(rotuloClave(rotuloCfg), JSON.stringify(rotuloCfg));
+    if (rotuloEs4x6(rotuloCfg)) localStorage.setItem(STORAGE_KEYS.ROTULO_FORMATO, '4x6');
+    else localStorage.removeItem(STORAGE_KEYS.ROTULO_FORMATO);
+  } catch {}
+}
+
+// Cambio de formato Carta/A4 <-> 4×6: guarda el diseño actual y carga el del otro
+function rotuloCambiarFormato(hoja) {
+  const a4x6 = hoja === '4x6';
+  const guardado = rotuloLeer(a4x6);
+  const base = a4x6 ? guardado : (guardado && guardado.hoja !== '4x6' ? guardado : null);
+  return rotuloNormalizar({ ...(base || {}), hoja });
 }
 
 function rotuloHojaPx(c) {
@@ -2587,18 +2679,27 @@ function rotuloTextos() {
 }
 
 // HTML de la hoja (contenido de .rotulo-hoja / .page). Todo texto pasa por esc().
-function rotuloMarcado(c, t) {
+// enVista: en la vista previa, un logo 2 sin imagen se muestra como recuadro guía.
+function rotuloMarcado(c, t, enVista = false) {
+  if (c.modo === 'lista') return rotuloMarcadoLista(c, t);
   const { w } = rotuloHojaPx(c);
-  const m = c.margen * MM_PX, b = c.borde * MM_PX, pad = 8 * MM_PX, sep = 4 * MM_PX;
+  const m = c.margen * MM_PX, b = c.borde * MM_PX, pad = (rotuloEs4x6(c) ? 3 : 8) * MM_PX, sep = (rotuloEs4x6(c) ? 2 : 4) * MM_PX;
   const ins = m + b + pad;
   const fuente = ROTULO_FUENTES[c.fuente];
   const transf = c.mayusculas ? 'uppercase' : 'none';
-  const logoH = c.tamLogo * MM_PX;
   const idPx = c.tamId * PT_PX;
   const idEsquina = t.id && c.posId !== 'bajo';
+  const logo2Img = localStorage.getItem(ROTULO_LOGO2_KEY);
+  const logos = [
+    { pos: c.logo, alto: c.tamLogo * MM_PX, img: localStorage.getItem(ROTULO_LOGO_KEY) || localStorage.getItem(LOGO_KEY), n: 1 },
+    { pos: c.logo2, alto: c.tamLogo2 * MM_PX, img: logo2Img, n: 2 }
+  ].filter(l => l.pos !== 'oculto' && (l.n === 1 || l.img || enVista));
 
   let arriba = ins, abajo = ins;
-  if (c.logo !== 'oculto') arriba = Math.max(arriba, ins + logoH + sep);
+  logos.forEach(l => {
+    if (l.pos.startsWith('sup')) arriba = Math.max(arriba, ins + l.alto + sep);
+    else abajo = Math.max(abajo, ins + l.alto + sep);
+  });
   if (idEsquina && c.posId === 'sup-der') arriba = Math.max(arriba, ins + idPx * 1.2 + sep);
   if (idEsquina && c.posId.startsWith('inf')) abajo = Math.max(abajo, ins + idPx * 1.2 + sep);
   if (c.alinV === 'center') arriba = abajo = Math.max(arriba, abajo);
@@ -2606,16 +2707,18 @@ function rotuloMarcado(c, t) {
   const alinItems = { left: 'flex-start', center: 'center', right: 'flex-end' }[c.alinH];
   const base = `font-family:${fuente};color:${c.colorTexto};text-transform:${transf};`;
 
-  let logoHTML = '';
-  if (c.logo !== 'oculto') {
-    const logo = localStorage.getItem(ROTULO_LOGO_KEY) || localStorage.getItem(LOGO_KEY);
-    const x = c.logo === 'sup-izq' ? `left:${ins}px` : c.logo === 'sup-der' ? `right:${ins}px`
+  const logoHTML = logos.map(({ pos, alto: logoH, img: logo, n }) => {
+    const lado = pos.slice(4);
+    const x = lado === 'izq' ? `left:${ins}px` : lado === 'der' ? `right:${ins}px`
       : `left:50%;transform:translateX(-50%)`;
+    const y = pos.startsWith('sup') ? `top:${ins}px` : `bottom:${ins}px`;
     const dentro = logo
       ? `<img src="${esc(logo)}" alt="" style="height:100%;max-width:100%;object-fit:contain;display:block">`
-      : `<span style="font-family:Arial,sans-serif;font-size:${logoH * 0.45}px;font-weight:700;color:#1a2a6c;white-space:nowrap">Effi<span style="color:#f2a900">commerce</span></span>`;
-    logoHTML = `<div class="rn-logo" style="position:absolute;top:${ins}px;${x};height:${logoH}px;max-width:${w * 0.45}px;display:flex;align-items:center">${dentro}</div>`;
-  }
+      : n === 1
+        ? `<span style="font-family:Arial,sans-serif;font-size:${logoH * 0.45}px;font-weight:700;color:#1a2a6c;white-space:nowrap">Effi<span style="color:#f2a900">commerce</span></span>`
+        : `<span style="box-sizing:border-box;height:100%;width:${logoH * 1.6}px;border:2px dashed #98a2b3;color:#667085;font-family:Arial,sans-serif;font-size:${Math.max(10, logoH * 0.18)}px;display:flex;align-items:center;justify-content:center;text-align:center">Logo 2</span>`;
+    return `<div class="rn-logo${n === 2 ? ' rn-logo2' : ''}" style="position:absolute;${y};${x};height:${logoH}px;max-width:${w * 0.45}px;display:flex;align-items:center">${dentro}</div>`;
+  }).join('\n');
 
   const idEstilo = `${base}font-size:${idPx}px;font-weight:700;line-height:1.1;white-space:nowrap`;
   let idHTML = '';
@@ -2637,8 +2740,63 @@ ${logoHTML}
 ${idHTML}`;
 }
 
+/* ── Modo "muchos nombres": un nombre por línea, repartidos en una cuadrícula
+ * de columnas × filas con líneas de corte. Todos con el mismo tamaño. */
+function rotuloNombresLista(t) {
+  return String(t.nombre || '').split('\n').map(n => n.trim()).filter(Boolean);
+}
+
+function rotuloListaGeometria(c) {
+  const { w, h } = rotuloHojaPx(c);
+  const m = c.margen * MM_PX, b = c.borde * MM_PX;
+  const ins = m + b;
+  return { ins, celdaW: (w - 2 * ins) / c.columnas, celdaH: (h - 2 * ins) / c.filas };
+}
+
+function rotuloListaCeldas(c, nombres) {
+  const total = c.columnas * c.filas;
+  if (!nombres.length) return Array(total).fill('');
+  return Array.from({ length: total }, (_, i) => c.repetir ? nombres[i % nombres.length] : (nombres[i] || ''));
+}
+
+// Mayor tamaño (pt) con el que el nombre más largo cabe en una línea de su celda
+let rotuloCanvas = null;
+function rotuloListaTam(c, nombres) {
+  const { celdaW, celdaH } = rotuloListaGeometria(c);
+  rotuloCanvas = rotuloCanvas || document.createElement('canvas');
+  const ctx = rotuloCanvas.getContext('2d');
+  ctx.font = `${c.peso} 100px ${ROTULO_FUENTES[c.fuente]}`;
+  let ancho = 1;
+  nombres.forEach(n => {
+    const txt = c.mayusculas ? n.toUpperCase() : n;
+    ancho = Math.max(ancho, ctx.measureText(txt).width + txt.length * c.espaciado);
+  });
+  const px = Math.min((celdaW - 3 * MM_PX) * 100 / ancho, (celdaH - 1 * MM_PX) / Math.max(1, c.interlineado));
+  const [min, max] = ROTULO_RANGOS.tamNombre;
+  return Math.max(min, Math.min(max, Math.floor(px / PT_PX * 2) / 2));
+}
+
+function rotuloMarcadoLista(c, t) {
+  const { ins } = rotuloListaGeometria(c);
+  const m = c.margen * MM_PX, b = c.borde * MM_PX;
+  const celdas = rotuloListaCeldas(c, rotuloNombresLista(t));
+  const corte = c.lineasCorte ? `0.25mm dashed ${c.colorBorde}` : '0';
+  const alin = { left: 'flex-start', center: 'center', right: 'flex-end' }[c.alinH];
+  const base = `font-family:${ROTULO_FUENTES[c.fuente]};color:${c.colorTexto};text-transform:${c.mayusculas ? 'uppercase' : 'none'};font-size:${rotuloTamActual * PT_PX}px;font-weight:${c.peso};letter-spacing:${c.espaciado / 100}em;line-height:${c.interlineado};white-space:nowrap;overflow:hidden;max-width:100%`;
+  const html = celdas.map((n, i) => {
+    const col = i % c.columnas, fila = Math.floor(i / c.columnas);
+    const bordes = `border-right:${col < c.columnas - 1 ? corte : '0'};border-bottom:${fila < c.filas - 1 ? corte : '0'}`;
+    return `<div class="rn-celda" style="box-sizing:border-box;min-width:0;min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:${alin};padding:0 ${1.5 * MM_PX}px;${bordes}"><span style="${base}">${esc(n)}</span></div>`;
+  }).join('');
+  return `
+<div style="position:absolute;inset:${m}px;border:${b}px solid ${c.colorBorde};${b ? '' : 'border:none;'}"></div>
+<div class="rn-lista" style="position:absolute;inset:${ins}px;display:grid;grid-template-columns:repeat(${c.columnas},minmax(0,1fr));grid-template-rows:repeat(${c.filas},minmax(0,1fr))">${html}</div>`;
+}
+
 // ¿El contenido cabe en el área? (medidas de layout, no afectadas por el transform)
 function rotuloCabe(hoja) {
+  const lista = hoja.querySelector('.rn-lista');
+  if (lista) return [...lista.querySelectorAll('.rn-celda span')].every(el => el.scrollWidth <= el.clientWidth + 1 && el.offsetHeight <= el.parentNode.clientHeight + 1);
   const area = hoja.querySelector('.rn-area');
   if (!area) return true;
   if (area.scrollHeight > area.clientHeight + 1) return false;
@@ -2693,15 +2851,29 @@ function rotuloActualizar() {
   caja.style.aspectRatio = `${w} / ${h}`;
   hoja.style.width = w + 'px';
   hoja.style.height = h + 'px';
-  rotuloTamActual = c.tamNombre;
-  hoja.innerHTML = rotuloMarcado(c, { ...t, nombre: t.nombre || 'NOMBRE' });
+  const lista = c.modo === 'lista';
+  const vista = { ...t, nombre: t.nombre || 'NOMBRE' };
+  rotuloTamActual = lista && c.autoAjuste ? rotuloListaTam(c, rotuloNombresLista(vista)) : c.tamNombre;
+  hoja.innerHTML = rotuloMarcado(c, vista, true);
   rotuloEscalar();
-  if (c.autoAjuste) rotuloTamActual = rotuloAjustar(hoja);
-  document.getElementById('rotulo-aviso').hidden = rotuloCabe(hoja);
+  if (c.autoAjuste && !lista) rotuloTamActual = rotuloAjustar(hoja);
+  const sobran = lista && !c.repetir && rotuloNombresLista(t).length > c.columnas * c.filas;
+  const aviso = document.getElementById('rotulo-aviso');
+  aviso.hidden = rotuloCabe(hoja) && !sobran;
+  aviso.textContent = sobran
+    ? `Hay más nombres que espacios (${c.columnas * c.filas}): agrega filas o columnas.`
+    : 'El texto no cabe en la hoja: baja el tamaño o activa el ajuste automático.';
+  document.querySelectorAll('#rotulo-overlay [data-solo-uno]').forEach(el => { el.hidden = lista; });
+  document.querySelectorAll('#rotulo-overlay [data-solo-lista]').forEach(el => { el.hidden = !lista; });
+  document.getElementById('rotulo-nombre-label').textContent = lista ? 'Nombres (uno por línea)' : 'Nombre (texto grande)';
+  document.getElementById('rotulo-input-name').placeholder = lista ? 'Ej: Ana\nLuis\nMaría' : 'Ej: SICOMMER';
+  document.getElementById('rotulo-tam-label').textContent = lista ? 'Tamaño de los nombres' : 'Tamaño del nombre';
   document.getElementById('rotulo-input-name').style.textTransform = c.mayusculas ? 'uppercase' : 'none';
   document.getElementById('rotulo-input-sub').style.textTransform = c.mayusculas ? 'uppercase' : 'none';
   document.getElementById('rotulo-btn-imprimir').textContent =
-    `Imprimir ${c.hoja === 'a4' ? 'A4' : 'Carta'}`;
+    `Imprimir ${c.hoja === 'a4' ? 'A4' : c.hoja === '4x6' ? '4×6' : 'Carta'}`;
+  const sinLogo2 = document.getElementById('rotulo-logo2-aviso');
+  if (sinLogo2) sinLogo2.hidden = c.logo2 === 'oculto' || !!localStorage.getItem(ROTULO_LOGO2_KEY);
   rotuloSincronizarControles();
 }
 
@@ -2716,6 +2888,12 @@ function rotuloActualizar() {
       if (ROTULO_RANGOS[k]) v = parseFloat(v);
       // Mover el deslizador del nombre apaga el ajuste automático
       if (k === 'tamNombre') rotuloCfg.autoAjuste = false;
+      if (k === 'hoja' && (v === '4x6') !== rotuloEs4x6(rotuloCfg)) {
+        rotuloCfg = rotuloCambiarFormato(v);
+        rotuloGuardar();
+        rotuloActualizar();
+        return;
+      }
       rotuloCfg = rotuloNormalizar({ ...rotuloCfg, [k]: v });
       rotuloGuardar();
     } else if (!el.id?.startsWith('rotulo-input-')) return;
@@ -2740,7 +2918,7 @@ function closeRotulo() {
 }
 
 function restablecerRotulo() {
-  rotuloCfg = rotuloNormalizar(null);
+  rotuloCfg = rotuloNormalizar(rotuloEs4x6(rotuloCfg) ? { hoja: '4x6' } : null);
   rotuloGuardar();
   rotuloActualizar();
   notify('Diseño del rótulo restablecido', 'info');
@@ -2758,6 +2936,14 @@ function printRotulo() {
   const c = rotuloCfg;
   const { w, h } = rotuloHojaPx(c);
   const orient = c.orientacion === 'vertical' ? 'portrait' : 'landscape';
+  const etiqueta = ROTULO_HOJAS[c.hoja].etiqueta;
+  // 4×6: la página es siempre 4in × 6in (vertical, como la carga la impresora
+  // térmica); en horizontal la hoja se gira 90° dentro de ella.
+  const girar = etiqueta && c.orientacion !== 'vertical';
+  const pagina = etiqueta ? `${ROTULO_HOJAS[c.hoja].css}` : `${ROTULO_HOJAS[c.hoja].css} ${orient}`;
+  const [pw, ph] = girar ? [h, w] : [w, h];
+  const giro = girar ? `.page .giro { position:absolute; top:0; left:0; width:${w}px; height:${h}px; transform-origin:0 0; transform:translateX(${h}px) rotate(90deg); }` : '';
+  const contenido = girar ? `<div class="giro">${rotuloMarcado(c, t)}</div>` : rotuloMarcado(c, t);
 
   const html = `<!DOCTYPE html>
 <html>
@@ -2766,13 +2952,13 @@ function printRotulo() {
 <title>Rotulo</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; }
-  @page { size: ${ROTULO_HOJAS[c.hoja].css} ${orient}; margin: 0; }
+  @page { size: ${pagina}; margin: 0; }
   html, body { background:white; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
-  .page { width:${w}px; height:${h}px; position:relative; overflow:hidden; background:white; }
+  .page { width:${pw}px; height:${ph}px; position:relative; overflow:hidden; background:white; }${giro ? '\n  ' + giro : ''}
 </style>
 </head>
 <body>
-<div class="page">${rotuloMarcado(c, t)}</div>
+<div class="page">${contenido}</div>
 <script>
 window.onload = function() {
   window.print();
@@ -2785,7 +2971,7 @@ window.onload = function() {
   closeRotulo();
   const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
   const blobUrl = URL.createObjectURL(blob);
-  window.open(blobUrl, '_blank', `width=${w},height=${h}`);
+  window.open(blobUrl, '_blank', `width=${pw},height=${ph}`);
   setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
 }
 
@@ -3758,6 +3944,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const config = await configPromise;
   loadLogo(config);
   loadRotuloLogo(config);
+  loadRotuloLogo2(config);
   loadUbicacionToggle(config);
   loadGroupPrintToggle(config);
   loadNavButtonToggles(config);
