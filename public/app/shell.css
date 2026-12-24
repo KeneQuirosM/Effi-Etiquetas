@@ -551,7 +551,7 @@ body.app:is([data-ruta="manifiestos"], [data-ruta="almacen"], [data-ruta="trazab
 .vista[data-vista="panel"] .coord-tabs { margin: 0 0 20px; padding: 0; }
 .coord-grupo { display: flex; }
 .coord-grupo:not(:has(.tab-btn:not(.rol-oculto))) { display: none; }
-.coord-grupo-tit { margin: 0; font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: .2px; color: var(--ds-on-surface-variant); white-space: nowrap; }
+.coord-grupo-tit { margin: 0; font-size: 12px; line-height: 16px; font-weight: 700; color: var(--ds-on-surface); white-space: nowrap; }
 .vista[data-vista="panel"] .tab-content > .section-label:first-child { font-size: 16px; line-height: 22px; margin-top: 0; }
 @media screen and (min-width: 1280px) {
   body.coord-activo .vista[data-vista="panel"] #coord-panel {
@@ -559,11 +559,14 @@ body.app:is([data-ruta="manifiestos"], [data-ruta="almacen"], [data-ruta="trazab
   }
   .vista[data-vista="panel"] .coord-tabs {
     grid-column: 1; grid-row: 1; position: sticky; top: 80px; max-height: calc(100vh - 104px);
-    margin: 0; flex-direction: column; gap: 16px; overflow: hidden auto; border-bottom: 0; scrollbar-width: thin;
+    margin: 0; flex-direction: column; gap: 12px; overflow: hidden auto; border-bottom: 0; scrollbar-width: thin;
   }
   .vista[data-vista="panel"] .tab-content { grid-column: 2; min-width: 0; }
+  /* Título y botones no se confunden: línea, negrita y botones con sangría */
   .coord-grupo { flex-direction: column; gap: 2px; }
-  .coord-grupo-tit { padding: 0 12px 4px; }
+  .coord-grupo:has(.coord-grupo-tit) { padding-top: 12px; border-top: 1px solid var(--ds-outline-variant); }
+  .coord-grupo-tit { padding: 0 12px 6px; }
+  .vista[data-vista="panel"] .coord-grupo-tit ~ .tab-btn { margin-left: 12px; }
   .vista[data-vista="panel"] .tab-btn { min-height: 36px; text-align: left; border-radius: var(--radius-md); }
   .vista[data-vista="panel"] .tab-btn:focus-visible { outline-offset: -2px; }
   .vista[data-vista="panel"] .tab-btn.active { background: var(--ds-secondary-container); color: var(--ds-on-secondary-container); }
@@ -572,7 +575,7 @@ body.app:is([data-ruta="manifiestos"], [data-ruta="almacen"], [data-ruta="trazab
 @media screen and (min-width: 768px) and (max-width: 1279px) {
   .vista[data-vista="panel"] .coord-tabs { flex-wrap: wrap; gap: 0 24px; overflow: visible; padding-bottom: 8px; }
   .coord-grupo { align-items: center; flex-wrap: wrap; }
-  .coord-grupo-tit { margin-right: 4px; }
+  .coord-grupo-tit { margin-right: 6px; padding-right: 12px; border-right: 1px solid var(--ds-outline-variant); }
   .vista[data-vista="panel"] .tab-btn { min-height: 40px; padding: 0 10px; border-radius: var(--radius-md); }
   .vista[data-vista="panel"] .tab-btn.active { background: var(--ds-secondary-container); color: var(--ds-on-secondary-container); }
   .vista[data-vista="panel"] .tab-btn.active::after { display: none; }

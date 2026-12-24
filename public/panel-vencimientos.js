@@ -118,13 +118,15 @@ function renderVencimientos() {
     const u = de.reduce((s, l) => s + l.unidades, 0);
     const on = vcTramo === t.id;
     return `<button type="button" class="sg-metrica sg-t-${t.id}${on ? ' activo' : ''}${de.length ? '' : ' cero'}" data-tramo="${t.id}" aria-pressed="${on}" onclick="vcFiltrarTramo('${t.id}')">
-      <strong>${vcNum(de.length)}</strong><span>${t.nombre}</span><small>${vcNum(u)} unidades</small></button>`;
+      <strong>${vcNum(de.length)}</strong><span>${t.nombre}</span><small>${vcNum(u)} ${u === 1 ? 'unidad' : 'unidades'}</small></button>`;
   }).join('');
 
   const visibles = vcTramo ? base.filter(l => l.tramo === vcTramo) : base;
   const lista = document.getElementById('vc-lista');
   if (!visibles.length) {
-    lista.innerHTML = `<p class="sg-vacio">${vcDatos.lotes.length ? 'Nada coincide con esos filtros.' : 'No hay productos contados que venzan en los próximos 90 días.'}</p>`;
+    lista.innerHTML = `<div class="vc-grupo">${vcDatos.lotes.length
+      ? estadoVacio({ icono: 'busqueda', titulo: 'Nada coincide', texto: 'Cambia el plazo, la tienda o la búsqueda.' })
+      : estadoVacio({ icono: 'lista', titulo: 'Nada por vencer', texto: 'No hay productos contados que venzan en los próximos 90 días.' })}</div>`;
     return;
   }
   const grupos = new Map();
@@ -133,14 +135,15 @@ function renderVencimientos() {
     <section class="vc-grupo">
       <h3>${esc(ls[0].tienda)} <small>${vcNum(ls.length)} ${ls.length === 1 ? 'lote' : 'lotes'}</small></h3>
       <table class="vc-tabla">
-        <thead><tr><th>Producto</th><th>Lote</th><th>Vencimiento</th><th class="vc-num">Unidades contadas</th><th>Último conteo</th></tr></thead>
+        <thead><tr><th>Producto</th><th>Lote</th><th>Vence</th><th>Plazo</th><th class="vc-num">Contadas</th><th class="vc-num">Último conteo</th></tr></thead>
         <tbody>${ls.map(l => `
           <tr>
-            <td class="vc-prod"><b>${esc(l.codigo)}</b> ${esc(l.producto)}</td>
+            <td class="vc-prod"><b>${esc(l.producto || `ID ${l.codigo}`)}</b><small>ID ${esc(l.codigo)}</small></td>
             <td data-et="Lote">${esc(l.lote || 'Sin lote')}</td>
-            <td class="vc-vence" data-et="Vence">${esc(fmtFechaDMY(l.vencimiento))} <span class="sg-pill sg-t-${l.tramo}">${vcFaltan(l.dias)}</span></td>
+            <td data-et="Vence">${esc(fmtFechaDMY(l.vencimiento))}</td>
+            <td class="vc-plazo"><span class="sg-pill sg-t-${l.tramo}">${vcFaltan(l.dias)}</span></td>
             <td class="vc-num" data-et="Contadas">${vcNum(l.unidades)}${l.conteos > 1 ? ` <small>(${l.conteos} conteos)</small>` : ''}</td>
-            <td data-et="Último conteo">${esc(fmtFechaDMY(l.contado))}</td>
+            <td class="vc-num" data-et="Último conteo">${esc(fmtFechaDMY(l.contado))}</td>
           </tr>`).join('')}</tbody>
       </table>
     </section>`).join('');
