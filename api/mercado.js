@@ -68,8 +68,8 @@ const iguales = (a, b) => Math.abs(a - b) < 1e-6;
 // Peticiones públicas: límite por IP (una bodega con varios equipos sale
 // con la misma IP y "Por persona" refresca cada 20 s) y dispositivo
 // vinculado si está activado. Si no se puede seguir, ya respondió.
-async function accesoPublico(req, res, max) {
-  if (!rateLimit(req, res, { max, windowMs: 60000 })) return false;
+async function accesoPublico(req, res, max, clave) {
+  if (!rateLimit(req, res, { max, windowMs: 60000, clave: `mercado-${clave}` })) return false;
   return exigirDispositivo(req, res);
 }
 
@@ -196,7 +196,7 @@ export default async function handler(req, res) {
 
     // ════ LECTURAS ════
     if (req.method === 'GET') {
-      if (!(await accesoPublico(req, res, 600))) return;
+      if (!(await accesoPublico(req, res, 600, 'leer'))) return;
 
       if (accion === 'inicio') {
         const [config, inventarios, ubic, cargas] = await Promise.all([
@@ -258,7 +258,7 @@ export default async function handler(req, res) {
 
     // ════ GUÍAS QUE YA SALIERON EN OTRO CORTE (al subir un Excel) ════
     if (req.method === 'POST' && accion === 'guias_repetidas') {
-      if (!(await accesoPublico(req, res, 60))) return;
+      if (!(await accesoPublico(req, res, 60, 'repetidas'))) return;
       const guias = [...new Set((Array.isArray(req.body?.guias) ? req.body.guias : []).map(g => txt(g, 60)).filter(Boolean))];
       if (guias.length > MAX_LINEAS) return res.status(400).json({ error: 'Demasiadas guías' });
       const encontradas = [];
@@ -288,7 +288,7 @@ export default async function handler(req, res) {
 
     // ════ MARCAR ALISTADO (público, con nombre) ════
     if (req.method === 'POST' && accion === 'alistar') {
-      if (!(await accesoPublico(req, res, 600))) return;
+      if (!(await accesoPublico(req, res, 600, 'alistar'))) return;
       const { id, linea, alistado } = req.body || {};
       const quien = personaDeLista(await leerPersonas(), req.body?.quien);
       if (!quien) return res.status(400).json({ error: 'Escoge tu nombre antes de marcar', codigo: 'falta_nombre' });
@@ -312,7 +312,7 @@ export default async function handler(req, res) {
 
     // ════ GUARDAR CORTE Y ASIGNAR (público, con nombre) ════
     if (req.method === 'POST' && (accion === 'corte' || accion === 'asignar')) {
-      if (!(await accesoPublico(req, res, 60))) return;
+      if (!(await accesoPublico(req, res, 60, accion))) return;
     }
 
     if (req.method === 'POST' && accion === 'corte') {

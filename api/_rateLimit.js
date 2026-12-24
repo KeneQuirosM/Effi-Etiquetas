@@ -1,5 +1,9 @@
 /**
- * Rate limiting básico en memoria, por IP.
+ * Rate limiting básico en memoria, por IP y por acción ("clave").
+ * Toda la bodega sale por la misma IP: si el contador fuera uno solo, las
+ * acciones frecuentes (marcar alistado, tope 600) gastarían el cupo de las de
+ * tope bajo (guardar un corte, 60) y estas darían 429 sin que nadie abusara.
+ * Cada acción con su propio tope debe pasar su propia clave.
  * Limitación conocida: el estado vive en la memoria de cada instancia
  * serverless — se reinicia en cada cold start y no se comparte entre
  * instancias concurrentes. Es una primera barrera contra fuerza bruta;
@@ -13,8 +17,8 @@ function sweep(windowMs) {
   const now = Date.now();
   if (now - lastSweep < windowMs) return;
   lastSweep = now;
-  for (const [ip, bucket] of buckets) {
-    if (now - bucket.start > windowMs) buckets.delete(ip);
+  for (const [id, bucket] of buckets) {
+    if (now - bucket.start > windowMs) buckets.delete(id);
   }
 }
 
@@ -29,14 +33,14 @@ function getIp(req) {
  * ya envía la respuesta 429 y devuelve false (el caller debe hacer
  * `return` de inmediato sin escribir nada más en `res`).
  */
-export function rateLimit(req, res, { max = 10, windowMs = 60000 } = {}) {
+export function rateLimit(req, res, { max = 10, windowMs = 60000, clave = 'general' } = {}) {
   sweep(windowMs);
-  const ip = getIp(req);
+  const id = `${clave}|${getIp(req)}`;
   const now = Date.now();
-  const bucket = buckets.get(ip);
+  const bucket = buckets.get(id);
 
   if (!bucket || now - bucket.start > windowMs) {
-    buckets.set(ip, { count: 1, start: now });
+    buckets.set(id, { count: 1, start: now });
     return true;
   }
 

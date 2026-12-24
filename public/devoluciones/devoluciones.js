@@ -134,11 +134,21 @@ const apiRequestJSON = entorno.apiRequestJSON || globalThis.apiRequestJSON;
 
     function saveMarks(){ localStorage.setItem(STORAGE_KEYS.DEV_MARKS, JSON.stringify([...devolutionSet])); }
     function loadMarks(){
-        try{ const s=localStorage.getItem(STORAGE_KEYS.DEV_MARKS); if(s){ devolutionSet.clear(); JSON.parse(s).forEach(m=>devolutionSet.add(m)); } }catch(e){}
+        try{ const s=localStorage.getItem(STORAGE_KEYS.DEV_MARKS); if(s){ devolutionSet.clear(); JSON.parse(s).forEach(m=>{ const g=normGuia(m); if(g) devolutionSet.add(g); }); } }catch(e){}
     }
 
+    // Guías del archivo cargado que están marcadas. Las marcas de otros archivos
+    // se conservan (por si se vuelve a abrir uno), pero no cuentan ni se exportan.
+    function marcadasEnBase(){
+        const out=[];
+        for(const g of porGuia.keys()) if(g&&devolutionSet.has(g)) out.push(g);
+        return out;
+    }
+
+    // Todo se cuenta en guías únicas: una guía con varios artículos ocupa varias
+    // filas del Excel, pero se marca (y se devuelve) una sola vez.
     function updateStats(){
-        const total=originalRowsData.length, dev=devolutionSet.size, pend=total-dev;
+        const total=porGuia.size-(porGuia.has('')?1:0), dev=marcadasEnBase().length, pend=total-dev;
         const pct=total>0?Math.floor(dev/total*100):0;
         totalCountSpan.innerText=total;
         devueltasCountSpan.innerText=dev;
@@ -155,8 +165,8 @@ const apiRequestJSON = entorno.apiRequestJSON || globalThis.apiRequestJSON;
         }
         const pl=document.getElementById('progressLeft');
         const pr=document.getElementById('progressRight');
-        if(pl) pl.innerText=`${dev} devueltas`;
-        if(pr) pr.innerText=`de ${total} totales`;
+        if(pl) pl.innerText=`${dev} guías devueltas`;
+        if(pr) pr.innerText=`de ${total} en el archivo`;
         actualizarContador();
     }
 
@@ -193,7 +203,7 @@ const apiRequestJSON = entorno.apiRequestJSON || globalThis.apiRequestJSON;
     function indexarFilas(){
         porGuia=new Map();
         filasInfo=originalRowsData.map((row,idx)=>{
-            const guia=row['Guía transportadora']!==undefined?String(row['Guía transportadora']):'';
+            const guia=normGuia(row['Guía transportadora']);
             const texto=headers.map(h=>String(row[h]??'')).join(' ').toLowerCase();
             const info={row,idx,guia,texto};
             const lista=porGuia.get(guia);
@@ -359,7 +369,7 @@ const apiRequestJSON = entorno.apiRequestJSON || globalThis.apiRequestJSON;
     }
 
     function marcarGuia(raw){
-        const guia=String(raw).trim();
+        const guia=normGuia(raw);
         if(!guia){ notify('Ingresa un número de guía','err'); guiaInput.focus(); return 'vacio'; }
         const r=filaDeGuia(guia);
         if(!r){ sonar('error'); destello('error'); notify(`Guía ${guia} no encontrada`,'err'); guiaInput.value=''; guiaInput.focus(); return 'error'; }
@@ -403,7 +413,8 @@ const apiRequestJSON = entorno.apiRequestJSON || globalThis.apiRequestJSON;
                     marcaOrden.clear(); seqMarca=0;
                     loadMarks(); initTable();
                     lastScanCard.style.display='none'; updateStats();
-                    notify(`${originalRowsData.length} registros cargados`,'ok');
+                    const previas=marcadasEnBase().length;
+                    notify(`${originalRowsData.length} registros cargados`+(previas?` · ${previas} guía${previas===1?'':'s'} ya marcada${previas===1?'':'s'}`:''),'ok');
                 }catch(err){
                     notify(`Archivo corrupto o formato inválido: ${err.message}`,'err');
                 }
@@ -452,27 +463,18 @@ const apiRequestJSON = entorno.apiRequestJSON || globalThis.apiRequestJSON;
     }
 
     function marcarListaGuias(guias,nombre){
-        // Mapa guía normalizada -> guía tal como está en la base, para que la
-        // marca use exactamente la misma clave que el resto del módulo.
-        const baseMap=new Map(), rowByGuia=new Map();
-        originalRowsData.forEach(r=>{
-            const orig=String(r['Guía transportadora']??'');
-            const n=normGuia(orig);
-            if(n&&!baseMap.has(n)){ baseMap.set(n,orig); rowByGuia.set(orig,r); }
-        });
         const unicas=[...new Set(guias)];
         const nuevas=[], noEncontradas=[]; let yaMarcadas=0;
         unicas.forEach(g=>{
-            const orig=baseMap.get(g);
-            if(orig===undefined){ noEncontradas.push(g); return; }
-            if(devolutionSet.has(orig)){ yaMarcadas++; return; }
-            devolutionSet.add(orig); nuevas.push(orig);
+            if(!porGuia.has(g)){ noEncontradas.push(g); return; }
+            if(devolutionSet.has(g)){ yaMarcadas++; return; }
+            devolutionSet.add(g); nuevas.push(g);
         });
 
         // Log en lote: un solo render/guardado en vez de uno por guía.
         const ts=new Date().toLocaleString('es-CR');
         nuevas.forEach(g=>{
-            const r=rowByGuia.get(g);
+            const r=filaDeGuia(g);
             auditLog.unshift({ts,guia:g,dist:r?.['Distribuidor']||'',prov:r?.['Proveedor Dropshipping']||'',
                 cliente:r?.['Destinatario']||'Desconocido',prod:'',action:'MARCADA (lista Excel)'});
         });
@@ -518,21 +520,24 @@ const apiRequestJSON = entorno.apiRequestJSON || globalThis.apiRequestJSON;
 
     async function exportDevueltas(){
         if(!workbookOriginal){ notify('Primero carga un archivo','err'); return; }
-        if(!devolutionSet.size){ notify('No hay guías marcadas','err'); return; }
-        if(!(await confirmar({ titulo:'Exportar devueltas', mensaje:`¿Exportar ${devolutionSet.size} filas marcadas?`, aceptar:'Exportar' }))) return;
+        const guias=marcadasEnBase(), marcadas=new Set(guias);
+        if(!guias.length){ notify('No hay guías marcadas en este archivo','err'); return; }
+        const texto=n=>`${n} guía${n===1?'':'s'} marcada${n===1?'':'s'}`;
+        if(!(await confirmar({ titulo:'Exportar devueltas', mensaje:`¿Exportar ${texto(guias.length)}?`, aceptar:'Exportar' }))) return;
         const rows=XLSX.utils.sheet_to_json(worksheetOriginal,{header:1,defval:""});
         if(!rows.length) return;
         const hrow=rows[0];
         const gIdx=hrow.findIndex(h=>String(h).trim()==='Guía transportadora');
         if(gIdx<0){ notify("No se encontró la columna 'Guía transportadora' en el archivo", 'error'); return; }
-        const out=[hrow,...rows.slice(1).filter(r=>devolutionSet.has(String(r[gIdx]??'').trim()))];
+        const out=[hrow,...rows.slice(1).filter(r=>marcadas.has(normGuia(r[gIdx])))];
         const ws=XLSX.utils.aoa_to_sheet(out);
         if(worksheetOriginal['!cols']) ws['!cols']=[...worksheetOriginal['!cols']];
         if(worksheetOriginal['!merges']) ws['!merges']=[...worksheetOriginal['!merges']];
         const wb2=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb2,ws,sheetName);
         XLSX.writeFile(wb2,`devoluciones_${fechaLocalISO()}.xlsx`);
-        notify(`${devolutionSet.size} filas exportadas`,'ok');
-        registrarDevolucionesDelDia([...devolutionSet]);
+        const filas=out.length-1;
+        notify(`${filas} fila${filas===1?'':'s'} exportada${filas===1?'':'s'} (${texto(guias.length)})`,'ok');
+        registrarDevolucionesDelDia(guias);
     }
 
     // Guarda en BD las guías exportadas con la fecha de hoy, para el reporte
@@ -553,7 +558,7 @@ const apiRequestJSON = entorno.apiRequestJSON || globalThis.apiRequestJSON;
 
     async function resetAll(){
         if(!originalRowsData.length) return;
-        if(!(await confirmar({ titulo:'Reiniciar marcas', mensaje:'¿Reiniciar todas las marcas? Se quitan todas las guías marcadas como devueltas.', aceptar:'Reiniciar', peligro:true }))) return;
+        if(!(await confirmar({ titulo:'Reiniciar marcas', mensaje:'¿Reiniciar todas las marcas? Se quitan todas las guías marcadas como devueltas, también las de otros archivos abiertos en este equipo.', aceptar:'Reiniciar', peligro:true }))) return;
         devolutionSet.clear(); marcaOrden.clear(); addLog('SISTEMA','','','Admin','Todas','REINICIO');
         // Un solo re-render en vez de updateRowStatus() por guía: desmarcar
         // una guía recorre toda la tabla para reubicar la fila, así que con

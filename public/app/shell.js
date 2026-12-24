@@ -22,6 +22,7 @@ const RUTAS = {
 
 // Subrutas del panel: #/panel/<slug> <-> pestaña de index.js
 const PANEL_TABS = {
+  hoy: 'tab-hoy', vencimientos: 'tab-vencimientos',
   productos: 'tab-add-item', tiendas: 'tab-add-tienda', inventario: 'tab-manage', configuracion: 'tab-config',
   usuarios: 'tab-users', bitacora: 'tab-bitacora', devoluciones: 'tab-devol', conteos: 'tab-conteos',
   impresion: 'tab-impresion', recepciones: 'tab-recepciones', cierres: 'tab-cierres', salidas: 'tab-salidas',
@@ -159,6 +160,11 @@ const vistaPanel = {
     else if (!tab) {
       const activa = document.querySelector('.coord-tabs .tab-btn.active:not(.rol-oculto)');
       if (activa) router.sincronizar({ sub: SLUG_DE_TAB[activa.dataset.tab] || '' });
+    }
+    // "Hoy" es la pestaña inicial (ya viene activa, sin pasar por switchTab) y
+    // al volver al panel tiene que mostrar lo de este momento
+    if ($('tab-hoy').classList.contains('active') && puede('tab-hoy')) {
+      abrirHoy();
     }
     if (typeof cargarPerfil === 'function') cargarPerfil();
   },

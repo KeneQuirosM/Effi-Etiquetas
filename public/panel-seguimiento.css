@@ -1,0 +1,91 @@
+/* Pestañas "Hoy" y "Vencimientos" del panel de coordinador (panel-hoy.js y
+ * panel-vencimientos.js). Enlazado con ?v=<fecha> en index.html: súbela al
+ * cambiar este archivo o esos JS.
+ */
+#tab-hoy, #tab-vencimientos {
+  --sg-linea: var(--neutral-200);
+  --sg-tinta: var(--neutral-800);
+  --sg-tinta2: var(--neutral-600);
+  --sg-rojo: #b3261e;  --sg-rojo-f: #fdecea;
+  --sg-ambar: #7a4b00; --sg-ambar-f: #fef3c7;
+  --sg-verde: #1b6e3c; --sg-verde-f: #e6f4ea;
+}
+.sg-vacio { margin: 0; padding: 28px 16px; text-align: center; font-size: 14px; color: var(--sg-tinta2); }
+.sg-error { color: var(--sg-rojo); }
+
+/* ── Hoy ── */
+.hoy-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.hoy-cab p { margin: 0; font-size: 14px; color: var(--sg-tinta2); }
+.hoy-bloques { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.hoy-bloques > .sg-vacio { grid-column: 1 / -1; }
+.hoy-bloque {
+  display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 16px;
+  background: #fff; border: 1px solid var(--sg-linea); border-radius: var(--radius-lg);
+}
+.hoy-bloque h3 { margin: 0; font-size: 13px; font-weight: 600; color: var(--sg-tinta2); }
+.hoy-estado { margin: 0; font-size: 20px; line-height: 1.25; font-weight: 700; color: var(--sg-tinta); font-variant-numeric: tabular-nums; }
+.hoy-alerta .hoy-estado { color: var(--sg-rojo); }
+.hoy-aviso .hoy-estado { color: var(--sg-ambar); }
+.hoy-ok .hoy-estado { color: var(--sg-verde); }
+.hoy-bloque ul { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.hoy-bloque li { font-size: 14px; line-height: 1.35; color: var(--sg-tinta2); overflow-wrap: anywhere; }
+.hoy-bloque li b { font-weight: 600; color: var(--sg-tinta); }
+.hoy-corte { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 4px 0; color: inherit; text-decoration: none; }
+.hoy-corte:hover b { text-decoration: underline; }
+.hoy-barra { grid-column: 1 / -1; height: 6px; border-radius: 99px; background: var(--neutral-200); overflow: hidden; }
+.hoy-barra > span { display: block; height: 100%; border-radius: 99px; background: var(--brand-500); }
+.hoy-accion { margin-top: auto; padding-top: 10px; }
+.hoy-accion a, .hoy-accion button {
+  display: inline-flex; align-items: center; min-height: 32px; padding: 0; border: 0; background: none; cursor: pointer;
+  font: inherit; font-size: 14px; font-weight: 600; color: var(--brand-800); text-decoration: underline; text-underline-offset: 2px;
+}
+
+/* ── Vencimientos: una franja de métricas que también filtra ── */
+.vc-tramos {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 16px;
+  background: #fff; border: 1px solid var(--sg-linea); border-radius: var(--radius-lg); overflow: hidden;
+}
+.vc-tramos:empty { display: none; }
+.sg-metrica {
+  display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 12px 16px; text-align: left; cursor: pointer;
+  border: 0; border-right: 1px solid var(--sg-linea); background: none; color: var(--sg-tinta);
+}
+.sg-metrica:last-child { border-right: 0; }
+.sg-metrica:hover { background: var(--neutral-50); }
+.sg-metrica.activo { background: var(--brand-50); box-shadow: inset 0 -3px 0 var(--brand-800); }
+.sg-metrica:focus-visible { outline-offset: -2px; }
+.sg-metrica strong { font-size: 22px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.sg-metrica span { font-size: 13px; }
+.sg-metrica small { font-size: 12px; color: var(--sg-tinta2); }
+.sg-metrica.sg-t-vencido:not(.cero) strong { color: var(--sg-rojo); }
+.sg-metrica.sg-t-30:not(.cero) strong { color: var(--sg-ambar); }
+.vc-filtros { grid-template-columns: 1fr 1.4fr; }
+.sg-pill { display: inline-block; padding: 1px 8px; border-radius: var(--radius-pill); font-size: 12px; white-space: nowrap; background: var(--neutral-100); color: var(--sg-tinta2); }
+.sg-pill.sg-t-vencido { background: var(--sg-rojo-f); color: var(--sg-rojo); }
+.sg-pill.sg-t-30 { background: var(--sg-ambar-f); color: var(--sg-ambar); }
+.vc-grupo { margin-bottom: 20px; }
+.vc-grupo h3 { margin: 0 0 4px; font-size: 16px; font-weight: 700; color: var(--sg-tinta); }
+.vc-grupo h3 small { font-size: 13px; font-weight: 500; color: var(--sg-tinta2); }
+.vc-tabla { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 14px; font-variant-numeric: tabular-nums; }
+.vc-tabla th, .vc-tabla td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--sg-linea); overflow-wrap: anywhere; }
+.vc-tabla th { font-size: 12px; font-weight: 600; color: var(--sg-tinta2); }
+.vc-tabla th:nth-child(1) { width: 34%; }
+.vc-tabla th:nth-child(3) { width: 26%; }
+.vc-tabla small { font-size: 12px; color: var(--sg-tinta2); }
+.vc-tabla .vc-num { text-align: right; }
+.vc-nota { margin: 8px 0 0; font-size: 12px; color: var(--sg-tinta2); }
+
+@media (max-width: 760px) {
+  .vc-tramos { grid-template-columns: 1fr 1fr; }
+  .sg-metrica:nth-child(2) { border-right: 0; }
+  .sg-metrica:nth-child(-n+2) { border-bottom: 1px solid var(--sg-linea); }
+  .vc-filtros { grid-template-columns: 1fr; }
+  .hoy-bloques { grid-template-columns: 1fr; }
+  .hoy-accion a, .hoy-accion button { min-height: 44px; }
+  /* Cada lote en un renglón apilado en vez de una tabla que se desliza */
+  .vc-tabla, .vc-tabla tbody, .vc-tabla tr, .vc-tabla td { display: block; width: auto; }
+  .vc-tabla thead { display: none; }
+  .vc-tabla tr { padding: 10px 0; border-bottom: 1px solid var(--sg-linea); }
+  .vc-tabla td, .vc-tabla .vc-num { padding: 2px 0; border: 0; text-align: left; }
+  .vc-tabla td[data-et]::before { content: attr(data-et) ": "; color: var(--sg-tinta2); }
+}

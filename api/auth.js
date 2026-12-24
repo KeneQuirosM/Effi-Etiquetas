@@ -19,7 +19,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Método no permitido' });
   }
 
-  if (!rateLimit(req, res, { max: 10, windowMs: 60000 })) return;
+  if (!rateLimit(req, res, { max: 10, windowMs: 60000, clave: 'auth' })) return;
 
   try {
     const { email, password } = req.body;

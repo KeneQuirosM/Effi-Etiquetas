@@ -57,7 +57,7 @@ export function salidasSinteticas(desde, hasta) {
 
 export const CONFIG = { mostrar_ubicacion: 'true', decoracion_tema: 'ninguna' };
 
-const PERMISOS_TODOS = ['tab-add-item','tab-add-tienda','tab-manage','tab-devol','tab-conteos','tab-impresion','tab-recepciones','tab-cierres','tab-salidas',
+const PERMISOS_TODOS = ['tab-hoy','tab-add-item','tab-add-tienda','tab-manage','tab-devol','tab-conteos','tab-impresion','tab-recepciones','tab-cierres','tab-salidas',
   'cfg-logos','cfg-qr','cfg-grupo','cfg-nav','cfg-decoracion','cfg-conteos','cfg-disp','cfg-feriados','cfg-json',
   'nav-masiva','nav-almacen','nav-devoluciones','nav-manifiestos','nav-rotulo','nav-alistamiento','nav-conteos','nav-recepcion',
   'nav-cierre','nav-trazabilidad','nav-reporte','nav-mercado','mercado-gestion','almacen-editar'];
@@ -115,6 +115,9 @@ export async function prepararPagina(page, { config = CONFIG, tiendas = TIENDAS,
       case 'GET /api/users?accion=inactividad': return json(200, { inactividad: { coordinador: 0, bodeguero: 0 }, opciones: [0, 5, 10, 15, 30, 60] });
       case 'GET /api/users?accion=bitacora': return json(200, { registros: [], mas: false });
       case 'GET /api/conteos': return json(200, { conteos: [], truncado: false, sheets: { activo: false } });
+      case 'GET /api/conteos?accion=vencimientos': return json(200, { hoy: '2026-12-02', conteos: [] });
+      case 'GET /api/conteos?accion=hoy': return json(200, { hoy: '2026-12-02', ahora: '2026-12-02T16:00:00.000Z', recepciones: [], cortes: { hoy: [], ultimo: null },
+        etiquetas: { cola: 0, conteos: 0 }, sheets: { habilitado: false, pendientes: 0 }, cierres: [], vencimientos: [] });
       case 'GET /api/conteos?accion=recepciones': return json(200, { recepciones: [], truncado: false, ahora: new Date().toISOString() });
       case 'GET /api/conteos?accion=cierres_panel': return json(200, { cierres: [] });
       case 'GET /api/conteos?accion=cola': return json(200, { pendientes: [], impresas: [], ahora: new Date().toISOString() });

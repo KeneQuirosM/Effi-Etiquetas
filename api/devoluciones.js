@@ -25,7 +25,7 @@ export default async function handler(req, res) {
     // limit. La fecha la pone la BD (hora de Costa Rica), no el cliente.
     // Las guías que ya existían conservan su fecha original.
     if (req.method === 'POST') {
-      if (!rateLimit(req, res, { max: 10, windowMs: 60000 })) return;
+      if (!rateLimit(req, res, { max: 10, windowMs: 60000, clave: 'devoluciones' })) return;
       // Con "Exigir dispositivo vinculado" encendido, solo equipos vinculados por QR
       if (!(await exigirDispositivo(req, res))) return;
 

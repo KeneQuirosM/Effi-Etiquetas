@@ -13,7 +13,7 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Método no permitido' });
 
-  if (!rateLimit(req, res, { max: 10, windowMs: 60000 })) return;
+  if (!rateLimit(req, res, { max: 10, windowMs: 60000, clave: 'refresh' })) return;
 
   const { refresh_token } = req.body;
   if (!refresh_token) return res.status(400).json({ error: 'refresh_token requerido' });
