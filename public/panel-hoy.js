@@ -57,7 +57,11 @@ const hoyNum = n => Number(n || 0).toLocaleString('es-CR');
 const hoyPlural = (n, uno, varios) => `${hoyNum(n)} ${n === 1 ? uno : varios}`;
 const hoyDia = f => new Intl.DateTimeFormat('es-CR', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(f + 'T12:00:00Z'));
 
-/* Cada bloque devuelve { titulo, tono, estado, lineas: [html], accion: html }
+/* Una línea del detalle: qué, un dato corto y cómo va (columnas alineadas) */
+const hoyLinea = (que, dato, como) => `<b title="${esc(que)}">${esc(que)}</b><span class="hoy-dato">${esc(dato)}</span><span class="hoy-como">${esc(como)}</span>`;
+const HOY_PESO = { alerta: 0, aviso: 1, neutro: 2 };
+
+/* Cada bloque devuelve { titulo, tono, estado, nota, lineas: [html], accion: html }
  * tono: alerta (hay que actuar) | aviso | ok | neutro. null = no se muestra. */
 const HOY_BLOQUES = {
   recepciones(lista, d) {
@@ -72,14 +76,14 @@ const HOY_BLOQUES = {
     const pend = items.filter(x => x.c.tono !== 'ok').sort((a, b) => (RC_ORDEN[a.c.tono] - RC_ORDEN[b.c.tono]) ||
       (a.c.tono === 'espera' ? b.c.desdeRecepcion - a.c.desdeRecepcion : a.c.restan - b.c.restan));
     const lineas = pend.slice(0, HOY_MAX_DETALLE).map(({ r, c }) => {
-      const txt = c.tono === 'espera' ? `sin ajuste, llegó hace ${rcCorto(c.desdeRecepcion)} laborables`
-        : c.tono === 'vencida' ? `vencida hace ${rcCorto(-c.restan)} laborables` : `quedan ${rcCorto(c.restan)} laborables`;
-      return `<b>${esc(r.tienda_nombre)}</b> <span>${esc(hoyPlural(Number(r.cajas), 'caja', 'cajas'))}, ${esc(txt)}</span>`;
+      const txt = c.tono === 'espera' ? `Sin ajuste hace ${rcCorto(c.desdeRecepcion)}`
+        : c.tono === 'vencida' ? `Vencida hace ${rcCorto(-c.restan)}` : `Quedan ${rcCorto(c.restan)}`;
+      return hoyLinea(r.tienda_nombre, hoyPlural(Number(r.cajas), 'caja', 'cajas'), txt);
     });
     if (pend.length > HOY_MAX_DETALLE) lineas.push(`<span>y ${hoyNum(pend.length - HOY_MAX_DETALLE)} más</span>`);
     if (!pend.length && lista.length) lineas.push(`<span>${hoyPlural(lista.length, 'abierta', 'abiertas')}, en plazo</span>`);
     return { titulo: 'Recepciones', tono: vencidas ? 'alerta' : partes.length ? 'aviso' : 'ok',
-      estado: partes.join(', ') || (lista.length ? 'En plazo' : 'Sin recepciones abiertas'), lineas,
+      estado: partes.join(', ') || (lista.length ? 'En plazo' : 'Sin recepciones abiertas'), lineas, nota: pend.length ? 'En horas laborables' : '',
       accion: '<a href="#/panel/recepciones">Ver recepciones</a>' };
   },
 
@@ -138,37 +142,48 @@ const HOY_BLOQUES = {
 
   vencimientos(conteos, d) {
     const lotes = agruparVencimientos(conteos, d.hoy);
-    const vencidos = lotes.filter(l => l.dias < 0).length, pronto = lotes.filter(l => l.dias >= 0);
+    const yaVencidos = lotes.filter(l => l.dias < 0), vencidos = yaVencidos.length, pronto = lotes.filter(l => l.dias >= 0);
     const partes = [];
     if (vencidos) partes.push(hoyPlural(vencidos, 'lote vencido', 'lotes vencidos'));
     if (pronto.length) partes.push(`${hoyNum(pronto.length)} en 30 días`);
-    const lineas = pronto.slice(0, 3).map(l => `<b>${esc(l.codigo)} ${esc(l.producto)}</b> <span>${esc(l.tienda)}, ${esc(vcFaltan(l.dias).toLowerCase())}</span>`);
+    // Los que vencieron hace menos y los que vencen primero
+    const muestra = [...yaVencidos.slice(-2), ...pronto.slice(0, 3)];
+    const lineas = muestra.map(l => hoyLinea(l.producto || `ID ${l.codigo}`, l.tienda, vcFaltan(l.dias)));
+    if (lotes.length > muestra.length) lineas.push(`<span>y ${hoyNum(lotes.length - muestra.length)} más</span>`);
     return { titulo: 'Vencimientos', tono: vencidos ? 'alerta' : partes.length ? 'aviso' : 'ok',
       estado: partes.join(', ') || 'Nada vence en 30 días', lineas, accion: '<a href="#/panel/vencimientos">Ver vencimientos</a>' };
   }
 };
 
 function renderHoy(d) {
-  const html = Object.entries(HOY_BLOQUES).map(([k, armar]) => {
-    if (d[k] === undefined) return '';          // el perfil no ve esa pestaña
+  const bloques = Object.entries(HOY_BLOQUES).map(([k, armar]) => {
+    if (d[k] === undefined) return null;          // el perfil no ve esa pestaña
     const b = d[k]?.error
       ? { titulo: { recepciones: 'Recepciones', cortes: 'Avance del corte', etiquetas: 'Etiquetas por imprimir', sheets: 'Copia en Google Sheets', cierres: 'Cierre de bodega', vencimientos: 'Vencimientos' }[k],
           tono: 'aviso', estado: 'No se pudo consultar', lineas: [], accion: '' }
       : armar(d[k], d);
-    if (!b) return '';
-    return `<section class="hoy-bloque hoy-${b.tono}" data-bloque="${k}" aria-labelledby="hoy-t-${k}">
-      <h3 id="hoy-t-${k}">${b.titulo}</h3>
-      <p class="hoy-estado">${esc(b.estado)}</p>
+    return b && { k, ...b };
+  }).filter(Boolean);
+  const pintar = b => `<section class="hoy-bloque hoy-${b.tono}" data-bloque="${b.k}" aria-labelledby="hoy-t-${b.k}">
+      <div class="hoy-que">
+        <h3 id="hoy-t-${b.k}">${b.titulo}</h3>
+        <p class="hoy-estado">${esc(b.estado)}</p>
+        ${b.nota ? `<p class="hoy-nota">${esc(b.nota)}</p>` : ''}
+      </div>
       ${b.lineas.length ? `<ul>${b.lineas.map(l => `<li>${l}</li>`).join('')}</ul>` : ''}
       ${b.accion ? `<div class="hoy-accion">${b.accion}</div>` : ''}
     </section>`;
-  }).join('');
+  // Arriba lo que pide algo, lo más urgente primero; lo que está al día, en una franja
+  const pide = bloques.filter(b => b.tono !== 'ok').sort((a, b) => HOY_PESO[a.tono] - HOY_PESO[b.tono]);
+  const alDia = bloques.filter(b => b.tono === 'ok');
+  const html = (pide.length ? `<div class="hoy-lista">${pide.map(pintar).join('')}</div>` : '') +
+    (alDia.length ? `<h2 class="hoy-sub">Al día</h2><div class="hoy-aldia">${alDia.map(pintar).join('')}</div>` : '');
   const cont = document.getElementById('hoy-bloques');
   // Repintar solo si cambió: no le quita el foco a un enlace en cada refresco
   if (cont._html !== html) { cont.innerHTML = html; cont._html = html; }
   const hora = new Intl.DateTimeFormat('es-CR', { timeZone: 'America/Costa_Rica', hour: 'numeric', minute: '2-digit' }).format(new Date(d.ahora));
   const dia = hoyDia(d.hoy);
-  document.getElementById('hoy-fecha').textContent = `${dia.charAt(0).toUpperCase() + dia.slice(1)}. Actualizado a las ${hora}`;
+  document.getElementById('hoy-fecha').innerHTML = `<strong>${esc(dia.charAt(0).toUpperCase() + dia.slice(1))}</strong> <span>Actualizado a las ${esc(hora)}</span>`;
 }
 
 function abrirHoy() {
