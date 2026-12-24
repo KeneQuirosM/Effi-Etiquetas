@@ -380,8 +380,8 @@ function renderPdfList() {
         zone.classList.remove('has-file');
         content.innerHTML = `
             <div class="dropzone-icon"><i class="fas fa-file-pdf"></i></div>
-            <div class="dropzone-title">Arrastra los PDF aquí</div>
-            <div class="dropzone-hint">o haz clic para seleccionar uno o varios archivos .pdf</div>
+            <div class="dropzone-title">Elige los PDF</div>
+            <div class="dropzone-hint"><span class="solo-mouse">Arrastra uno o varios .pdf o haz clic para elegirlos</span><span class="solo-tactil">Toca para elegir uno o varios .pdf</span></div>
             <button type="button" class="dropzone-browse-btn" id="pdfBrowseBtn"><i class="fas fa-upload"></i> Examinar archivos</button>`;
         bindPdfBrowse();
         return;

@@ -57,13 +57,13 @@ body {
 }
 
 .section-header i {
-  font-size: 1.1rem;
+  font-size: 16px;
   color: var(--brand-500);
 }
 
 .section-header h2 {
   color: var(--neutral-800);
-  font-size: 1rem;
+  font-size: 16px;
   font-weight: 600;
   margin: 0;
   letter-spacing: -.01em;
@@ -181,9 +181,9 @@ input[type="text"]::placeholder { color: var(--neutral-400); }
 
 .file-input-button {
   padding: 0 var(--space-4);
-  background: var(--brand-800);
-  color: white;
-  border: none;
+  background: var(--ds-surface-container-lowest);
+  color: var(--ds-on-surface);
+  border: 1px solid var(--ds-outline-variant);
   border-radius: var(--radius-md);
   cursor: pointer;
   font-weight: var(--weight-semibold);
@@ -199,16 +199,12 @@ input[type="text"]::placeholder { color: var(--neutral-400); }
 }
 
 .file-input-button:hover {
-  background: var(--brand-700);
+  background: var(--ds-surface-container-low);
 }
 
 .file-input-label {
-  padding: 10px 14px;
-  border: 1.5px dashed var(--neutral-200);
-  border-radius: var(--radius-md);
   flex: 1;
-  background: white;
-  color: var(--neutral-400);
+  color: var(--ds-on-surface-variant);
   font-size: 13px;
   display: flex;
   align-items: center;
@@ -259,13 +255,13 @@ input[type="text"]::placeholder { color: var(--neutral-400); }
 .metric-card.danger  { background: #fdecea; border-color: #f8c9c4; color: #8e1c1c; }
 
 .metric-icon {
-  font-size: 1.5rem;
+  font-size: 20px;
   opacity: .85;
   flex-shrink: 0;
 }
 
 .metric-value {
-  font-size: 30px;
+  font-size: 20px;
   font-weight: 500;
   line-height: 1;
   letter-spacing: -.02em;
@@ -420,7 +416,7 @@ input[type="text"]::placeholder { color: var(--neutral-400); }
 
 .modal-header h3 {
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   letter-spacing: -.01em;
 }
@@ -702,8 +698,8 @@ input[type="text"]::placeholder { color: var(--neutral-400); }
   .dashboard-content { padding: 18px 16px; }
   .metrics-grid { gap: 10px; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
   .metric-card { padding: 14px 16px; }
-  .metric-value { font-size: 1.6rem; }
-  .metric-icon { font-size: 1.2rem; }
+  .metric-value { font-size: 20px; }
+  .metric-icon { font-size: 20px; }
   .section-header { padding: 16px 18px; }
 }
 
@@ -724,7 +720,7 @@ input[type="text"]::placeholder { color: var(--neutral-400); }
   .guias-table tbody td { display: block; padding: 0; }
   .guias-table tbody td.col-num { grid-row: 1 / span 3; align-self: start; padding-top: 2px; }
   .guias-table tbody td.col-guia, .guias-table tbody td.col-estado, .guias-table tbody td.col-hora { grid-column: 2; }
-  .guias-table tbody td.col-guia { font-size: 15px; overflow-wrap: anywhere; }
+  .guias-table tbody td.col-guia { font-size: 16px; overflow-wrap: anywhere; }
   .guias-table tbody td.col-hora::before { content: attr(data-label) ": "; }
   .guias-table tbody td.col-obs { grid-column: 1 / -1; text-align: left !important; }
   .guias-table tbody td.col-obs .obs-select { width: 100%; min-height: 44px; font-size: 14px; }
@@ -1145,7 +1141,7 @@ input[type="text"]::placeholder { color: var(--neutral-400); }
   box-shadow: none;
 }
 .metric-card:hover { transform: none; border-color: var(--ds-outline); }
-.metric-value { font-family: var(--font-mono); font-size: 28px; line-height: 32px; font-weight: 700; letter-spacing: .5px; font-variant-numeric: tabular-nums; }
+.metric-value { font-family: var(--font-mono); font-size: 20px; line-height: 32px; font-weight: 700; letter-spacing: .5px; font-variant-numeric: tabular-nums; }
 .metric-label { font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: .2px; color: var(--ds-on-surface-variant); opacity: 1; }
 .metric-card.total .metric-icon { color: var(--ds-primary); }
 .metric-card.correct .metric-value, .metric-card.correct .metric-icon { color: var(--ds-success); }

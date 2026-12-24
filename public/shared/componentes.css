@@ -135,3 +135,10 @@
 .icono-girar svg { animation: icono-girar 1s linear infinite; }
 @keyframes icono-girar { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .icono-girar svg { animation: none; } }
+
+/* Pistas según el dispositivo: "arrastra" no aplica en una pantalla táctil */
+.solo-tactil { display: none !important; }
+@media (pointer: coarse) {
+  .solo-tactil { display: inline !important; }
+  .solo-mouse { display: none !important; }
+}

@@ -78,7 +78,7 @@ body.app {
   backdrop-filter: saturate(1.2) blur(6px);
 }
 .page-head-txt { min-width: 0; }
-.page-titulo { font-family: var(--font-display); font-size: 24px; line-height: 30px; font-weight: 600; letter-spacing: -.2px; color: var(--ds-on-surface); margin: 0; }
+.page-titulo { font-family: var(--font-display); font-size: 22px; line-height: 30px; font-weight: 600; letter-spacing: -.2px; color: var(--ds-on-surface); margin: 0; }
 .page-titulo:focus { outline: none; }
 .page-sub { font-size: 14px; line-height: 20px; color: var(--ds-on-surface-variant); margin: 0; }
 .page-head-acc { display: flex; align-items: center; gap: 16px; flex-shrink: 0; }
@@ -110,6 +110,10 @@ body.app {
 .gen-escenario-tit { display: flex; align-items: center; gap: 8px; }
 .gen-escenario-tit .ui-title { font-size: 14px; line-height: 18px; }
 .gen-hoja { display: flex; justify-content: center; width: 100%; }
+/* A su tamaño real (4 in) y reducida para caber: --etq-zoom lo calcula shell.js
+   con el ancho disponible. Sin flex-shrink, que era lo que partía el ID y
+   montaba la tienda sobre él. */
+@media screen { .gen-hoja #etiqueta { flex-shrink: 0; zoom: var(--etq-zoom, 1); } }
 /* La hoja térmica real (4×6 in), con relieve de papel */
 .gen-hoja #etiqueta {
   border: 2px dashed var(--ds-outline-variant);
@@ -146,16 +150,15 @@ body.coord-activo .vista[data-vista="panel"] #panel-sin-sesion { display: none; 
 @media screen and (max-width: 1279px) {
   .gen-form { grid-column: span 6; }
   .gen-escenario { grid-column: span 6; padding: 24px; }
-  .gen-hoja #etiqueta { zoom: .86; }
 }
 @media screen and (max-width: 1023px) {
   body.app { display: block; }
   .rail {
     position: fixed; inset: 0 auto 0 0; width: 288px; max-width: 86vw;
     transform: translateX(-100%); transition: transform .18s var(--ease-enter);
-    box-shadow: var(--shadow-lg); z-index: 60;
+    z-index: 60;
   }
-  body.rail-abierto .rail { transform: none; }
+  body.rail-abierto .rail { transform: none; box-shadow: var(--shadow-lg); }
   body.rail-abierto .rail-velo { display: block; position: fixed; inset: 0; background: rgba(26,27,34,.4); z-index: 55; }
   .rail-cerrar { display: inline-flex; }
   .topbar {
@@ -167,7 +170,7 @@ body.coord-activo .vista[data-vista="panel"] #panel-sin-sesion { display: none; 
   }
   .topbar-menu { width: 40px; height: 40px; border-color: var(--ds-outline-variant); }
   .topbar-marca { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-  .topbar-nombre { font-family: var(--font-display); font-size: 24px; line-height: 26px; font-weight: 700; letter-spacing: -.2px; }
+  .topbar-nombre { font-family: var(--font-display); font-size: 22px; line-height: 26px; font-weight: 700; letter-spacing: -.2px; }
   .topbar-sub { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--ds-on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .page-head { position: static; min-height: 0; padding: 20px 16px 16px; backdrop-filter: none; }
   .page-head .page-head-acc { display: none; }
@@ -198,7 +201,6 @@ body.coord-activo .vista[data-vista="panel"] #panel-sin-sesion { display: none; 
   .gen-form-cab { display: none; }
   .gen-escenario { padding: 16px; }
   .gen-escenario-cab { flex-wrap: wrap; }
-  .gen-hoja #etiqueta { zoom: .8; }
   .ui-radio-card { min-height: 0; flex-direction: row; align-items: center; padding: 10px 8px; }
   .ui-radio-card .rc-ico, .ui-radio-card .rc-sub, .ui-radio-card .rc-dot { display: none; }
   .ui-radio-card .rc-titulo { margin: 0; }
@@ -211,10 +213,6 @@ body.coord-activo .vista[data-vista="panel"] #panel-sin-sesion { display: none; 
   .gen-accion .print-hint { display: none; }
   .vista[data-vista="generador"] { padding-bottom: 88px; }
 }
-@media screen and (max-width: 380px) {
-  .gen-hoja #etiqueta { zoom: .72; }
-}
-
 /* Módulo en iframe: ocupa el alto disponible bajo el encabezado */
 .vista-modulo-iframe { height: calc(100vh - 83px - 64px); height: calc(100dvh - 83px - 64px); min-height: 480px; }
 @media screen and (max-width: 1023px) { .vista-modulo-iframe { height: calc(100dvh - 60px - 32px); } }
@@ -273,7 +271,7 @@ body.coord-activo .vista[data-vista="panel"] #panel-sin-sesion { display: none; 
   .masiva-cab, .vista[data-vista="masiva"] .bulk-item { grid-template-columns: 64px minmax(0, 1fr) auto; gap: 8px; padding-left: 16px; padding-right: 16px; }
   .masiva-cola .ui-card-head { padding: 16px; }
   .vista[data-vista="masiva"] .bulk-actions-bar { padding: 12px 16px; flex-wrap: wrap; }
-  .ui-kpi-valor { font-size: 24px; }
+  .ui-kpi-valor { font-size: 22px; }
 }
 
 /* ══ RÓTULO A4 (mockup "Rótulo A4": formulario a la izquierda, hoja a la derecha) ══ */
@@ -319,7 +317,6 @@ body.coord-activo .vista[data-vista="panel"] #panel-sin-sesion { display: none; 
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 -960 960 960' fill='%23444653'%3E%3Cpath d='M480-345 240-585l43-43 197 198 197-197 43 43-240 239Z'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 12px center; background-size: 20px; font: inherit; font-size: 14px; color: var(--ds-on-surface);
 }
-.coord-tabs { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
 
 /* ══ MÓDULOS NATIVOS dentro del shell ══
  * El fondo y el alto de la página del módulo los pone el shell; las barras
@@ -392,7 +389,28 @@ body.app .vista.vista-modulo .mk-main { max-width: none; padding: 0; }
 .rail .ui-nav-item[aria-current="page"] { background: var(--ds-secondary-container); color: var(--ds-on-secondary-container); }
 .rail .ui-nav-item[aria-current="page"] .nav-ico { color: var(--ds-primary); }
 
-.rail-nav { scrollbar-color: rgba(255, 255, 255, .25) transparent; }
+.rail-nav {
+  scrollbar-color: rgba(255, 255, 255, .25) transparent;
+  /* Sombra en el borde solo cuando hay más opciones arriba o abajo */
+  background:
+    linear-gradient(var(--rail-bg) 40%, transparent) top / 100% 40px no-repeat local,
+    linear-gradient(transparent, var(--rail-bg) 60%) bottom / 100% 40px no-repeat local,
+    linear-gradient(rgba(0, 0, 0, .35), transparent) top / 100% 12px no-repeat scroll,
+    linear-gradient(transparent, rgba(0, 0, 0, .35)) bottom / 100% 12px no-repeat scroll;
+}
+/* Portátiles: el menú completo cabe sin desplazarse */
+@media screen and (min-width: 1024px) and (max-height: 940px) {
+  .rail-cabeza { padding-top: 16px; }
+  .rail-rol { margin-top: 16px; }
+  .rail-nav { padding-top: 16px; padding-bottom: 8px; gap: 12px; }
+  .rail-grupo { gap: 2px; }
+  .rail .ui-nav-item { padding-block: 6px; }
+  .rail-pie { padding-block: 12px 16px; gap: 4px; }
+}
+@media screen and (min-width: 1024px) and (max-height: 800px) {
+  .rail-nav { gap: 8px; }
+  .rail .ui-nav-item { padding-block: 4px; }
+}
 .rail-pie { border-top-color: var(--rail-linea); }
 .rail-estado-txt { color: var(--rail-txt-tenue); }
 .rail-estado-val { color: #86efac; }
@@ -412,7 +430,7 @@ body.app .vista.vista-modulo .main-contenido > .section-header:first-child { dis
 body.app .vista.vista-modulo .main-contenido > .section-content { padding: 0 !important; }
 /* Formularios de celular (Conteos, Recepción, Cierre): alineados con el
    encabezado de página y un poco más anchos en pantallas grandes */
-body.app .vista.vista-modulo .page { max-width: 720px; margin: 0; padding-left: 0; padding-right: 0; padding-top: 0; }
+body.app .vista.vista-modulo .page { max-width: 720px; margin: 0 auto; padding-left: 0; padding-right: 0; padding-top: 0; }
 
 /* Módulos en iframe: el iframe ocupa exactamente el alto disponible, así la
    página no se desplaza (un solo desplazamiento, el del módulo) y sus modales
@@ -487,10 +505,14 @@ body.app:is([data-ruta="manifiestos"], [data-ruta="almacen"], [data-ruta="trazab
   .masiva-barra { grid-template-columns: minmax(0, 1fr); }
   /* Imprimir siempre a mano, en una barra fija abajo */
   .masiva-barra #bulk-print-btn {
-    position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 25; min-height: 48px;
-    box-shadow: 0 4px 16px rgba(0, 40, 142, .25);
+    position: fixed; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 25; min-height: 48px;
   }
-  .vista[data-vista="masiva"] { padding-bottom: 72px; }
+  /* Barra sólida detrás de las acciones: la lista ya no se transparenta entre los botones */
+  .masiva-barra::before {
+    content: ''; position: fixed; left: 0; right: 0; bottom: 0; z-index: 24; height: calc(68px + env(safe-area-inset-bottom));
+    background: var(--ds-surface-container-lowest); border-top: 1px solid var(--ds-outline-variant);
+  }
+  .vista[data-vista="masiva"] { padding-bottom: 80px; }
   .vista[data-vista="masiva"] .masiva-cab, .vista[data-vista="masiva"] .bulk-item { grid-template-columns: 56px minmax(0, 1fr) auto; gap: 8px; padding-left: 12px; padding-right: 12px; }
 }
 .masiva-barra #bulk-print-btn { min-height: 40px; }
@@ -524,11 +546,46 @@ body.app:is([data-ruta="manifiestos"], [data-ruta="almacen"], [data-ruta="trazab
 
 /* ── Panel de coordinador: sin tarjeta exterior; las pestañas son la cabecera ── */
 .vista[data-vista="panel"] #coord-panel { background: none; border: 0; border-radius: 0; padding: 0; }
+/* Las 14 secciones van agrupadas (.coord-grupo): menú lateral desde 1280 px,
+   grupos en filas entre 768 y 1279 px y una sola fila que se desliza en celular */
 .vista[data-vista="panel"] .coord-tabs { margin: 0 0 20px; padding: 0; }
-@media screen and (max-width: 640px) {
+.coord-grupo { display: flex; }
+.coord-grupo:not(:has(.tab-btn:not(.rol-oculto))) { display: none; }
+.coord-grupo-tit { margin: 0; font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: .2px; color: var(--ds-on-surface-variant); white-space: nowrap; }
+.vista[data-vista="panel"] .tab-content > .section-label:first-child { font-size: 16px; line-height: 22px; margin-top: 0; }
+@media screen and (min-width: 1280px) {
+  body.coord-activo .vista[data-vista="panel"] #coord-panel {
+    display: grid; grid-template-columns: 184px minmax(0, 1fr); column-gap: 32px; align-items: start;
+  }
+  .vista[data-vista="panel"] .coord-tabs {
+    grid-column: 1; grid-row: 1; position: sticky; top: 80px; max-height: calc(100vh - 104px);
+    margin: 0; flex-direction: column; gap: 16px; overflow: hidden auto; border-bottom: 0; scrollbar-width: thin;
+  }
+  .vista[data-vista="panel"] .tab-content { grid-column: 2; min-width: 0; }
+  .coord-grupo { flex-direction: column; gap: 2px; }
+  .coord-grupo-tit { padding: 0 12px 4px; }
+  .vista[data-vista="panel"] .tab-btn { min-height: 36px; text-align: left; border-radius: var(--radius-md); }
+  .vista[data-vista="panel"] .tab-btn:focus-visible { outline-offset: -2px; }
+  .vista[data-vista="panel"] .tab-btn.active { background: var(--ds-secondary-container); color: var(--ds-on-secondary-container); }
+  .vista[data-vista="panel"] .tab-btn.active::after { display: none; }
+}
+@media screen and (min-width: 768px) and (max-width: 1279px) {
+  .vista[data-vista="panel"] .coord-tabs { flex-wrap: wrap; gap: 0 24px; overflow: visible; padding-bottom: 8px; }
+  .coord-grupo { align-items: center; flex-wrap: wrap; }
+  .coord-grupo-tit { margin-right: 4px; }
+  .vista[data-vista="panel"] .tab-btn { min-height: 40px; padding: 0 10px; border-radius: var(--radius-md); }
+  .vista[data-vista="panel"] .tab-btn.active { background: var(--ds-secondary-container); color: var(--ds-on-secondary-container); }
+  .vista[data-vista="panel"] .tab-btn.active::after { display: none; }
+}
+@media screen and (max-width: 767px) {
   .vista[data-vista="panel"] #coord-panel { padding: 0; }
   .vista[data-vista="panel"] .coord-tabs { margin: 0 -12px 16px; padding: 0 4px; }
+  .coord-grupo-tit { display: none; }
+  .coord-grupo + .coord-grupo { margin-left: 4px; padding-left: 4px; background: linear-gradient(var(--ds-outline-variant), var(--ds-outline-variant)) left center / 1px 20px no-repeat; }
 }
+/* Formularios: ancho de lectura, no los 1100 px del panel */
+#tab-add-item, #tab-add-tienda { max-width: 720px; }
+#tab-manage, #tab-config, #tab-users { max-width: 960px; }
 .vista[data-vista="rotulo"] .rotulo-col-preview { top: 80px; }
 @media screen and (max-width: 1023px) {
   /* Panel en celular: el título ya está en la barra superior; queda solo el saludo */
@@ -548,7 +605,8 @@ body.app:is([data-ruta="manifiestos"], [data-ruta="almacen"], [data-ruta="trazab
   body.app[data-ruta="recepcion"] { --ancho-modulo: 880px; }
   body.app[data-ruta="cierre"] { --ancho-modulo: 1120px; }
   body.app:is([data-ruta="conteos"], [data-ruta="recepcion"], [data-ruta="cierre"]) .page-head {
-    padding-inline: max(24px, calc((100% - var(--ancho-modulo)) / 2));
+    /* Solo a la izquierda: la campanita queda en el mismo sitio en todas las pantallas */
+    padding-left: max(24px, calc((100% - var(--ancho-modulo)) / 2));
   }
   body.app .vista.vista-modulo:is([data-vista="conteos"], [data-vista="recepcion"], [data-vista="cierre"]) .page {
     max-width: var(--ancho-modulo); margin: 0 auto; padding-bottom: 24px;
@@ -560,10 +618,10 @@ body.app:is([data-ruta="manifiestos"], [data-ruta="almacen"], [data-ruta="trazab
      (en celular siguen de 48 px y 16 px de texto, que evita el zoom de iOS) */
   body.app .vista.vista-modulo:is([data-vista="conteos"], [data-vista="recepcion"], [data-vista="cierre"]) :is(.field input:not([type="checkbox"]):not([type="radio"]), .field select) {
     height: 40px; min-height: 40px; font-size: 14px; line-height: 38px;
-    background: var(--ds-surface-container-lowest); border-width: 1px; border-color: var(--ds-outline-variant);
+    background-color: var(--ds-surface-container-lowest); border-width: 1px; border-color: var(--ds-outline-variant);
   }
   body.app .vista.vista-modulo:is([data-vista="conteos"], [data-vista="recepcion"], [data-vista="cierre"]) .field textarea {
-    font-size: 14px; background: var(--ds-surface-container-lowest); border-width: 1px; border-color: var(--ds-outline-variant);
+    font-size: 14px; background-color: var(--ds-surface-container-lowest); border-width: 1px; border-color: var(--ds-outline-variant);
   }
   body.app .vista.vista-modulo:is([data-vista="conteos"], [data-vista="recepcion"], [data-vista="cierre"]) :is(.field input, .field select, .field textarea):focus {
     border-color: var(--ds-primary); box-shadow: 0 0 0 1px var(--ds-primary);
@@ -685,9 +743,8 @@ body.app:is([data-ruta="manifiestos"], [data-ruta="almacen"], [data-ruta="trazab
 @media screen and (max-width: 767px) {
   .masiva-barra { grid-template-columns: minmax(0, 1fr); }
   .masiva-barra #bulk-cola-btn {
-    position: fixed; left: 12px; right: calc(12px + 112px + 8px); bottom: 12px; z-index: 25; min-height: 48px;
+    position: fixed; left: 12px; right: calc(12px + 112px + 8px); bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 25; min-height: 48px;
     background: var(--ds-primary); border-color: var(--ds-primary); color: var(--ds-on-primary);
-    box-shadow: 0 4px 16px rgba(0, 40, 142, .25);
   }
   .masiva-barra #bulk-cola-btn:disabled { opacity: var(--disabled-opacity); }
   .masiva-barra #bulk-print-btn {
@@ -696,3 +753,25 @@ body.app:is([data-ruta="manifiestos"], [data-ruta="almacen"], [data-ruta="trazab
   }
   .vista[data-vista="masiva"] #bulk-print-btn:disabled { background: var(--ds-surface-container-lowest); border-color: var(--ds-outline); color: var(--ds-primary); }
 }
+
+/* ══ AVISOS SOBRE LA BARRA FIJA ══
+ * Los avisos (notify) salen abajo a la derecha: donde la acción principal va en
+ * una barra fija suben para no taparla (--notify-bottom, shared/dom-utils.js). */
+@media screen and (max-width: 767px) {
+  body.app:is([data-ruta="generador"], [data-ruta="masiva"]) { --notify-bottom: 88px; }
+}
+@media screen and (max-width: 1023px) {
+  body.app:is([data-ruta="conteos"], [data-ruta="recepcion"]) { --notify-bottom: 88px; }
+}
+body.app[data-ruta="cierre"] { --notify-bottom: 88px; }
+
+/* Reporte: el margen lateral ya lo pone la vista */
+@media screen {
+  .vista[data-vista="reporte"] :is(.file-zone, .stats-bar) { margin-left: 0; margin-right: 0; }
+  .vista[data-vista="reporte"] .file-zone { margin-top: 0; }
+  .vista[data-vista="reporte"] .exclusion-panel { margin-left: 0; margin-right: 0; }
+  .vista[data-vista="reporte"] :is(.controls, .main) { padding-left: 0; padding-right: 0; }
+}
+
+/* El reset (* { padding: 0 }) de algunos módulos le quitaba el aire al estado vacío */
+.vista .estado-vacio { padding: 40px 20px; }

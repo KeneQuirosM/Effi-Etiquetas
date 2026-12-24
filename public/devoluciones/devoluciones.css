@@ -43,10 +43,10 @@
             background: var(--neutral-50);
             border-bottom: 1px solid var(--neutral-200);
         }
-        .section-header i { font-size: 1.1rem; color: var(--brand-500); }
+        .section-header i { font-size: 16px; color: var(--brand-500); }
         .section-header h2 {
             color: var(--neutral-800);
-            font-size: 1rem; font-weight: 600;
+            font-size: 16px; font-weight: 600;
             margin: 0; letter-spacing: -.01em;
         }
 
@@ -231,7 +231,7 @@
         .articulo-row:last-child { border-bottom: none; }
         .articulo-id {
             font-family: var(--mono);
-            font-size: .78rem;
+            font-size: 13px;
             font-weight: 600;
             background: #fff8e1;
             color: #e65100;
@@ -248,7 +248,7 @@
         }
         .articulo-cantidad {
             font-family: var(--mono);
-            font-size: .78rem;
+            font-size: 13px;
             font-weight: 600;
             background: #e3f2fd;
             color: #0d47a1;
@@ -263,7 +263,7 @@
         .id-pill {
             display: inline-block;
             font-family: var(--mono);
-            font-size: .78rem;
+            font-size: 13px;
             font-weight: 500;
             background: #fff8e1;
             color: #e65100;
@@ -305,8 +305,8 @@
         .metric-card.total .metric-icon { color: var(--neutral-400); opacity: 1; }
         .metric-card.correct { background: #e8f5e9; border-color: #c8e6c9; color: #1b5e20; }
         .metric-card.warning { background: #fff3e0; border-color: #ffe0b2; color: #8a4500; }
-        .metric-icon { font-size: 1.5rem; opacity: .85; flex-shrink: 0; }
-        .metric-value { font-size: 30px; font-weight: 500; line-height: 1; letter-spacing: -.02em; }
+        .metric-icon { font-size: 20px; opacity: .85; flex-shrink: 0; }
+        .metric-value { font-size: 20px; font-weight: 500; line-height: 1; letter-spacing: -.02em; }
         .metric-label { margin-top: 4px; font-size: 12px; opacity: .85; font-weight: 400; }
 
         /* ══ BARRA DE PROGRESO — igual que manifiesto ══ */
@@ -370,7 +370,7 @@
         .tbl-wrap::-webkit-scrollbar-track { background: var(--neutral-50); }
         .tbl-wrap::-webkit-scrollbar-thumb { background: var(--neutral-200); border-radius: 99px; }
 
-        table { width: 100%; border-collapse: collapse; font-size: .78rem; background: white; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; background: white; }
         thead { position: sticky; top: 0; z-index: 10; }
         th {
             text-align: left; padding: 11px 13px;
@@ -405,7 +405,7 @@
         /* Tabla virtual: filas espaciadoras que conservan el alto de las filas no pintadas */
         #dataTable tr.tbl-espaciador td { position: static; padding: 0; border: 0; background: transparent !important; box-shadow: none; }
         #dataTable td.tbl-sin-resultados { position: static; text-align: center; padding: 24px; color: var(--neutral-600); background: white; }
-        .tbl-hint { display: none; margin: 0 0 8px; font-size: .78rem; color: var(--neutral-600); }
+        .tbl-hint { display: none; margin: 0 0 8px; font-size: 13px; color: var(--neutral-600); }
         @media (max-width: 900px) {
             .tbl-hint { display: block; }
             .chk { width: 24px; height: 24px; }
@@ -487,13 +487,13 @@
             .section-content { padding: 18px 16px; }
             .metrics-grid { gap: 10px; }
             .metric-card { padding: 14px 16px; }
-            .metric-value { font-size: 1.6rem; }
+            .metric-value { font-size: 20px; }
             .scan-fields { grid-template-columns: 1fr 1fr; }
         }
         @media(max-width: 480px){
             .metrics-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
             .metric-card { padding: 12px 6px; flex-direction: column; text-align: center; gap: 6px; }
-            .metric-value { font-size: 1.4rem; }
+            .metric-value { font-size: 20px; }
             .scan-fields { grid-template-columns: 1fr; }
         }
 
@@ -510,7 +510,7 @@
   box-shadow: none;
 }
 .metric-card:hover { transform: none; border-color: var(--ds-outline); }
-.metric-value { font-family: var(--font-mono); font-size: 28px; line-height: 32px; font-weight: 700; letter-spacing: .5px; font-variant-numeric: tabular-nums; }
+.metric-value { font-family: var(--font-mono); font-size: 20px; line-height: 32px; font-weight: 700; letter-spacing: .5px; font-variant-numeric: tabular-nums; }
 .metric-label { font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: .2px; color: var(--ds-on-surface-variant); opacity: 1; }
 .metric-card.total .metric-icon { color: var(--ds-primary); }
 .metric-card.correct .metric-value, .metric-card.correct .metric-icon { color: var(--ds-success); }
@@ -554,3 +554,6 @@
   .metric-card:nth-child(4) { border-left: 0 !important; }
   .metric-card:nth-child(n+4) { border-top: 1px solid var(--ds-surface-container-high) !important; }
 }
+
+/* Sin datos: el mensaje respira dentro del marco de la tabla */
+.tbl-wrap { border: 1px solid var(--ds-outline-variant); }

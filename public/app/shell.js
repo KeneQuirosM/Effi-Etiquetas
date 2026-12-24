@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
 const RUTAS = {
   generador: { titulo: 'Generador de etiquetas', sub: 'Configura el rótulo y valida la vista previa antes de imprimir.', movil: 'Etiquetas · Bodega' },
   masiva: { titulo: 'Impresión masiva', sub: 'Elige una tienda y cuántas etiquetas imprimir de cada producto.', movil: 'Impresión masiva' },
-  rotulo: { titulo: 'Rótulo A4', sub: 'Diseña e imprime rótulos de estantería en hoja Carta o A4.', movil: 'Rótulo A4' },
+  rotulo: { titulo: 'Rótulo', sub: 'Diseña e imprime rótulos de estantería en hoja Carta o A4.', movil: 'Rótulo' },
   panel: { titulo: 'Panel de coordinador', sub: 'Inventario, configuración, usuarios y seguimiento de la bodega.', movil: 'Panel de coordinador' },
   ...Object.fromEntries(Object.entries(MODULOS).map(([k, m]) => [k, { titulo: m.titulo, sub: m.sub, movil: m.movil || m.titulo, modulo: true }])),
 };
@@ -95,6 +95,15 @@ const vistaGenerador = {
     });
     ctx.escuchar(sel, 'change', pintarFormato);
     pintarFormato();
+
+    // Vista previa: la etiqueta se dibuja a su tamaño real (4 in = 384 px) y se
+    // reduce para caber en el escenario, así nada cambia de renglón en pantalla.
+    // Al imprimir no se aplica (la regla que usa --etq-zoom es solo de pantalla).
+    const hoja = raiz.querySelector('.gen-hoja');
+    const escalar = () => {
+      if (hoja.clientWidth) hoja.style.setProperty('--etq-zoom', Math.min(1, Math.floor(hoja.clientWidth / 384 * 1000) / 1000));
+    };
+    new ResizeObserver(escalar).observe(hoja);
 
     // Celular: pestañas Configurar / Vista previa y resumen del producto
     const grid = $('gen-grid');
@@ -205,6 +214,14 @@ function pintarRuta(destino) {
     if (on !== i.hasAttribute('data-relleno')) { i.toggleAttribute('data-relleno', on); }
   });
   pintarIconosDS(document.querySelector('.rail'));
+  // Si el menú no cabe entero, la pantalla actual queda siempre a la vista
+  const activo = document.querySelector('.rail .ui-nav-item[aria-current="page"]');
+  if (activo) {
+    const nav = document.querySelector('.rail-nav');
+    const a = activo.getBoundingClientRect(), n = nav.getBoundingClientRect();
+    if (a.bottom > n.bottom - 8) nav.scrollTop += a.bottom - n.bottom + 16;
+    else if (a.top < n.top + 8) nav.scrollTop -= n.top - a.top + 16;
+  }
   $('anuncio-ruta').textContent = r.titulo;
   if (!primera) $('page-titulo').focus({ preventScroll: true });
   primera = false;

@@ -450,7 +450,7 @@ function switchTab(id) {
   tabBtn?.classList.add('active');
   // En celular las pestañas van en una fila deslizable: centrar la activa
   // (solo en horizontal, sin mover la página)
-  const tira = tabBtn?.parentElement;
+  const tira = tabBtn?.closest('.coord-tabs');
   if (tira && tira.scrollWidth > tira.clientWidth) {
     const r = tabBtn.getBoundingClientRect(), t = tira.getBoundingClientRect();
     tira.scrollTo({ left: tira.scrollLeft + (r.left - t.left) - (t.width - r.width) / 2, behavior: 'smooth' });
@@ -631,8 +631,7 @@ async function deleteTienda() {
     await apiDelete('/api/tiendas', { id: tienda.id });
     await loadData();
     populateTiendas();
-    document.getElementById('manage-inv-list').innerHTML =
-      '<div class="inv-item"><span class="item-name" style="color:var(--muted)">Selecciona una tienda</span></div>';
+    renderManageList();
     notify(`Tienda "${tienda.nombre}" eliminada`, 'danger');
   } catch(e) { notify(e.message, 'danger'); }
 }
@@ -641,6 +640,7 @@ function renderManageList() {
   const idx = document.getElementById('m-select-tienda').value;
   const container = document.getElementById('manage-inv-list');
   const tiendaM = getTienda(idx);
+  document.getElementById('m-eliminar-tienda').disabled = idx === '' || !tiendaM;
   if (idx === '' || !tiendaM) {
     container.innerHTML = '<div class="inv-item"><span class="item-name" style="color:var(--muted)">Selecciona una tienda</span></div>';
     return;
@@ -3228,7 +3228,7 @@ const NAV_BOTONES = {
   almacen:      { clave: 'mostrar_btn_almacen',      nombre: 'Gestión de almacén',      defecto: true },
   devoluciones: { clave: 'mostrar_btn_devoluciones', nombre: 'Gestión de devoluciones', defecto: false },
   manifiestos:  { clave: 'mostrar_btn_manifiestos',  nombre: 'Gestión de manifiestos',  defecto: true },
-  rotulo:       { clave: 'mostrar_btn_rotulo',       nombre: 'Rótulo A4',               defecto: true },
+  rotulo:       { clave: 'mostrar_btn_rotulo',       nombre: 'Rótulo',               defecto: true },
   alistamiento: { clave: 'mostrar_btn_alistamiento', nombre: 'Alistamiento',            defecto: true },
   conteos:      { clave: 'mostrar_btn_conteos',      nombre: 'Conteos',                 defecto: true },
   recepcion:    { clave: 'mostrar_btn_recepcion',    nombre: 'Recepción de mercancía',  defecto: true },
@@ -3505,7 +3505,6 @@ function renderPermisos() {
         return `
         <label class="nav-toggle-row" for="perm-${k}">
           <span>${esc(nombre)}</span>
-          <span class="nav-toggle-estado${on ? ' on' : ''}">${on ? 'Visible' : 'Oculto'}</span>
           <span class="switch-toggle">
             <input type="checkbox" id="perm-${k}" data-permiso="${k}"${on ? ' checked' : ''}>
             <span class="switch-track"></span>
@@ -4002,7 +4001,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!isTokenExpired(savedToken)) {
       // Token vigente — restaurar sin llamada al servidor
       activateCoord(savedToken, localStorage.getItem(REFRESH_KEY));
-      if (coordUnlocked && !isOffline) notify('Sesión restaurada', 'success');   // sin mezclarlo con el aviso de error de carga   // false = se cerró por inactividad
     } else {
       // Token expirado — intentar renovar con el refresh_token
       const renewed = await tryRefreshToken();
@@ -4376,7 +4374,7 @@ function actualizarMedidores() {
   const tarjeta = (n, txt, tono) => `<div class="rc-res rc-res-${tono}"><strong>${n}</strong><span>${esc(txt)}</span></div>`;
   const filtro = (n, txt, tono) => {
     const on = rcFiltroTono === tono;
-    return `<button type="button" class="rc-res rc-res-${tono}${on ? ' activo' : ''}" aria-pressed="${on}" onclick="rcFiltrar('${tono}')"><strong>${n}</strong><span>${esc(txt)}</span></button>`;
+    return `<button type="button" class="rc-res rc-res-${tono}${n ? '' : ' cero'}${on ? ' activo' : ''}" aria-pressed="${on}" onclick="rcFiltrar('${tono}')"><strong>${n}</strong><span>${esc(txt)}</span></button>`;
   };
   let html = '';
   if (abiertas.length || rcEstadoActual === 'abiertas') {
@@ -4674,8 +4672,8 @@ function renderCierres() {
     ['ok', base.length, base.length === 1 ? 'cierre registrado' : 'cierres registrados'],
     ['warn', conFallas, conFallas === 1 ? 'con fallas' : 'con fallas'],
     ['falta', faltan.length, faltan.length === 1 ? 'día sin cierre' : 'días sin cierre'],
-    ['pct', pct === null ? '—' : `${pct}%`, 'de puntos cumplidos']
-  ].map(([t, n, l]) => `<div class="ci-kpi ci-kpi-${t}"><strong>${esc(n)}</strong><span>${esc(l)}</span></div>`).join('');
+    ['pct', pct === null ? '—' : `${pct.toLocaleString('es-CR')}%`, 'de puntos cumplidos']
+  ].map(([t, n, l]) => `<div class="ci-kpi ci-kpi-${t}${n ? '' : ' cero'}"><strong>${esc(n)}</strong><span>${esc(l)}</span></div>`).join('');
 
   // Calendario: un cuadro por día del rango
   const porDia = new Map();
