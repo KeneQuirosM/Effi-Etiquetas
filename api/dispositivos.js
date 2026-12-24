@@ -50,7 +50,7 @@ export default async function handler(req, res) {
 
     // ── Público: canjear el token del QR por una credencial ──
     if (req.method === 'POST' && accion === 'vincular') {
-      if (!rateLimit(req, res, { max: 10, windowMs: 60000 })) return;
+      if (!rateLimit(req, res, { max: 10, windowMs: 60000, clave: 'dispositivos' })) return;
       const token = String((req.body || {}).token || '');
       if (!TOKEN_RE.test(token)) return res.status(400).json({ error: 'Código QR inválido. Pide uno nuevo.' });
 

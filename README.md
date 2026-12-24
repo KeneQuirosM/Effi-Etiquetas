@@ -106,6 +106,8 @@ La aplicación es una SPA: `index.html` tiene el menú lateral persistente y cad
 - Los cortes se guardan en la base (sin límite de historial), cada dato en su fila para poder auditar: el mercado, el alistamiento por guía (con destinatario), las asignaciones por persona y lo marcado como alistado. También tiendas, configuración y tablas de ubicaciones, así todo se comparte entre equipos
 - Público, como Conteos (sin iniciar sesión): cualquiera sube el corte, asigna, guarda, marca alistados e imprime. Al entrar se escoge "¿Quién eres?" de la lista de personas de Conteos (se recuerda en el equipo) y ese nombre queda en cada corte y en cada artículo marcado; el responsable del corte es obligatorio para guardar. Borrar cortes y la Configuración (rangos, ubicaciones, tiendas) piden sesión de coordinador con el permiso "Subir cortes, asignar y configurar". Con "Exigir dispositivo vinculado" encendido, solo los equipos vinculados pueden usarlo (también para ver, porque tiene nombres de clientes). El botón del menú está visible para todos; se puede ocultar en Configuración > Botones del menú
 - **Salidas por ID y tienda** (Panel de Coordinador > pestaña "Salidas", permiso "Salidas por ID (mercado)"): cuántas unidades salen de cada ID en cada tienda en un rango de fechas (de los cortes guardados, por la fecha del corte). Una guía que aparece en varios cortes cuenta **una sola vez**, en el primero donde salió (aunque ese corte quede antes del rango); las repeticiones se listan aparte. Trae franja de totales (unidades, guías, IDs, tiendas, cortes, promedio por día y por guía), barras por día con promedio, ranking de tiendas (tocar una filtra todo), tabla por tienda o ranking general con búsqueda, orden por columna, tendencia por ID y detalle por día al abrir una fila, y Excel (por ID y tienda con una columna por día, por tienda, por día y guías repetidas). Si el rango llega a hoy se refresca sola cada 2 minutos
+- **Hoy** (Panel de Coordinador > pestaña "Hoy", permiso "Hoy", es la pestaña inicial): lo que necesita atención en este momento, sin abrir pestaña por pestaña: recepciones vencidas, por vencer o sin ajuste, avance de los cortes de hoy, etiquetas por imprimir, conteos sin copiar a Google Sheets, cierres de bodega que faltan (el último día laboral y, después de la hora de salida, el de hoy) y vencimientos en 30 días. Cada perfil ve solo los bloques de las pestañas que tiene permitidas. Se refresca sola cada 2 minutos
+- **Vencimientos** (Panel de Coordinador > pestaña "Vencimientos", con el permiso de Conteos): productos contados que ya vencieron (últimos 90 días) o vencen en 30, 60 o 90 días, por tienda y lote, con filtro por plazo, tienda y texto. Muestra lo contado, no lo que queda: las salidas no se descuentan
 
 ---
 
@@ -168,7 +170,8 @@ effi-etiquetas/
 │   ├── _supabase.js          # cliente Supabase admin compartido
 │   ├── _cors.js              # CORS centralizado (env var ALLOWED_ORIGIN)
 │   ├── _auth.js              # requireUser(): valida el token del coordinador
-│   ├── _rateLimit.js         # rate limit en memoria para endpoints públicos
+│   ├── _rateLimit.js         # rate limit en memoria por IP y acción, para endpoints públicos
+│   ├── _seguimiento.js       # lecturas de las pestañas "Hoy" y "Vencimientos"
 │   ├── _sheets.js            # envío opcional de conteos a Google Sheets
 │   ├── auth.js               # login con Supabase Auth
 │   ├── refresh.js            # renovar token JWT (auto-refresh en frontend)
@@ -184,6 +187,7 @@ effi-etiquetas/
 ├── public/
 │   ├── index.html/js/css     # generador de etiquetas + panel de coordinador ("/")
 │   ├── panel-salidas.js/css  # pestaña "Salidas" del panel (salidas por ID y tienda; ?v= en index.html)
+│   ├── panel-hoy.js, panel-vencimientos.js, panel-seguimiento.css  # pestañas "Hoy" y "Vencimientos" (?v= en index.html)
 │   ├── decoracion.js         # decoración de temporada
 │   ├── navidad.css           # tema Navidad (solo pantalla)
 │   ├── halloween.css         # tema Halloween (solo pantalla)

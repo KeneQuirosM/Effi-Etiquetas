@@ -142,27 +142,57 @@ function buildExcelTiendaIndex(excelRows, cleanText, idxs) {
   return index;
 }
 
+// Encabezado de ID: "id" al inicio de una palabra. Buscarlo en cualquier parte
+// confundía "cantIDad", "unIDades" y "distribuIDor" con una columna de ID.
+const EMPIEZA_CON_ID = /(^|[^a-z])id/;
+
+// Qué tan claro es que un encabezado (ya limpio) sea el de la cantidad: menor es
+// mejor, 0 = no lo es. "cant" va como palabra completa por "Cantón", y se
+// descartan fechas, precios y consecutivos ("Fecha de salida", "Número de salida").
+function prioridadCantidad(nk) {
+  if (nk.includes('guia') || EMPIEZA_CON_ID.test(nk)) return 0;
+  if (/fecha|hora|date|precio|valor|costo|numero|nro|bodega|tipo|estado|usuario/.test(nk)) return 0;
+  if (/\bcant(idad(es)?)?\b/.test(nk)) return 1;
+  if (/\b(qty|unidades)\b/.test(nk)) return 2;
+  return nk.includes('salida') ? 3 : 0;
+}
+
+// Unidades de una celda de cantidad. Vacía o con texto cuenta 1 (la fila es una
+// salida); 0 o negativa no suma. En CSV la cantidad llega como texto: un punto o
+// una coma seguidos de grupos de 3 cifras son separadores de miles.
+function unidadesDeCelda(val) {
+  if (val === undefined || val === null || String(val).trim() === '') return 1;
+  let n;
+  if (typeof val === 'number') n = val;
+  else {
+    const t = String(val).replace(/\s/g, '');
+    n = parseFloat(/^-?[1-9]\d{0,2}([.,]\d{3})+$/.test(t) ? t.replace(/[.,]/g, '') : t.replace(',', '.'));
+  }
+  if (!Number.isFinite(n)) return 1;
+  return Math.max(0, n);
+}
+
 // Detecta qué columnas del Excel corresponden a tienda/id/descripción/cantidad según el nombre del header
 function detectExcelColumns(excelRows, cleanText) {
   let colTiendas = [];
   let colId = null;
   let colDesc = null;
   let colQty = null;
+  let mejorQty = Infinity;
 
   const H = excelRows[0].map(c => cleanText(c));
   H.forEach((nk, index) => {
     if (nk.includes('tienda') || nk.includes('store') || nk.includes('fuente') || nk.includes('distribuidor') || nk.includes('proveedor')) {
       colTiendas.push(excelRows[0][index]);
     }
-    if ((nk.includes('id') || nk.includes('codigo') || nk.includes('sku') || nk.includes('ref')) && !nk.includes('desc') && !nk.includes('guia')) {
+    if ((EMPIEZA_CON_ID.test(nk) || nk.includes('codigo') || nk.includes('sku') || nk.includes('ref')) && !nk.includes('desc') && !nk.includes('guia')) {
       if (!colId || nk === 'id' || nk === 'id articulo' || nk === 'codigo') colId = excelRows[0][index];
     }
     if ((nk.includes('desc') || nk.includes('producto') || nk.includes('nombre') || nk.includes('art')) && !nk.includes('id') && !nk.includes('codigo')) {
       if (!colDesc || nk.includes('desc') || nk.includes('producto')) colDesc = excelRows[0][index];
     }
-    if (nk.includes('cant') || nk.includes('qty') || nk.includes('unidades') || nk.includes('salida')) {
-      if (!nk.includes('guia') && !nk.includes('id')) colQty = excelRows[0][index];
-    }
+    const prioridad = prioridadCantidad(nk);
+    if (prioridad && prioridad < mejorQty) { mejorQty = prioridad; colQty = excelRows[0][index]; }
   });
 
   return { colTiendas, colId, colDesc, colQty };
@@ -197,15 +227,8 @@ function matchProductQty(prod, tienda, excelByTienda, cleanText, idxs) {
                            (!rowId && rowDesc && rowDesc === dbProdNameClean);
 
       if (productMatch) {
-        let rowQty = 1;
-        if (idxs.qtyIdx >= 0) {
-          const val = row[idxs.qtyIdx];
-          if (val !== undefined && val !== null && val !== '') {
-            const parsed = parseFloat(String(val).replace(',', '.'));
-            if (!isNaN(parsed) && parsed > 0 && parsed < 1000) rowQty = parsed;
-          }
-        }
-        totalQty += rowQty;
+        // Sin columna de cantidad, cada fila es una unidad
+        totalQty += idxs.qtyIdx >= 0 ? unidadesDeCelda(row[idxs.qtyIdx]) : 1;
       }
     });
   });

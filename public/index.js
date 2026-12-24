@@ -463,6 +463,8 @@ function switchTab(id) {
   if (id === 'tab-recepciones') { populateRcTiendas(); cargarRecepciones(); }
   if (id === 'tab-cierres' && !cierresPanel) ciPreset('semana');
   if (id === 'tab-salidas') window.abrirSalidas?.();   // panel-salidas.js
+  if (id === 'tab-hoy') window.abrirHoy?.();           // panel-hoy.js
+  if (id === 'tab-vencimientos') window.abrirVencimientos?.();   // panel-vencimientos.js
   if (id === 'tab-config') {
     if (puede('cfg-conteos')) cargarOpcionesConteos();
     if (puede('cfg-disp')) cargarDispositivos();
@@ -753,6 +755,8 @@ function lockCoord(motivo) {
   bitacoraAbierta = false;
   limpiarDatosCierres();
   window.limpiarSalidas?.();
+  window.limpiarHoy?.();
+  window.limpiarVencimientos?.();
   dispositivosLista = [];
   permisosRoles = inactividadRoles = null;
   limpiarDatosTraslado();
@@ -3387,6 +3391,9 @@ async function cargarPerfil() {
       }
       if (!puede('tab-cierres')) limpiarDatosCierres();
       if (!puede('tab-salidas')) window.limpiarSalidas?.();
+      if (!puede('tab-conteos')) window.limpiarVencimientos?.();
+      window.limpiarHoy?.();   // sus bloques dependen de varios permisos: se vuelve a pedir
+      if (puede('tab-hoy') && document.getElementById('tab-hoy').classList.contains('active')) window.abrirHoy?.();
       if (!puede('tab-recepciones')) {
         recepciones = null;
         document.getElementById('rc-lista')?.replaceChildren();
@@ -3435,9 +3442,9 @@ document.addEventListener('visibilitychange', refrescarPerfil);
 function permisosUI() {
   return [
     { titulo: 'Pestañas del panel', items: [
-      ['tab-add-item', 'Agregar producto'], ['tab-add-tienda', 'Nueva tienda'],
+      ['tab-hoy', 'Hoy'], ['tab-add-item', 'Agregar producto'], ['tab-add-tienda', 'Nueva tienda'],
       ['tab-manage', 'Gestionar inventario'], ['tab-devol', 'Devoluciones'],
-      ['tab-conteos', 'Conteos'], ['tab-impresion', 'Impresión'], ['tab-recepciones', 'Recepciones'],
+      ['tab-conteos', 'Conteos y vencimientos'], ['tab-impresion', 'Impresión'], ['tab-recepciones', 'Recepciones'],
       ['tab-cierres', 'Cierres de bodega'], ['tab-salidas', 'Salidas por ID (mercado)']
     ] },
     { titulo: 'Secciones de Configuración', items: [

@@ -23,7 +23,7 @@ export default async function handler(req, res) {
   }
 
   // Frena probar contraseñas actuales por fuerza bruta con una sesión robada
-  if (!rateLimit(req, res, { max: 5, windowMs: 60000 })) return;
+  if (!rateLimit(req, res, { max: 5, windowMs: 60000, clave: 'cambiar-clave' })) return;
 
   try {
     const user = await requireUser(req, res);

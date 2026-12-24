@@ -8,6 +8,7 @@ import { registrar } from './_bitacora.js';
 import { rateLimit } from './_rateLimit.js';
 import { sheetsHabilitado, enviarConteoASheets, eliminarConteoDeSheets } from './_sheets.js';
 import { exigirDispositivo } from './_dispositivo.js';
+import { leerHoy, leerVencimientos, sumarDias, VENC_ADELANTE_DIAS, VENC_ATRAS_DIAS } from './_seguimiento.js';
 
 const BUCKET = 'conteos';
 const MAX_FOTO_BYTES = 3 * 1024 * 1024;   // ya llega comprimida desde el navegador
@@ -126,6 +127,30 @@ export default async function handler(req, res) {
       return res.status(200).json(await leerOpciones());
     }
 
+    // ── GET ?accion=vencimientos: conteos vencidos o por vencer (pestaña "Vencimientos") ──
+    if (req.method === 'GET' && req.query?.accion === 'vencimientos') {
+      const user = await requirePermiso(req, res, 'tab-conteos');
+      if (!user) return;
+      const hoy = fechaCR(Date.now());
+      const { data, error } = await leerVencimientos(sumarDias(hoy, -VENC_ATRAS_DIAS), sumarDias(hoy, VENC_ADELANTE_DIAS));
+      if (error) {
+        console.error('Error consultando vencimientos:', error);
+        return res.status(500).json({ error: 'No se pudieron cargar los vencimientos' });
+      }
+      return res.status(200).json({ hoy, conteos: data });
+    }
+
+    // ── GET ?accion=hoy: resumen del día (pestaña "Hoy") ──
+    // Trae solo los bloques que el perfil puede ver en su propia pestaña.
+    if (req.method === 'GET' && req.query?.accion === 'hoy') {
+      const user = await requirePermiso(req, res, 'tab-hoy');
+      if (!user) return;
+      const ahora = Date.now();
+      const hoy = fechaCR(ahora);
+      const bloques = await leerHoy(await permisosDe(user), hoy, ahora);
+      return res.status(200).json({ hoy, ahora: new Date(ahora).toISOString(), ...bloques });
+    }
+
     // ── ESTACIÓN DE IMPRESIÓN (solo coordinador) ──
     // La pestaña "Impresión" de index.html, abierta en la PC de la impresora,
     // consulta cada pocos segundos los conteos que pidieron etiqueta.
@@ -210,9 +235,9 @@ export default async function handler(req, res) {
     const accionCola = req.query?.accion;
     if ((accionCola === 'cola' && ['GET', 'POST', 'DELETE'].includes(req.method))
         || (accionCola === 'cola_impreso' && req.method === 'POST')) {
-      // La lectura no pasa por rateLimit: el contador es uno por IP y toda la
-      // bodega sale por la misma; la campanita consulta cada 30 s en cada equipo
-      if (req.method !== 'GET' && !rateLimit(req, res, { max: 60, windowMs: 60000 })) return;
+      // La lectura no pasa por rateLimit: toda la bodega sale por la misma IP y
+      // la campanita consulta cada 30 s en cada equipo
+      if (req.method !== 'GET' && !rateLimit(req, res, { max: 60, windowMs: 60000, clave: 'cola' })) return;
       const acceso = await accesoCola(req, res);
       if (!acceso) return;
       const limite = new Date(Date.now() - COLA_VIGENCIA_MS).toISOString();
@@ -569,7 +594,7 @@ export default async function handler(req, res) {
     // Un cierre por día y bodega: si ya existe responde 409 codigo 'cierre_existe'
     // y el celular pregunta antes de mandar reemplazar: true.
     if (req.method === 'GET' && req.query?.accion === 'cierres') {
-      if (!rateLimit(req, res, { max: 60, windowMs: 60000 })) return;
+      if (!rateLimit(req, res, { max: 60, windowMs: 60000, clave: 'cierres-leer' })) return;
       const dias = Math.min(CIERRE_MAX_ATRAS_DIAS, Math.max(1, Number(req.query.dias) || 21));
       const hoy = fechaCR(Date.now());
       const desde = fechaCR(Date.now() - dias * 86400000);
@@ -588,7 +613,7 @@ export default async function handler(req, res) {
     }
 
     if (req.method === 'POST' && req.query?.accion === 'cierre') {
-      if (!rateLimit(req, res, { max: 20, windowMs: 60000 })) return;
+      if (!rateLimit(req, res, { max: 20, windowMs: 60000, clave: 'cierre' })) return;
       if (!(await exigirDispositivo(req, res))) return;
 
       const b = req.body || {};
@@ -746,7 +771,7 @@ export default async function handler(req, res) {
     // hora se pueden corregir en el celular (recibido_en, ISO); sin ella vale la
     // del servidor. creado_en guarda siempre cuándo se registró de verdad.
     if (req.method === 'POST' && req.query?.accion === 'recepcion') {
-      if (!rateLimit(req, res, { max: 20, windowMs: 60000 })) return;
+      if (!rateLimit(req, res, { max: 20, windowMs: 60000, clave: 'recepcion' })) return;
       if (!(await exigirDispositivo(req, res))) return;
 
       const b = req.body || {};
@@ -1013,7 +1038,7 @@ export default async function handler(req, res) {
     // Público (conteos.html se usa desde el celular sin sesión de
     // coordinador), por eso va con rate limit, igual que devoluciones.
     if (req.method === 'POST') {
-      if (!rateLimit(req, res, { max: 20, windowMs: 60000 })) return;
+      if (!rateLimit(req, res, { max: 20, windowMs: 60000, clave: 'conteo' })) return;
       // Con "Exigir dispositivo vinculado" encendido, solo celulares vinculados por QR
       if (!(await exigirDispositivo(req, res))) return;
 

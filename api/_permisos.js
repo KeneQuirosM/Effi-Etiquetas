@@ -23,12 +23,13 @@ export const PERMISOS_CLAVE = 'permisos_roles';
 
 // clave: [defecto coordinador, defecto bodeguero, nombre para la bitácora]
 export const PERMISOS = {
-  // Pestañas del panel
+  // Pestañas del panel (la de Vencimientos usa el permiso de Conteos)
+  'tab-hoy':          [true, false, 'Pestaña Hoy'],
   'tab-add-item':     [true, false, 'Pestaña Agregar Producto'],
   'tab-add-tienda':   [true, false, 'Pestaña Nueva Tienda'],
   'tab-manage':       [true, false, 'Pestaña Gestionar Inventario'],
   'tab-devol':        [true, false, 'Pestaña Devoluciones'],
-  'tab-conteos':      [true, true, 'Pestaña Conteos'],
+  'tab-conteos':      [true, true, 'Pestañas Conteos y Vencimientos'],
   'tab-impresion':    [true, true, 'Pestaña Impresión'],
   'tab-recepciones':  [true, false, 'Pestaña Recepciones'],
   'tab-cierres':      [true, false, 'Pestaña Cierres de bodega'],
