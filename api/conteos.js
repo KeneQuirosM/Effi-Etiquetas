@@ -202,7 +202,7 @@ export default async function handler(req, res) {
     // Conteos siguen su camino (la estación), pero si nadie las imprime
     // aparecen también en la campanita. Todo dura 1 hora.
     //   GET    ?accion=cola                         -> { pendientes, impresas, ahora }
-    //   POST   ?accion=cola { quien, tienda_id, items: [{ producto_codigo, copias }] }
+    //   POST   ?accion=cola { quien, tienda_id, formato?: 'estandar'|'numeracion', items: [{ producto_codigo, copias }] }
     //   POST   ?accion=cola_impreso { tipo: 'cola'|'conteo', id, quien? } -> { reclamado }
     //   DELETE ?accion=cola { id }                   -> quita una etiqueta pendiente
     // Acceso: público como Conteos (dispositivo vinculado si se exige); una
@@ -262,6 +262,8 @@ export default async function handler(req, res) {
         }
         const tiendaId = Number(b.tienda_id);
         if (!Number.isInteger(tiendaId) || tiendaId <= 0) return res.status(400).json({ error: 'Tienda inválida' });
+        const formato = b.formato ?? 'estandar';
+        if (formato !== 'estandar' && formato !== 'numeracion') return res.status(400).json({ error: 'Tipo de etiqueta inválido' });
         const items = Array.isArray(b.items) ? b.items : [];
         if (!items.length || items.length > COLA_MAX_ITEMS) {
           return res.status(400).json({ error: `Envía entre 1 y ${COLA_MAX_ITEMS} productos` });
@@ -292,9 +294,11 @@ export default async function handler(req, res) {
         const { error: lErr } = await supabaseAdmin.from('etiquetas_cola').delete().lt('pedido_en', limite);
         if (lErr) console.error('Error limpiando la cola de etiquetas:', lErr);
 
-        // Si el producto ya está pendiente se suman las copias (y se renueva la hora)
+        // Si el producto ya está pendiente con el mismo tipo de etiqueta se suman
+        // las copias (y se renueva la hora). select('*'): formato puede no existir
+        // todavía (falta re-ejecutar etiquetas_cola.sql) y entonces todo es estándar
         const { data: previas, error: eErr } = await supabaseAdmin
-          .from('etiquetas_cola').select('id, producto_codigo, copias')
+          .from('etiquetas_cola').select('*')
           .eq('tienda_id', tiendaId).in('producto_codigo', codigos).is('impreso_en', null).gte('pedido_en', limite);
         if (eErr) throw eErr;
         const ahora = new Date().toISOString();
@@ -303,7 +307,7 @@ export default async function handler(req, res) {
         for (const codigo of codigos) {
           const copias = copiasPor.get(codigo);
           etiquetas += copias;
-          const previa = (previas || []).find(p => p.producto_codigo === codigo);
+          const previa = (previas || []).find(p => p.producto_codigo === codigo && (p.formato || 'estandar') === formato);
           if (previa) {
             const { error } = await supabaseAdmin.from('etiquetas_cola')
               .update({ copias: Math.min(COLA_MAX_COPIAS, previa.copias + copias), pedido_por: quien, pedido_en: ahora })
@@ -311,11 +315,16 @@ export default async function handler(req, res) {
             if (error) throw error;
           } else {
             nuevas.push({ tienda_id: tiendaId, tienda_nombre: tienda.nombre, producto_codigo: codigo,
-              producto_nombre: nombres.get(codigo), copias, pedido_por: quien, pedido_en: ahora });
+              producto_nombre: nombres.get(codigo), copias, pedido_por: quien, pedido_en: ahora,
+              ...(formato === 'estandar' ? {} : { formato }) });
           }
         }
         if (nuevas.length) {
           const { error } = await supabaseAdmin.from('etiquetas_cola').insert(nuevas);
+          if (error && formato !== 'estandar' && /formato/.test(error.message || '')) {
+            console.error('Falta la columna formato en etiquetas_cola:', error);
+            return res.status(500).json({ error: 'La cola todavía no acepta Numeración (falta ejecutar supabase/etiquetas_cola.sql). Usa Imprimir.' });
+          }
           if (error) throw error;
         }
         return res.status(201).json({ productos: codigos.length, etiquetas, sumadas: codigos.length - nuevas.length });

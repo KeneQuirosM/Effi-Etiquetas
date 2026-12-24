@@ -304,6 +304,10 @@
         <span data-icono="search"></span>
         <input type="search" id="bulk-search" class="ui-input" placeholder="Buscar por nombre o ID" autocomplete="off" aria-label="Buscar producto por nombre o ID" oninput="filterBulkList()" disabled>
       </div>
+      <select class="ui-select bulk-formato-select" id="bulk-formato" aria-label="Tipo de etiqueta">
+        <option value="estandar">Etiqueta estándar</option>
+        <option value="numeracion">Numeración (hoja de corte)</option>
+      </select>
       <button class="ui-btn ui-btn-secundario" id="bulk-cola-btn" onclick="abrirEnvioCola()" disabled>Enviar a la cola</button>
       <button class="ui-btn ui-btn-primary" id="bulk-print-btn" onclick="printBulk()" disabled>Imprimir</button>
     </div>

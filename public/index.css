@@ -1004,6 +1004,15 @@ body {
   height: 100%;
 }
 
+/* La misma hoja en Impresión masiva (dentro de .bulk-label) */
+.bulk-numeracion {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(9, 1fr);
+  width: 100%;
+  height: 100%;
+}
+
 .num-cell {
   display: flex;
   align-items: center;

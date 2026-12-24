@@ -103,6 +103,30 @@ test('POST cola suma copias a un producto que ya está pendiente', async () => {
   assert.equal(upd.fila.pedido_por, 'Persona Dos');
 });
 
+test('POST cola con Numeración guarda el formato y no se suma a la estándar pendiente', async () => {
+  const pendiente = { id: 7, tienda_id: 1, producto_codigo: '4829', copias: 2, impreso_en: null, pedido_en: hace(10) };
+  const envio = formato => ({ body: { quien: 'Persona Uno', tienda_id: 1, formato, items: [{ producto_codigo: '4829', copias: 1 }] } });
+  let ll = simular({ cola: [pendiente] });   // fila sin formato = estándar
+  let res = await llamar('POST', 'cola', envio('numeracion'));
+  assert.equal(res.statusCode, 201);
+  assert.equal(res.body.sumadas, 0);
+  assert.equal(ll.insert.find(i => i.tabla === 'etiquetas_cola').fila[0].formato, 'numeracion');
+
+  ll = simular({ cola: [{ ...pendiente, formato: 'numeracion' }] });
+  res = await llamar('POST', 'cola', envio('numeracion'));
+  assert.equal(res.body.sumadas, 1);
+
+  // La estándar no manda la columna: funciona aunque falte re-ejecutar el .sql
+  ll = simular({ cola: [{ ...pendiente, formato: 'numeracion' }] });
+  res = await llamar('POST', 'cola', envio(undefined));
+  assert.equal(res.body.sumadas, 0);
+  assert.ok(!('formato' in ll.insert.find(i => i.tabla === 'etiquetas_cola').fila[0]));
+
+  simular();
+  res = await llamar('POST', 'cola', envio('otro'));
+  assert.equal(res.statusCode, 400);
+});
+
 test('con sesión, quien pide es el usuario de la sesión', async () => {
   const ll = simular();
   const res = await llamar('POST', 'cola', { headers: { authorization: 'Bearer tok_bodega' },

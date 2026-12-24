@@ -31,6 +31,10 @@ CREATE TABLE IF NOT EXISTS etiquetas_cola (
   impreso_por      TEXT
 );
 
+-- Tipo de etiqueta: la estándar o la hoja de corte con el ID repetido
+ALTER TABLE etiquetas_cola ADD COLUMN IF NOT EXISTS formato TEXT NOT NULL DEFAULT 'estandar'
+  CHECK (formato IN ('estandar', 'numeracion'));
+
 CREATE INDEX IF NOT EXISTS idx_etiquetas_cola_pendientes ON etiquetas_cola(pedido_en) WHERE impreso_en IS NULL;
 CREATE INDEX IF NOT EXISTS idx_etiquetas_cola_pedido ON etiquetas_cola(pedido_en);
 

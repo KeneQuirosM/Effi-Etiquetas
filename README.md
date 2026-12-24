@@ -18,7 +18,7 @@ La aplicación es una SPA: `index.html` tiene el menú lateral persistente y cad
 - Vista previa en formato 4×6" con actualización en vivo
 - Cuatro formatos: Estándar, Solo Observaciones, Frágil y Numeración (hoja de corte)
 - QR de ubicación física (activable/desactivable por el coordinador)
-- Impresión individual y masiva por tienda
+- Impresión individual y masiva por tienda; en la masiva se elige el tipo de etiqueta: estándar o Numeración (cada copia es una hoja de corte con el ID repetido)
 - **Cola de etiquetas (campanita)**: desde Impresión masiva, "Enviar a la cola" deja los productos y las copias pendientes (por ejemplo, desde el celular en el pasillo). Una estación de impresión activa los imprime sola; si no hay, quedan en la campanita de la barra superior, que todos ven, para imprimirlos o quitarlos. Las etiquetas de Conteos que nadie imprimió también aparecen ahí. Todo dura 1 hora
 - Rótulo A4 horizontal para identificación de estanterías
 - Logo de etiqueta y logo de rótulo personalizables (guardados en Supabase)
@@ -137,7 +137,7 @@ El guardado del almacén reemplaza el estado completo en una sola transacción c
 - `conteos_traslados` — historial de traslados de conteos entre tiendas/IDs (quién, cuándo, de dónde a dónde)
 
 **Cola de etiquetas** — `supabase/etiquetas_cola.sql`:
-- `etiquetas_cola` — etiquetas enviadas desde Impresión masiva para imprimir después (la campanita): tienda, producto, copias, quién la pidió y cuándo se imprimió. Duran 1 hora
+- `etiquetas_cola` — etiquetas enviadas desde Impresión masiva para imprimir después (la campanita): tienda, producto, copias, tipo de etiqueta (`formato`), quién la pidió y cuándo se imprimió. Duran 1 hora
 
 **Recepciones** — `supabase/recepciones.sql`:
 - `recepciones` — una fila por recepción de mercancía (tienda, cajas, recibido por, foto, fecha y hora del servidor) y su seguimiento: llegada del ajuste de inventario y cierre (quién y cuándo)

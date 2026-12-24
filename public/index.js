@@ -2132,7 +2132,7 @@ function renderEstacion(detalle, error) {
       <div class="inv-item">
         <span class="item-id">${esc(c.hora)}</span>
         <span class="item-name">ID ${esc(c.producto_codigo)} · ${esc(c.producto_nombre || '')} · ${esc(c.tienda_nombre)} · ${c.tipo === 'cola'
-          ? `${Number(c.copias)} copia${c.copias === 1 ? '' : 's'} · Cola · ${esc(c.pedido_por)}`
+          ? `${Number(c.copias)} copia${c.copias === 1 ? '' : 's'}${c.formato === 'numeracion' ? ' · Numeración' : ''} · Cola · ${esc(c.pedido_por)}`
           : `Mesa ${esc(c.mesa ?? '-')} · ${esc(c.contado_por)}`}</span>
         <button type="button" class="conteo-print" onclick="reimprimirEstacion(${i})" title="Reimprimir" aria-label="Reimprimir ${esc(c.producto_codigo)}">${PRINT_ICON_SVG}</button>
       </div>`).join('')
@@ -2499,10 +2499,16 @@ function printBulk() {
   const items = itemsBulkSeleccionados();
   if (!items.length) return notify('Selecciona al menos un producto', 'danger');
   const tiendaNombre = getTienda(tiendaIdx)?.nombre || '';
+  const formato = formatoBulk();
   // Cada fila se repite tantas veces como su cantidad, en el orden de la lista (por ID)
-  const etiquetas = items.flatMap(it => Array(it.copias).fill({ id: it.id, nombre: it.nombre, tienda: tiendaNombre }));
+  const etiquetas = items.flatMap(it => Array(it.copias).fill({ id: it.id, nombre: it.nombre, tienda: tiendaNombre, formato }));
   closeBulk();
   imprimirEtiquetasMasivas(etiquetas);
+}
+
+// Tipo de etiqueta elegido en Impresión masiva: 'estandar' | 'numeracion'
+function formatoBulk() {
+  return document.getElementById('bulk-formato')?.value === 'numeracion' ? 'numeracion' : 'estandar';
 }
 
 // Productos elegidos en Impresión masiva, en el orden de la lista: [{ id, nombre, copias }]
@@ -2516,7 +2522,8 @@ function itemsBulkSeleccionados() {
     }));
 }
 
-// Imprime etiquetas de impresión masiva: una por elemento de [{ id, nombre, tienda }].
+// Imprime etiquetas de impresión masiva: una por elemento de [{ id, nombre, tienda, formato }].
+// formato 'numeracion' = hoja de corte con el ID repetido; cualquier otro, la estándar.
 // La usan Impresión masiva, la cola de etiquetas (campanita) y la estación.
 function imprimirEtiquetasMasivas(etiquetas) {
   if (!etiquetas.length) return;
@@ -2528,6 +2535,9 @@ function imprimirEtiquetasMasivas(etiquetas) {
 
   const labelsHTML = etiquetas.map(e => {
     const id = String(e.id);
+    if (e.formato === 'numeracion') {
+      return `<div class="bulk-label"><div class="bulk-numeracion">${numeracionCeldasHTML(id)}</div></div>`;
+    }
     const nombre = String(e.nombre || '').toUpperCase();
     const tiendaNombre = String(e.tienda || '').toUpperCase();
     const len = nombre.length;
@@ -3021,9 +3031,8 @@ const QRCode = (function(){
 const NUMERACION_COLS = 8;
 const NUMERACION_ROWS = 9;
 
-function renderNumeracionGrid(idVal) {
-  const container = document.getElementById('label-numeracion');
-  if (!container) return;
+// Celdas de la hoja; las usan el generador y la impresión masiva
+function numeracionCeldasHTML(idVal) {
   const raw = idVal || '0000';
   const val = esc(raw);
   const len = raw.length;
@@ -3033,7 +3042,12 @@ function renderNumeracionGrid(idVal) {
   for (let i = 0; i < total; i++) {
     html += `<div class="num-cell"><div class="num-box" style="font-size:${size}">${val}</div></div>`;
   }
-  container.innerHTML = html;
+  return html;
+}
+
+function renderNumeracionGrid(idVal) {
+  const container = document.getElementById('label-numeracion');
+  if (container) container.innerHTML = numeracionCeldasHTML(idVal);
 }
 
 /* ── UPDATE PREVIEW WITH QR ─────────────────────────── */

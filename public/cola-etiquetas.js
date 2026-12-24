@@ -12,7 +12,7 @@
  * pestaña Impresión no hace falta vincular.
  *
  * Usa lo de index.js (API, coordUnlocked, coordToken, puede, getTienda,
- * itemsBulkSeleccionados, bulkSelectNone, imprimirEtiquetasMasivas,
+ * itemsBulkSeleccionados, formatoBulk, bulkSelectNone, imprimirEtiquetasMasivas,
  * imprimirEtiquetaConteo) y de shared/ (apiRequestJSON, esc, notify, confirmar).
  * index.js llama a imprimirColaEnEstacion() en cada vuelta de la estación.
  */
@@ -117,6 +117,7 @@ function colaDetalle(it) {
     if (it.lote) partes.push(`Lote ${it.lote}`);
   } else {
     partes.push(`${Number(it.copias)} copia${Number(it.copias) === 1 ? '' : 's'}`);
+    if (it.formato === 'numeracion') partes.push('Numeración');
   }
   if (it.pedido_por) partes.push(it.pedido_por);
   return partes.filter(Boolean).map(esc).join(' · ');
@@ -179,7 +180,7 @@ function abrirColaDialogo() {
 // Etiquetas de la cola con la misma etiqueta de Impresión masiva, en un solo trabajo
 function imprimirColaItems(items) {
   const etiquetas = items.flatMap(it => Array(Math.max(1, Number(it.copias) || 1))
-    .fill({ id: it.producto_codigo, nombre: it.producto_nombre, tienda: it.tienda_nombre }));
+    .fill({ id: it.producto_codigo, nombre: it.producto_nombre, tienda: it.tienda_nombre, formato: it.formato }));
   imprimirEtiquetasMasivas(etiquetas);
 }
 
@@ -270,7 +271,7 @@ async function abrirEnvioCola() {
   const m = items.reduce((n, it) => n + it.copias, 0);
   const tienda = getTienda(tiendaId)?.nombre || '';
   document.getElementById('cola-envio-resumen').textContent =
-    `${items.length} producto${items.length === 1 ? '' : 's'} · ${m} etiqueta${m === 1 ? '' : 's'} de ${tienda}. ` +
+    `${items.length} producto${items.length === 1 ? '' : 's'} · ${m} etiqueta${m === 1 ? '' : 's'} ${formatoBulk() === 'numeracion' ? ' de numeración' : ''} de ${tienda}. ` +
     'Si la estación está activa se imprimen solas; si no, quedan en la campanita por 1 hora.';
 
   const campo = document.getElementById('cola-quien-campo');
@@ -303,11 +304,12 @@ async function enviarACola(ev) {
   const tiendaId = Number(document.getElementById('bulk-select-tienda').value);
   const items = itemsBulkSeleccionados().map(it => ({ producto_codigo: it.id, copias: it.copias }));
   if (!items.length) return;
+  const formato = formatoBulk() === 'numeracion' ? 'numeracion' : undefined;   // sin formato = estándar
   const btn = document.getElementById('cola-envio-ok');
   btn.disabled = true;
   try {
     if (!conSesion) { try { localStorage.setItem(COLA_QUIEN_KEY, sel.value); } catch (_) {} }
-    const r = await colaApi('POST', 'cola', { quien: conSesion ? undefined : sel.value, tienda_id: tiendaId, items });
+    const r = await colaApi('POST', 'cola', { quien: conSesion ? undefined : sel.value, tienda_id: tiendaId, formato, items });
     document.getElementById('cola-envio').close();
     bulkSelectNone();
     notify(`Enviadas a la cola: ${r.etiquetas} etiqueta${r.etiquetas === 1 ? '' : 's'}`, 'success');

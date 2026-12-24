@@ -673,7 +673,14 @@ body.app:is([data-ruta="manifiestos"], [data-ruta="almacen"], [data-ruta="trazab
 
 /* Impresión masiva: "Enviar a la cola" junto a Imprimir. En celular es la
    acción principal (barra fija abajo) e Imprimir queda a su lado. */
-.masiva-barra { grid-template-columns: minmax(200px, 280px) minmax(0, 1fr) auto auto; }
+.masiva-barra { grid-template-columns: minmax(200px, 280px) minmax(0, 1fr) 240px auto auto; }
+.masiva-barra .bulk-tienda-select, .masiva-barra .bulk-search { margin: 0; }
+/* Entre 768 y 1279 px: tienda y búsqueda arriba; tipo de etiqueta y acciones debajo */
+@media screen and (min-width: 768px) and (max-width: 1279px) {
+  .masiva-barra { grid-template-columns: 240px minmax(0, 1fr) auto auto; }
+  .masiva-barra .bulk-search { grid-column: 2 / -1; }
+  .masiva-barra #bulk-cola-btn { grid-column: 3; }
+}
 .masiva-barra #bulk-cola-btn { min-height: 40px; }
 @media screen and (max-width: 767px) {
   .masiva-barra { grid-template-columns: minmax(0, 1fr); }
