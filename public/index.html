@@ -1434,6 +1434,24 @@
   </div>
 </dialog>
 
+<!-- Recepciones: corregir la tienda (rcCambiarTienda en index.js) -->
+<dialog class="ui-confirm" id="rc-tienda-dialogo" aria-labelledby="rc-tienda-titulo">
+  <form method="dialog" onsubmit="rcGuardarTienda(event)">
+    <div class="ui-confirm-cuerpo">
+      <h2 class="ui-confirm-titulo" id="rc-tienda-titulo">Cambiar tienda</h2>
+      <p class="ui-confirm-texto" id="rc-tienda-resumen"></p>
+      <div class="ui-field cola-quien">
+        <label for="rc-tienda-nueva">Tienda correcta</label>
+        <select class="ui-select" id="rc-tienda-nueva" required></select>
+      </div>
+    </div>
+    <div class="ui-confirm-pie">
+      <button type="button" class="ui-btn" onclick="this.closest('dialog').close()">Cancelar</button>
+      <button type="submit" class="ui-btn ui-btn-primario" id="rc-tienda-ok">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog class="ui-confirm" id="cola-envio" aria-labelledby="cola-envio-titulo">
   <form method="dialog" id="cola-envio-form">
     <div class="ui-confirm-cuerpo">

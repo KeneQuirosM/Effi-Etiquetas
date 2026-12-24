@@ -3546,6 +3546,7 @@ const BITACORA_ACCIONES = {
   recepcion_ajuste:        ['Recepción', 'edit'],
   recepcion_finalizar:     ['Recepción', 'ok'],
   recepcion_reabrir:       ['Recepción', 'edit'],
+  recepcion_tienda:        ['Recepción', 'edit'],
   recepcion_borrar:        ['Recepción', 'del'],
   cierre_borrar:           ['Cierre de bodega', 'del'],
   config_cambiar:          ['Configuración', 'edit'],
@@ -4327,6 +4328,7 @@ function renderRecepciones() {
         <div class="rc-info">
           <div class="rc-titulo">
             <h3 class="rc-tienda">${esc(r.tienda_nombre)}</h3>
+            <button type="button" class="rc-borrar rc-editar" onclick="rcCambiarTienda(${id})" aria-label="Cambiar la tienda de la recepción #${id}" title="Cambiar tienda">${RC_ICONO_EDITAR}</button>
             <button type="button" class="rc-borrar" onclick="rcBorrar(${id})" aria-label="Eliminar la recepción #${id}" title="Eliminar recepción">${RC_ICONO_BASURA}</button>
           </div>
           <div class="rc-tags">
@@ -4416,6 +4418,51 @@ async function rcQuitarAjuste(id) {
     const res = await apiPost('/api/conteos?accion=recepcion_ajuste', { id, ajuste_en: null });
     rcReemplazar(res.recepcion, res.ahora);
   } catch (e) { notify(e.message || 'No se pudo quitar el ajuste', 'error'); }
+}
+
+// Corregir la tienda cuando en bodega se eligió mal
+function rcCambiarTienda(id) {
+  const r = recepciones?.find(x => Number(x.id) === id);
+  if (!r) return;
+  const dlg = document.getElementById('rc-tienda-dialogo');
+  const sel = document.getElementById('rc-tienda-nueva');
+  document.getElementById('rc-tienda-resumen').textContent =
+    `Recepción #${id}: ${Number(r.cajas)} caja${Number(r.cajas) === 1 ? '' : 's'}, recibió ${r.recibido_por}. Ahora está en ${r.tienda_nombre}.`;
+  sel.innerHTML = '<option value="">-- Selecciona --</option>';
+  appData.tiendas.forEach(t => { if (Number(t.id) !== Number(r.tienda_id)) sel.add(new Option(t.nombre, t.id)); });
+  dlg.dataset.id = String(id);
+  dlg.showModal();
+  sel.focus();
+}
+
+async function rcGuardarTienda(ev) {
+  ev.preventDefault();
+  const dlg = document.getElementById('rc-tienda-dialogo');
+  const btn = document.getElementById('rc-tienda-ok');
+  const id = Number(dlg.dataset.id);
+  const tiendaId = Number(document.getElementById('rc-tienda-nueva').value);
+  if (!tiendaId || btn.disabled) return;
+  btn.disabled = true;
+  try {
+    const res = await apiPost('/api/conteos?accion=recepcion_tienda', { id, tienda_id: tiendaId });
+    dlg.close();
+    notify(`Recepción #${id} cambiada a ${res.recepcion.tienda_nombre}`, 'success');
+    const r = recepciones?.find(x => Number(x.id) === id);
+    if (!r) return;
+    Object.assign(r, res.recepcion);
+    const filtro = document.getElementById('rc-tienda').value;
+    if (filtro && Number(filtro) !== tiendaId) {   // ya no es de la tienda filtrada
+      recepciones = recepciones.filter(x => x !== r);
+      return renderRecepciones();
+    }
+    // Solo el nombre: repintar la lista borraría una hora a medio escribir
+    const nombre = document.querySelector(`#rc-lista .rc-card[data-id="${id}"] .rc-tienda`);
+    if (nombre) nombre.textContent = r.tienda_nombre;
+  } catch (e) {
+    notify(e.message || 'No se pudo cambiar la tienda', 'error');
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 async function rcFinalizar(id, finalizar) {

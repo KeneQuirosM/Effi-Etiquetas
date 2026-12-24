@@ -13,7 +13,7 @@ export const ACCIONES = [
   'producto_crear', 'producto_editar', 'producto_borrar',
   'tienda_crear', 'tienda_renombrar', 'tienda_borrar',
   'conteo_trasladar', 'conteo_borrar',
-  'recepcion_ajuste', 'recepcion_finalizar', 'recepcion_reabrir', 'recepcion_borrar',
+  'recepcion_ajuste', 'recepcion_finalizar', 'recepcion_reabrir', 'recepcion_tienda', 'recepcion_borrar',
   'cierre_borrar',
   'config_cambiar',
   'dispositivo_vincular', 'dispositivo_desvincular',

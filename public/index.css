@@ -1674,6 +1674,8 @@ button.rc-res.activo { background: var(--brand-50); border-color: var(--brand-50
 }
 .rc-borrar::after { content: ''; position: absolute; inset: -5px; }   /* área de toque de 44 px */
 .rc-borrar:hover { background: var(--rc-late-bg); border-color: #f1b5af; color: var(--rc-late-ink); box-shadow: none; }
+.rc-editar { margin-left: auto; }
+.rc-editar:hover { background: var(--brand-50); border-color: var(--brand-300); color: var(--brand-800); }
 .rc-borrar:active { transform: scale(.94); background: #fbd5d1; }
 .rc-tags { display: flex; gap: 6px; flex-wrap: wrap; }
 .rc-tag { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 6px; }

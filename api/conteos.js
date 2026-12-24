@@ -843,6 +843,7 @@ export default async function handler(req, res) {
     //   GET  ?accion=recepciones&estado=finalizadas|todas&desde&hasta[&tienda_id]
     //   POST ?accion=recepcion_ajuste    { id, ajuste_en: ISO | null }
     //   POST ?accion=recepcion_finalizar { id, finalizar: true | false, finalizado_en?: ISO }
+    //   POST ?accion=recepcion_tienda    { id, tienda_id }  -> corrige la tienda si se eligió mal
     // Las horas laborables (24 h desde el ajuste, con pausa fuera de horario)
     // las calcula el navegador con public/shared/horario-laboral.js; acá solo
     // se guardan los instantes. "ahora" permite corregir el reloj del navegador.
@@ -920,7 +921,7 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true });
     }
 
-    if (req.method === 'POST' && (req.query?.accion === 'recepcion_ajuste' || req.query?.accion === 'recepcion_finalizar')) {
+    if (req.method === 'POST' && ['recepcion_ajuste', 'recepcion_finalizar', 'recepcion_tienda'].includes(req.query?.accion)) {
       const user = await requirePermiso(req, res, 'tab-recepciones');
       if (!user) return;
 
@@ -956,6 +957,21 @@ export default async function handler(req, res) {
           accion = 'recepcion_ajuste';
           detalle = `Registró el ajuste de inventario de la recepción ${desc}: ${fmt(ajusteEn)}`;
         }
+      } else if (req.query.accion === 'recepcion_tienda') {
+        // También en las finalizadas: no toca los plazos, solo de quién es la mercancía
+        const tiendaId = Number(b.tienda_id);
+        if (!Number.isInteger(tiendaId) || tiendaId <= 0) return res.status(400).json({ error: 'Selecciona la tienda' });
+        if (tiendaId === r.tienda_id) return res.status(400).json({ error: 'La recepción ya está en esa tienda' });
+        const { data: tienda, error: tErr } = await supabaseAdmin
+          .from('tiendas').select('id, nombre').eq('id', tiendaId).maybeSingle();
+        if (tErr) {
+          console.error('Error buscando tienda (recepción):', tErr);
+          return res.status(500).json({ error: 'No se pudo validar la tienda' });
+        }
+        if (!tienda) return res.status(400).json({ error: 'La tienda no existe' });
+        cambios = { tienda_id: tienda.id, tienda_nombre: tienda.nombre };
+        accion = 'recepcion_tienda';
+        detalle = `Cambió la tienda de la recepción ${desc}: ahora es ${tienda.nombre}`;
       } else if (b.finalizar === true) {
         if (r.finalizado_en) return res.status(409).json({ error: 'La recepción ya estaba finalizada' });
         if (!r.ajuste_en) return res.status(400).json({ error: 'Registra primero la hora del ajuste de inventario' });
