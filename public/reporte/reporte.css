@@ -47,26 +47,25 @@
 
   /* ── ZONA DE ARRASTRE DE ARCHIVOS ── */
   .file-zone {
-    background: #fcfdfe;
-    border: 2px dashed var(--neutral-200);
+    background: var(--ds-surface-container-lowest);
+    border: 1.5px dashed var(--ds-outline);
     border-radius: var(--radius-lg);
     margin: 24px 32px 10px 32px;
-    padding: 30px;
+    padding: 24px 16px;
     text-align: center;
-    box-shadow: var(--shadow-sm);
     transition: var(--transition);
   }
-  .file-zone.dragover { border-color: var(--brand-500); background: var(--brand-50); }
+  .file-zone:hover, .file-zone.dragover { border-color: var(--brand-500); background: var(--brand-50); }
   .file-zone input { display: none; }
 
   .file-label {
     display: inline-flex;
     align-items: center;
     gap: 10px;
-    background: var(--brand-800);
-    border: none;         /* ahora es <button> — sin esto mostraría el borde nativo */
+    background: var(--ds-surface-container-lowest);
+    border: 1px solid var(--ds-outline-variant);
     font-family: inherit; /* idem — evita la tipografía por defecto del navegador */
-    color: white;
+    color: var(--ds-on-surface);
     padding: 0 var(--space-4);
     border-radius: var(--radius-md);
     font-weight: var(--weight-semibold);
@@ -75,7 +74,7 @@
     transition: var(--transition);
     min-height: var(--control-h);
   }
-  .file-label:hover { background: var(--brand-700); }
+  .file-label:hover { background: var(--ds-surface-container-low); }
   .file-info { margin-top: 10px; font-size: 13px; color: var(--neutral-600); }
   .file-info.ok { color: var(--success-mid); font-weight: 600; }
   .file-info.err { color: var(--danger-mid); font-weight: 600; }
@@ -83,34 +82,35 @@
   /* ── PANEL DE MÉTRICAS GLOBALES ── */
   .stats-bar {
     display: flex;
-    gap: 16px;
-    padding: 14px 32px;
+    gap: 1px;
+    margin: 14px 32px;
     flex-wrap: wrap;
+    overflow: hidden;
+    background: var(--ds-outline-variant);
+    border: 1px solid var(--ds-outline-variant);
+    border-radius: var(--radius-lg);
   }
 
+  /* Franja de métricas compacta, como en el resto de la suite */
   .stat {
-    background: #fcfdfe;
-    border: 1px solid var(--neutral-200);
-    border-radius: var(--radius-md);
-    padding: 14px 18px;
-    min-width: 150px;
+    background: var(--ds-surface-container-lowest);
+    padding: 12px 16px;
+    min-width: 130px;
     flex: 1;
-    box-shadow: var(--shadow-sm);
   }
 
   .stat-val {
-    font-size: 1.7rem;
-    font-weight: 800;
-    color: var(--brand-500);
-    line-height: 1.1;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--ds-on-surface);
+    line-height: 1.15;
   }
   .stat-val.red { color: var(--danger-mid); }
 
   .stat-label {
     font-size: 12px;
     color: var(--neutral-600);
-    margin-top: 6px;
-    font-weight: 600;
+    margin-top: 2px;
   }
 
   /* ── CONTROLES Y FILTRADO ── */
@@ -199,14 +199,14 @@
   .badge-dist { background: var(--brand-100); color: var(--brand-700); }
   .badge-prov { background: var(--success-bg); color: var(--success-mid); }
 
-  .group-name { font-weight: 600; font-size: 0.95rem; color: var(--neutral-800); flex: 1; }
+  .group-name { font-weight: 600; font-size: 14px; color: var(--neutral-800); flex: 1; }
   .group.open .group-name { color: var(--brand-800); font-weight: 700; }
 
   .group-meta { display: flex; gap: 14px; align-items: center; font-size: 13px; color: var(--neutral-600); }
   .group-meta .total { color: var(--brand-500); font-weight: 700; }
   .group-meta .bajo { background: var(--danger-bg); color: var(--danger-mid); padding: 1px 6px; border-radius: 4px; font-weight: 600; }
 
-  .chevron { color: var(--neutral-400); transition: var(--transition); font-size: 0.75rem; }
+  .chevron { color: var(--neutral-400); transition: var(--transition); font-size: 12px; }
   .group.open .chevron { transform: rotate(180deg); color: var(--brand-500); }
 
   .group-body { display: none; background: #ffffff; }
@@ -225,7 +225,7 @@
 
   .id-pill {
     background: var(--neutral-50); color: var(--neutral-800); font-family: monospace;
-    font-size: 0.78rem; padding: 2px 7px; border-radius: var(--radius-sm); font-weight: 600;
+    font-size: 13px; padding: 2px 7px; border-radius: var(--radius-sm); font-weight: 600;
     border: 1px solid var(--neutral-200);
   }
 
@@ -290,7 +290,7 @@
   }
   .exclusion-badge.visible { display: inline-block; }
 
-  .exclusion-chevron { color: var(--neutral-600); font-size: 0.75rem; transition: var(--transition); }
+  .exclusion-chevron { color: var(--neutral-600); font-size: 12px; transition: var(--transition); }
   .exclusion-header.open .exclusion-chevron { transform: rotate(180deg); color: var(--brand-500); }
 
   .exclusion-body {
@@ -300,7 +300,7 @@
   .exclusion-body.open { display: block; }
 
   .exclusion-info {
-    font-size: 0.78rem;
+    font-size: 13px;
     color: var(--neutral-600);
     margin-bottom: 14px;
     padding: 8px 12px;
@@ -370,7 +370,7 @@
   }
 
   .exclusion-actions button {
-    font-size: 0.78rem;
+    font-size: 13px;
     padding: 6px 12px;
     border-radius: var(--radius-sm);
     border: 1px solid var(--neutral-200);
@@ -384,7 +384,7 @@
   .exclusion-actions button:hover { background: var(--neutral-100); }
   .exclusion-actions .btn-exclude-all { background: var(--danger-bg); border-color: var(--danger-mid); color: var(--danger-mid); font-weight: 600; }
   .exclusion-actions .btn-include-all { background: var(--success-bg); border-color: var(--success-mid); color: var(--success-mid); font-weight: 600; }
-  .exclusion-actions .exclusion-count { margin-left: auto; font-size: 0.78rem; color: var(--neutral-600); font-style: italic; }
+  .exclusion-actions .exclusion-count { margin-left: auto; font-size: 13px; color: var(--neutral-600); font-style: italic; }
 
   /* Scrollbar sutil para la grilla */
   .exclusion-grid::-webkit-scrollbar { width: 4px; }
@@ -413,9 +413,9 @@
 /* ── CELULAR: métricas 2×2, controles a lo ancho y cada artículo como tarjeta ──
  * Solo pantalla: al imprimir / guardar PDF se mantiene la tabla. */
 @media screen and (max-width: 600px) {
-  .stats-bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 12px 14px; }
+  .stats-bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; margin: 12px 14px; }
   .stat { min-width: 0; padding: 12px; }
-  .stat-val { font-size: 1.4rem; }
+  .stat-val { font-size: 20px; }
   .controls { padding: 10px 14px; }
   .controls input[type="text"], .controls select { min-width: 0; flex: 1 1 100%; min-height: 44px; font-size: 16px; }
   .toggle-btn { min-height: 44px; flex: 1 1 calc(50% - 5px); justify-content: center; }

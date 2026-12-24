@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="/shared/tokens.css">
 <link rel="stylesheet" href="/shared/componentes.css">
 <link rel="stylesheet" href="/shared/ds.css">
-  <link rel="stylesheet" href="mercado.css?v=20261130">
+  <link rel="stylesheet" href="mercado.css?v=20261225">
 </head>
 <body>
 
@@ -50,8 +50,8 @@
     <label class="mk-drop" id="drop-corte" for="file-corte">
       <input type="file" id="file-corte" accept=".xlsx,.xls,.csv" hidden>
       <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M12 18v-6"/><path d="m9 15 3-3 3 3"/></svg>
-      <strong>Arrastra aquí el Excel del corte</strong>
-      <span>o toca para elegirlo (.xlsx exportado, columnas A:AH)</span>
+      <strong>Elige el Excel del corte</strong>
+      <span><span class="solo-mouse">Arrástralo aquí o haz clic para elegirlo</span><span class="solo-tactil">Toca para elegirlo</span> (.xlsx exportado, columnas A:AH)</span>
     </label>
 
     <div class="mk-vacio estado-vacio" id="corte-vacio">
@@ -193,7 +193,7 @@
       <label class="mk-drop mk-drop-sm" id="drop-ubic" for="file-ubic">
         <input type="file" id="file-ubic" accept=".xlsx,.xls" hidden>
         <strong>Subir archivo de ubicaciones</strong>
-        <span>Arrastra el Excel o toca para elegirlo</span>
+        <span><span class="solo-mouse">Arrástralo aquí o haz clic para elegirlo</span><span class="solo-tactil">Toca para elegirlo</span></span>
       </label>
       <div id="cfg-ubic-preview"></div>
     </div>
@@ -269,6 +269,6 @@
 <script src="/shared/a11y.js"></script>
 <!-- ?v=: cambiarlo al modificar estos archivos para que el navegador no use la copia vieja -->
 <script src="mercado-core.js?v=20261108"></script>
-<script src="mercado.js?v=20261112"></script>
+<script src="mercado.js?v=20261225"></script>
 </body>
 </html>

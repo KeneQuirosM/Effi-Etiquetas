@@ -16,10 +16,10 @@
 <link rel="stylesheet" href="/shared/tokens.css">
 <link rel="stylesheet" href="/shared/componentes.css">
 <link rel="stylesheet" href="/shared/ds.css">
-<link rel="stylesheet" href="/index.css">
-<link rel="stylesheet" href="/panel-salidas.css?v=20261209">
+<link rel="stylesheet" href="/index.css?v=20261225">
+<link rel="stylesheet" href="/panel-salidas.css?v=20261225">
 <link rel="stylesheet" href="/panel-seguimiento.css?v=20261224">
-<link rel="stylesheet" href="/app/shell.css">
+<link rel="stylesheet" href="/app/shell.css?v=20261225">
 <link rel="stylesheet" href="/navidad.css">
 <link rel="stylesheet" href="/halloween.css">
 </head>
@@ -70,7 +70,7 @@
       <p class="rail-grupo-titulo">Impresión</p>
           <a class="btn-bulk ui-nav-item" id="nav-btn-generador" href="#/generador" data-ruta="generador"><span class="nav-ico" data-icono="label"></span><span class="nav-txt">Generador de etiquetas</span></a>
           <a class="btn-bulk ui-nav-item" id="nav-btn-masiva" href="#/masiva" data-ruta="masiva"><span class="nav-ico" data-icono="print"></span><span class="nav-txt">Impresión masiva</span></a>
-          <a class="btn-bulk ui-nav-item" id="nav-btn-rotulo" href="#/rotulo" data-ruta="rotulo"><span class="nav-ico" data-icono="description"></span><span class="nav-txt">Rótulo A4</span></a>
+          <a class="btn-bulk ui-nav-item" id="nav-btn-rotulo" href="#/rotulo" data-ruta="rotulo"><span class="nav-ico" data-icono="description"></span><span class="nav-txt">Rótulo</span></a>
     </div>
     <div class="rail-grupo">
       <p class="rail-grupo-titulo">Operación en bodega</p>
@@ -333,7 +333,7 @@
 <div id="rotulo-overlay">
   <div class="rotulo-modal" aria-labelledby="rotulo-titulo">
     <div class="rotulo-modal-header">
-      <h2 id="rotulo-titulo">Rótulo A4</h2>
+      <h2 id="rotulo-titulo">Rótulo</h2>
     </div>
     <div class="rotulo-modal-body">
       <div class="rotulo-col-preview">
@@ -584,21 +584,33 @@
       <button class="btn-action btn-ghost" onclick="lockCoord()">Cerrar sesión</button>
     </div>
 
+    <!-- Secciones agrupadas: menú lateral desde 1280 px, filas en tableta y una fila que se desliza en celular -->
     <div class="coord-tabs">
-      <button class="tab-btn active" data-tab="tab-hoy" data-permiso="tab-hoy" onclick="switchTab('tab-hoy')">Hoy</button>
-      <button class="tab-btn" data-tab="tab-add-item" data-permiso="tab-add-item" onclick="switchTab('tab-add-item')">Agregar producto</button>
-      <button class="tab-btn" data-tab="tab-add-tienda" data-permiso="tab-add-tienda" onclick="switchTab('tab-add-tienda')">Nueva tienda</button>
-      <button class="tab-btn" data-tab="tab-manage" data-permiso="tab-manage" onclick="switchTab('tab-manage')">Gestionar inventario</button>
-      <button class="tab-btn" data-tab="tab-config" onclick="switchTab('tab-config')">Configuración</button>
-      <button class="tab-btn" data-tab="tab-users" data-solo-admin onclick="switchTab('tab-users')">Usuarios y permisos</button>
-      <button class="tab-btn" data-tab="tab-bitacora" data-solo-admin onclick="switchTab('tab-bitacora')">Bitácora</button>
-      <button class="tab-btn" data-tab="tab-devol" data-permiso="tab-devol" onclick="switchTab('tab-devol')">Devoluciones</button>
-      <button class="tab-btn" data-tab="tab-conteos" data-permiso="tab-conteos" onclick="switchTab('tab-conteos')">Conteos</button>
-      <button class="tab-btn" data-tab="tab-vencimientos" data-permiso="tab-conteos" onclick="switchTab('tab-vencimientos')">Vencimientos</button>
-      <button class="tab-btn" data-tab="tab-impresion" data-permiso="tab-impresion" onclick="switchTab('tab-impresion')">Impresión</button>
-      <button class="tab-btn" data-tab="tab-recepciones" data-permiso="tab-recepciones" onclick="switchTab('tab-recepciones')">Recepciones</button>
-      <button class="tab-btn" data-tab="tab-cierres" data-permiso="tab-cierres" onclick="switchTab('tab-cierres')">Cierres</button>
-      <button class="tab-btn" data-tab="tab-salidas" data-permiso="tab-salidas" onclick="switchTab('tab-salidas')">Salidas</button>
+      <div class="coord-grupo" role="presentation">
+        <button class="tab-btn active" data-tab="tab-hoy" data-permiso="tab-hoy" onclick="switchTab('tab-hoy')">Hoy</button>
+      </div>
+      <div class="coord-grupo" role="presentation">
+        <p class="coord-grupo-tit" aria-hidden="true">Inventario</p>
+        <button class="tab-btn" data-tab="tab-add-item" data-permiso="tab-add-item" onclick="switchTab('tab-add-item')">Agregar producto</button>
+        <button class="tab-btn" data-tab="tab-add-tienda" data-permiso="tab-add-tienda" onclick="switchTab('tab-add-tienda')">Nueva tienda</button>
+        <button class="tab-btn" data-tab="tab-manage" data-permiso="tab-manage" onclick="switchTab('tab-manage')">Gestionar inventario</button>
+        <button class="tab-btn" data-tab="tab-conteos" data-permiso="tab-conteos" onclick="switchTab('tab-conteos')">Conteos</button>
+        <button class="tab-btn" data-tab="tab-vencimientos" data-permiso="tab-conteos" onclick="switchTab('tab-vencimientos')">Vencimientos</button>
+      </div>
+      <div class="coord-grupo" role="presentation">
+        <p class="coord-grupo-tit" aria-hidden="true">Operación</p>
+        <button class="tab-btn" data-tab="tab-recepciones" data-permiso="tab-recepciones" onclick="switchTab('tab-recepciones')">Recepciones</button>
+        <button class="tab-btn" data-tab="tab-cierres" data-permiso="tab-cierres" onclick="switchTab('tab-cierres')">Cierres</button>
+        <button class="tab-btn" data-tab="tab-devol" data-permiso="tab-devol" onclick="switchTab('tab-devol')">Devoluciones</button>
+        <button class="tab-btn" data-tab="tab-salidas" data-permiso="tab-salidas" onclick="switchTab('tab-salidas')">Salidas</button>
+        <button class="tab-btn" data-tab="tab-impresion" data-permiso="tab-impresion" onclick="switchTab('tab-impresion')">Impresión</button>
+      </div>
+      <div class="coord-grupo" role="presentation">
+        <p class="coord-grupo-tit" aria-hidden="true">Administración</p>
+        <button class="tab-btn" data-tab="tab-config" onclick="switchTab('tab-config')">Configuración</button>
+        <button class="tab-btn" data-tab="tab-users" data-solo-admin onclick="switchTab('tab-users')">Usuarios y permisos</button>
+        <button class="tab-btn" data-tab="tab-bitacora" data-solo-admin onclick="switchTab('tab-bitacora')">Bitácora</button>
+      </div>
     </div>
 
     <!-- TAB: Hoy (resumen del día; lógica en panel-hoy.js) -->
@@ -618,7 +630,7 @@
           <select id="c-select-tienda"></select>
         </div>
         <div class="form-group">
-          <label for="c-new-id">ID del Producto</label>
+          <label for="c-new-id">ID del producto</label>
           <input type="text" id="c-new-id" placeholder="Ej: 72">
         </div>
       </div>
@@ -635,11 +647,11 @@
     <div id="tab-add-tienda" class="tab-content">
       <div class="form-row single" style="margin-bottom:16px">
         <div class="form-group">
-          <label for="c-tienda-nombre">Nombre de la Tienda Nueva</label>
-          <input type="text" id="c-tienda-nombre" placeholder="Ej: Mi Nueva tienda">
+          <label for="c-tienda-nombre">Nombre de la tienda nueva</label>
+          <input type="text" id="c-tienda-nombre" placeholder="Ej: Mi nueva tienda">
         </div>
       </div>
-      <button class="btn-action btn-primary" onclick="addTienda()">+ Crear Tienda</button>
+      <button class="btn-action btn-primary" onclick="addTienda()">Crear tienda</button>
       <hr style="border:none;border-top:1px solid var(--border);margin:20px 0">
       <p class="section-label" style="margin-bottom:10px">Renombrar tienda existente</p>
       <div class="form-row" style="margin-bottom:14px">
@@ -668,7 +680,7 @@
         <div class="inv-item"><span class="item-name" style="color:var(--muted)">Selecciona una tienda</span></div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn-action btn-danger" onclick="deleteTienda()" style="margin-left:auto">Eliminar tienda</button>
+        <button class="btn-action btn-danger-sec" id="m-eliminar-tienda" onclick="deleteTienda()" style="margin-left:auto" disabled>Eliminar tienda</button>
       </div>
     </div>
 
@@ -682,16 +694,16 @@
             <button type="button" class="cfg-head-btn" aria-expanded="true" aria-controls="cfg-panel-logos">
               <svg class="cfg-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 8"/></svg>
               <span class="cfg-title">Logos</span>
-              <span class="cfg-summary">Etiqueta y rótulo A4</span>
+              <span class="cfg-summary">Etiqueta y rótulo</span>
               <svg class="cfg-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
             </button>
           </div>
           <div class="cfg-panel" id="cfg-panel-logos">
             <!-- Logo etiqueta -->
-            <p class="section-label" style="margin-bottom:10px">Logo de la Etiqueta</p>
+            <p class="section-label" style="margin-bottom:10px">Logo de la etiqueta</p>
             <div style="display:flex;align-items:center;gap:14px;margin-bottom:18px">
               <div id="logo-preview-box" style="width:90px;height:60px;border:1px dashed var(--border);border-radius:var(--radius-md);display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--bg);flex-shrink:0">
-                <span id="logo-preview-placeholder" style="font-size:11px;color:var(--muted);text-align:center;padding:4px">Sin logo</span>
+                <span id="logo-preview-placeholder" style="font-size:12px;color:var(--muted);text-align:center;padding:4px">Sin logo</span>
                 <img id="logo-preview-img" style="max-width:100%;max-height:100%;display:none;object-fit:contain">
               </div>
               <div style="display:flex;flex-direction:column;gap:8px">
@@ -702,14 +714,14 @@
                 <button class="btn-action btn-sm btn-ghost" onclick="removeLogo()">✕ Quitar logo</button>
               </div>
             </div>
-            <p style="font-size:11px;color:var(--muted);margin-bottom:22px">PNG, JPG o SVG. Se guarda en el navegador automáticamente.</p>
+            <p style="font-size:12px;color:var(--muted);margin-bottom:22px">PNG, JPG o SVG. Se guarda en el navegador automáticamente.</p>
             <hr style="border:none;border-top:1px solid var(--border);margin-bottom:18px">
 
             <!-- Logo rótulo -->
-            <p class="section-label" style="margin-bottom:10px">Logo del rótulo A4</p>
+            <p class="section-label" style="margin-bottom:10px">Logo del rótulo</p>
             <div style="display:flex;align-items:center;gap:14px;margin-bottom:18px">
               <div id="rotulo-logo-preview-box" style="width:90px;height:60px;border:1px dashed var(--border);border-radius:var(--radius-md);display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--bg);flex-shrink:0">
-                <span id="rotulo-logo-preview-placeholder" style="font-size:11px;color:var(--muted);text-align:center;padding:4px">Sin logo</span>
+                <span id="rotulo-logo-preview-placeholder" style="font-size:12px;color:var(--muted);text-align:center;padding:4px">Sin logo</span>
                 <img id="rotulo-logo-preview-img" style="max-width:100%;max-height:100%;display:none;object-fit:contain">
               </div>
               <div style="display:flex;flex-direction:column;gap:8px">
@@ -720,13 +732,13 @@
                 <button class="btn-action btn-sm btn-ghost" onclick="removeRotuloLogo()">✕ Quitar logo</button>
               </div>
             </div>
-            <p style="font-size:11px;color:var(--muted);margin-bottom:22px">Logo independiente del rótulo. Si no se sube, usa el mismo que la etiqueta.</p>
+            <p style="font-size:12px;color:var(--muted);margin-bottom:22px">Logo independiente del rótulo. Si no se sube, usa el mismo que la etiqueta.</p>
 
             <!-- Logo 2 del rótulo -->
             <p class="section-label" style="margin-bottom:10px">Logo 2 del rótulo</p>
             <div style="display:flex;align-items:center;gap:14px;margin-bottom:18px">
               <div id="rotulo-logo2-preview-box" style="width:90px;height:60px;border:1px dashed var(--border);border-radius:var(--radius-md);display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--bg);flex-shrink:0">
-                <span id="rotulo-logo2-preview-placeholder" style="font-size:11px;color:var(--muted);text-align:center;padding:4px">Sin logo</span>
+                <span id="rotulo-logo2-preview-placeholder" style="font-size:12px;color:var(--muted);text-align:center;padding:4px">Sin logo</span>
                 <img id="rotulo-logo2-preview-img" alt="" style="max-width:100%;max-height:100%;display:none;object-fit:contain">
               </div>
               <div style="display:flex;flex-direction:column;gap:8px">
@@ -737,7 +749,7 @@
                 <button class="btn-action btn-sm btn-ghost" onclick="removeRotuloLogo2()">✕ Quitar logo</button>
               </div>
             </div>
-            <p style="font-size:11px;color:var(--muted);margin-bottom:22px">Segundo logo del rótulo (por ejemplo, el de la transportadora). Su posición se elige en el rótulo.</p>
+            <p style="font-size:12px;color:var(--muted);margin-bottom:22px">Segundo logo del rótulo (por ejemplo, el de la transportadora). Su posición se elige en el rótulo.</p>
           </div>
         </section>
         <section class="cfg-sec" data-permiso="cfg-qr">
@@ -745,7 +757,7 @@
             <button type="button" class="cfg-head-btn" aria-expanded="false" aria-controls="cfg-panel-qr">
               <svg class="cfg-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>
               <span class="cfg-title">QR de ubicación</span>
-              <span id="toggle-ubicacion-label" style="font-size:13px;font-weight:500;color:var(--muted)">Desactivado</span>
+              <span class="cfg-summary" id="toggle-ubicacion-label">Desactivado</span>
               <svg class="cfg-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
             </button>
             <!-- El interruptor va junto al botón (no dentro): funciona sin abrir la sección -->
@@ -755,7 +767,7 @@
             </label>
           </div>
           <div class="cfg-panel" id="cfg-panel-qr" hidden>
-            <p style="font-size:11px;color:var(--muted);margin-bottom:22px">Muestra el código QR con la ubicación física del producto en la etiqueta. Activar cuando tengas ubicaciones asignadas en STOCKFORGE.</p>
+            <p style="font-size:12px;color:var(--muted);margin-bottom:22px">Muestra el código QR con la ubicación física del producto en la etiqueta. Activar cuando tengas ubicaciones asignadas en STOCKFORGE.</p>
           </div>
         </section>
         <section class="cfg-sec" data-permiso="cfg-grupo">
@@ -763,7 +775,7 @@
             <button type="button" class="cfg-head-btn" aria-expanded="false" aria-controls="cfg-panel-grupo">
               <svg class="cfg-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>
               <span class="cfg-title">Imprimir por grupo (Alistamiento)</span>
-              <span id="toggle-imprimir-grupo-label" style="font-size:13px;font-weight:500;color:var(--accent)">Activado</span>
+              <span class="cfg-summary" id="toggle-imprimir-grupo-label">Activado</span>
               <svg class="cfg-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
             </button>
             <label class="switch-toggle">
@@ -772,7 +784,7 @@
             </label>
           </div>
           <div class="cfg-panel" id="cfg-panel-grupo" hidden>
-            <p style="font-size:11px;color:var(--muted);margin-bottom:22px">Habilita el botón Imprimir de cada grupo de producto en Alistamiento (orden "Agrupar por producto"). Al desactivarlo los botones quedan deshabilitados para todos los usuarios; el PDF completo y la impresión por guía siguen disponibles.</p>
+            <p style="font-size:12px;color:var(--muted);margin-bottom:22px">Habilita el botón Imprimir de cada grupo de producto en Alistamiento (orden "Agrupar por producto"). Al desactivarlo los botones quedan deshabilitados para todos los usuarios; el PDF completo y la impresión por guía siguen disponibles.</p>
           </div>
         </section>
         <section class="cfg-sec" data-permiso="cfg-nav">
@@ -787,7 +799,7 @@
           <div class="cfg-panel" id="cfg-panel-nav" hidden>
             <!-- Una fila por botón; la llena renderNavToggles() en index.js -->
             <div class="nav-toggles" id="nav-toggles"></div>
-            <p style="font-size:11px;color:var(--muted);margin-top:10px;margin-bottom:22px">Muestra u oculta cada botón del menú lateral para todos los usuarios. Ocultar un botón no bloquea la página: quien tenga el enlace puede abrirla igual. Reporte además solo aparece con sesión de coordinador.</p>
+            <p style="font-size:12px;color:var(--muted);margin-top:10px;margin-bottom:22px">Muestra u oculta cada botón del menú lateral para todos los usuarios. Ocultar un botón no bloquea la página: quien tenga el enlace puede abrirla igual. Reporte además solo aparece con sesión de coordinador.</p>
           </div>
         </section>
         <section class="cfg-sec" data-permiso="cfg-decoracion">
@@ -795,7 +807,7 @@
             <button type="button" class="cfg-head-btn" aria-expanded="false" aria-controls="cfg-panel-decoracion">
               <svg class="cfg-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg>
               <span class="cfg-title">Decoración de temporada</span>
-              <span id="decoracion-tema-label" style="font-size:13px;font-weight:500;color:var(--muted)">Automática</span>
+              <span class="cfg-summary" id="decoracion-tema-label">Automática</span>
               <svg class="cfg-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
             </button>
           </div>
@@ -811,7 +823,7 @@
                 </select>
               </div>
             </div>
-            <p style="font-size:11px;color:var(--muted);margin-bottom:22px">Decora la pantalla del generador de etiquetas para todos los usuarios. Automática pone Halloween del 1 de octubre al 2 de noviembre y Navidad del 3 de noviembre al 6 de enero; el resto del año no hay decoración. Nunca sale en la etiqueta impresa.</p>
+            <p style="font-size:12px;color:var(--muted);margin-bottom:22px">Decora la pantalla del generador de etiquetas para todos los usuarios. Automática pone Halloween del 1 de octubre al 2 de noviembre y Navidad del 3 de noviembre al 6 de enero; el resto del año no hay decoración. Nunca sale en la etiqueta impresa.</p>
           </div>
         </section>
         <section class="cfg-sec" data-permiso="cfg-conteos">
@@ -835,7 +847,7 @@
               </div>
             </div>
             <button type="button" class="btn-action btn-primary" id="cfg-conteos-btn" onclick="guardarOpcionesConteos()" style="margin-bottom:8px">Guardar</button>
-            <p style="font-size:11px;color:var(--muted);margin-top:8px;margin-bottom:22px">Son las opciones de "Contado por" y "Mesa" en la pantalla de Conteos del celular. Los conteos ya guardados no cambian.</p>
+            <p style="font-size:12px;color:var(--muted);margin-top:8px;margin-bottom:22px">Son las opciones de "Contado por" y "Mesa" en la pantalla de Conteos del celular. Los conteos ya guardados no cambian.</p>
           </div>
         </section>
         <section class="cfg-sec" data-permiso="cfg-feriados">
@@ -872,7 +884,7 @@
               <button type="button" class="btn-action btn-primary" id="fer-btn" onclick="guardarFeriados()" disabled>Guardar</button>
               <span class="fer-pendiente" id="fer-pendiente" hidden>Hay cambios sin guardar</span>
             </div>
-            <p style="font-size:11px;color:var(--muted);margin-top:8px;margin-bottom:22px">"Agregar los de ese año" carga los feriados del Código de Trabajo en su fecha oficial, incluidos los de pago no obligatorio (2 de agosto, 31 de agosto y 1 de diciembre): quita los que la empresa sí trabaje. Si un año la ley traslada un feriado a lunes, quítalo y agrégalo en la fecha nueva.</p>
+            <p style="font-size:12px;color:var(--muted);margin-top:8px;margin-bottom:22px">"Agregar los de ese año" carga los feriados del Código de Trabajo en su fecha oficial, incluidos los de pago no obligatorio (2 de agosto, 31 de agosto y 1 de diciembre): quita los que la empresa sí trabaje. Si un año la ley traslada un feriado a lunes, quítalo y agrégalo en la fecha nueva.</p>
           </div>
         </section>
         <section class="cfg-sec" data-permiso="cfg-disp">
@@ -893,7 +905,7 @@
                 <span class="switch-track"></span>
               </span>
             </label>
-            <p style="font-size:11px;color:var(--muted);margin:6px 0 16px">Encendido, Conteos y Devoluciones solo pueden guardar desde los dispositivos de esta lista. Vincula primero el celular corporativo y la PC, y después enciéndelo.</p>
+            <p style="font-size:12px;color:var(--muted);margin:6px 0 16px">Encendido, Conteos y Devoluciones solo pueden guardar desde los dispositivos de esta lista. Vincula primero el celular corporativo y la PC, y después enciéndelo.</p>
 
             <div class="form-row">
               <div class="form-group">
@@ -916,7 +928,7 @@
               <div class="disp-qr-img" id="disp-qr-img" role="img" aria-label="Código QR para vincular el dispositivo"></div>
               <div class="disp-qr-info">
                 <p><strong>Escanéalo con la cámara del dispositivo.</strong> Sirve una sola vez y vence en <span id="disp-cuenta">5:00</span>.</p>
-                <p style="font-size:11px;color:var(--muted)">En una PC sin cámara, abre este enlace en ella:</p>
+                <p style="font-size:12px;color:var(--muted)">En una PC sin cámara, abre este enlace en ella:</p>
                 <div class="disp-enlace">
                   <input type="text" id="disp-enlace" readonly aria-label="Enlace de vinculación">
                   <button type="button" class="btn-action btn-ghost" onclick="copiarEnlaceDispositivo()">Copiar</button>
@@ -926,7 +938,7 @@
             </div>
 
             <div id="disp-lista" class="disp-lista"></div>
-            <p style="font-size:11px;color:var(--muted);margin-top:10px;margin-bottom:22px">Si un dispositivo se pierde o se cambia, desvincúlalo. Si se borran los datos del navegador del dispositivo, hay que volver a vincularlo.</p>
+            <p style="font-size:12px;color:var(--muted);margin-top:10px;margin-bottom:22px">Si un dispositivo se pierde o se cambia, desvincúlalo. Si se borran los datos del navegador del dispositivo, hay que volver a vincularlo.</p>
           </div>
         </section>
         <section class="cfg-sec">
@@ -966,7 +978,7 @@
               </div>
             </div>
             <button class="btn-action btn-primary" id="c-pin-btn" onclick="changePin()" style="margin-bottom:8px">Actualizar contraseña</button>
-            <p style="font-size:11px;color:var(--muted);margin-top:8px;margin-bottom:22px">Por seguridad se pide tu contraseña actual. La nueva debe tener al menos 6 caracteres.</p>
+            <p style="font-size:12px;color:var(--muted);margin-top:8px;margin-bottom:22px">Por seguridad se pide tu contraseña actual. La nueva debe tener al menos 6 caracteres.</p>
           </div>
         </section>
         <section class="cfg-sec" data-permiso="cfg-json">
@@ -987,7 +999,7 @@
                 <input type="file" id="json-file-input" accept=".json" style="display:none" onchange="handleJSONImport(this)">
               </label>
             </div>
-            <p style="font-size:11px;color:var(--muted)">Exporta para editar en Excel/Notepad. Importa para aplicar cambios masivos.</p>
+            <p style="font-size:12px;color:var(--muted)">Exporta para editar en Excel/Notepad. Importa para aplicar cambios masivos.</p>
 
             <!-- Log de importación -->
             <div style="margin-top:20px">
@@ -1046,8 +1058,8 @@
           </div>
         </div>
       </div>
-      <button class="btn-action btn-primary" onclick="createUser()">＋ Crear usuario</button>
-      <p style="font-size:11px;color:var(--muted);margin-top:8px">El usuario podrá iniciar sesión inmediatamente con estas credenciales.</p>
+      <button class="btn-action btn-primary" onclick="createUser()">Crear usuario</button>
+      <p style="font-size:12px;color:var(--muted);margin-top:8px">El usuario podrá iniciar sesión inmediatamente con estas credenciales.</p>
 
       <hr style="border:none;border-top:1px solid var(--border);margin:20px 0">
       <p class="section-label" style="margin-bottom:10px">Permisos por perfil</p>
@@ -1059,13 +1071,13 @@
       <div id="perm-lista" class="perm-lista">
         <div class="inv-item"><span class="item-name" style="color:var(--muted)">Cargando...</span></div>
       </div>
-      <p style="font-size:11px;color:var(--muted);margin-top:10px;margin-bottom:22px">Apagado, ese perfil no ve la pestaña, la sección o el botón al entrar al modo coordinador. El administrador siempre ve todo, y esta pestaña solo la ve él. Un botón del menú que está oculto en Configuración &gt; Botones del menú sigue oculto para todos. Los cambios aplican la próxima vez que la persona abra el panel o recargue la página.</p>
+      <p style="font-size:12px;color:var(--muted);margin-top:10px;margin-bottom:22px">Apagado, ese perfil no ve la pestaña, la sección o el botón al entrar al modo coordinador. El administrador siempre ve todo, y esta pestaña solo la ve él. Un botón del menú que está oculto en Configuración &gt; Botones del menú sigue oculto para todos. Los cambios aplican la próxima vez que la persona abra el panel o recargue la página.</p>
 
       <hr style="border:none;border-top:1px solid var(--border);margin:20px 0">
       <p class="section-label" style="margin-bottom:10px">Cerrar sesión por inactividad</p>
       <!-- Un selector por perfil; lo llena renderInactividad() en index.js -->
       <div id="inact-lista" class="inact-lista"></div>
-      <p style="font-size:11px;color:var(--muted);margin-top:10px;margin-bottom:22px">Si nadie usa la página durante ese tiempo, la sesión se cierra sola; un minuto antes aparece un aviso para seguir conectado. Cuenta la actividad de todas las pestañas abiertas del mismo navegador. No se cierra mientras la estación de impresión está activa.</p>
+      <p style="font-size:12px;color:var(--muted);margin-top:10px;margin-bottom:22px">Si nadie usa la página durante ese tiempo, la sesión se cierra sola; un minuto antes aparece un aviso para seguir conectado. Cuenta la actividad de todas las pestañas abiertas del mismo navegador. No se cierra mientras la estación de impresión está activa.</p>
     </div>
 
     <!-- TAB: Bitácora (solo perfil administrador). La llena cargarBitacora() en index.js -->
@@ -1109,7 +1121,7 @@
       </div>
       <div id="bita-lista" class="bita-lista"></div>
       <button type="button" class="btn-action btn-ghost" id="bita-mas" onclick="cargarBitacora(true)" hidden style="margin-top:10px">Cargar más</button>
-      <p style="font-size:11px;color:var(--muted);margin-top:10px;margin-bottom:22px">Se registran los cambios hechos desde el modo coordinador: productos, tiendas, traslados y borrados de conteos, configuración, dispositivos, usuarios y permisos, además de cada inicio de sesión. No se registran los conteos ni las devoluciones que se envían desde los celulares.</p>
+      <p style="font-size:12px;color:var(--muted);margin-top:10px;margin-bottom:22px">Se registran los cambios hechos desde el modo coordinador: productos, tiendas, traslados y borrados de conteos, configuración, dispositivos, usuarios y permisos, además de cada inicio de sesión. No se registran los conteos ni las devoluciones que se envían desde los celulares.</p>
     </div>
 
     <!-- TAB: Reporte de devoluciones (registradas al exportar en devoluciones.html) -->
@@ -1145,7 +1157,7 @@
       <div class="inv-list devol-list" id="devol-list">
         <div class="inv-item"><span class="item-name" style="color:var(--muted)">Selecciona un rango</span></div>
       </div>
-      <p style="font-size:11px;color:var(--muted);margin-top:8px">Se registran las guías cada vez que se pulsa "Exportar devueltas" en Gestión de devoluciones. Cada guía cuenta una sola vez, en el día en que se exportó por primera vez.</p>
+      <p style="font-size:12px;color:var(--muted);margin-top:8px">Se registran las guías cada vez que se pulsa "Exportar devueltas" en Gestión de devoluciones. Cada guía cuenta una sola vez, en el día en que se exportó por primera vez.</p>
     </div>
     <!-- TAB: Estación de impresión (PC de la impresora de etiquetas) -->
     <div id="tab-impresion" class="tab-content">
@@ -1211,7 +1223,7 @@
       <div class="rc-lista" id="rc-lista">
         <div class="inv-item"><span class="item-name" style="color:var(--muted)">Cargando...</span></div>
       </div>
-      <p style="font-size:11px;color:var(--muted);margin-top:8px">Las recepciones se registran desde la pantalla "Recepción de mercancía" (abierta para todos, pensada para el celular). Los feriados se configuran en Configuración &gt; Feriados. Las fotos se abren con un enlace temporal de 1 hora.</p>
+      <p style="font-size:12px;color:var(--muted);margin-top:8px">Las recepciones se registran desde la pantalla "Recepción de mercancía" (abierta para todos, pensada para el celular). Los feriados se configuran en Configuración &gt; Feriados. Las fotos se abren con un enlace temporal de 1 hora.</p>
     </div>
 
     <!-- TAB: Cierres de bodega registrados desde cierre/cierre.html (celular) -->
@@ -1257,7 +1269,7 @@
       <div class="ci-lista" id="ci-lista">
         <div class="inv-item"><span class="item-name" style="color:var(--muted)">Elige un rango y consulta.</span></div>
       </div>
-      <p style="font-size:11px;color:var(--muted);margin-top:8px">Los cierres se registran desde la pantalla "Cierre de bodega" (abierta para todos, pensada para el celular). Las firmas se abren con un enlace temporal de 1 hora. El PDF se genera con la ventana de impresión: elige "Guardar como PDF".</p>
+      <p style="font-size:12px;color:var(--muted);margin-top:8px">Los cierres se registran desde la pantalla "Cierre de bodega" (abierta para todos, pensada para el celular). Las firmas se abren con un enlace temporal de 1 hora. El PDF se genera con la ventana de impresión: elige "Guardar como PDF".</p>
     </div>
 
     <!-- TAB: Salidas por ID y tienda (cortes de Mercado y alistamiento; lógica en panel-salidas.js) -->
@@ -1394,7 +1406,7 @@
       <div class="conteo-list" id="conteo-list">
         <div class="inv-item"><span class="item-name" style="color:var(--muted)">Selecciona un rango</span></div>
       </div>
-      <p style="font-size:11px;color:var(--muted);margin-top:8px">Los conteos se registran desde la pantalla "Conteos" (abierta para todos, pensada para el celular). Las fotos se abren con un enlace temporal de 1 hora; vuelve a consultar si expiró.</p>
+      <p style="font-size:12px;color:var(--muted);margin-top:8px">Los conteos se registran desde la pantalla "Conteos" (abierta para todos, pensada para el celular). Las fotos se abren con un enlace temporal de 1 hora; vuelve a consultar si expiró.</p>
     </div>
   </div>
       </section>

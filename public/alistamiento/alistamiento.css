@@ -42,10 +42,10 @@ body {
     background: var(--neutral-50);
     border-bottom: 1px solid var(--neutral-200);
 }
-.section-header i { font-size: 1.1rem; color: var(--brand-500); }
+.section-header i { font-size: 16px; color: var(--brand-500); }
 .section-header h2 {
     color: var(--neutral-800);
-    font-size: 1rem; font-weight: 600;
+    font-size: 16px; font-weight: 600;
     margin: 0; letter-spacing: -.01em;
 }
 
@@ -125,7 +125,7 @@ body {
 
 .dropzone input[type="file"] { display: none; }
 
-.dropzone-icon { font-size: 1.7rem; color: var(--neutral-400); margin-bottom: 10px; }
+.dropzone-icon { font-size: 22px; color: var(--neutral-400); margin-bottom: 10px; }
 .dropzone.has-file .dropzone-icon { color: var(--success-mid); }
 .dropzone.is-error .dropzone-icon { color: var(--danger-mid); }
 
@@ -133,7 +133,7 @@ body {
 .dropzone-hint { font-size: 12px; color: var(--neutral-400); margin-bottom: 14px; }
 
 .dropzone-filename {
-    font-family: var(--mono); font-size: .76rem;
+    font-family: var(--mono); font-size: 12px;
     color: var(--neutral-800);
     word-break: break-all;
     background: white;
@@ -219,7 +219,7 @@ body {
     padding: 7px 10px;
     border: 1.5px solid var(--neutral-200);
     border-radius: var(--radius-sm);
-    font-family: var(--sans); font-size: .78rem;
+    font-family: var(--sans); font-size: 13px;
     background: white; color: var(--neutral-800);
     cursor: pointer;
 }
@@ -265,8 +265,8 @@ body {
 .metric-card.total   { background: var(--brand-800); }
 .metric-card.correct { background: var(--success-mid); }
 .metric-card.warning { background: var(--danger-mid); }
-.metric-icon { font-size: 1.5rem; opacity: .85; flex-shrink: 0; }
-.metric-value { font-size: 2rem; font-weight: 700; line-height: 1; letter-spacing: -.02em; }
+.metric-icon { font-size: 20px; opacity: .85; flex-shrink: 0; }
+.metric-value { font-size: 20px; font-weight: 700; line-height: 1; letter-spacing: -.02em; }
 .metric-label { margin-top: 4px; font-size: 12px; opacity: .85; font-weight: 400; }
 
 /* ══ RESULTADOS ══ */
@@ -313,7 +313,7 @@ body {
 .tbl-wrap::-webkit-scrollbar-track { background: var(--neutral-50); }
 .tbl-wrap::-webkit-scrollbar-thumb { background: var(--neutral-200); border-radius: 99px; }
 
-table { width: 100%; border-collapse: collapse; font-size: .78rem; background: white; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; background: white; }
 thead { position: sticky; top: 0; z-index: 10; }
 th {
     text-align: left; padding: 11px 13px;
@@ -358,7 +358,7 @@ tbody tr:nth-child(even):hover td { background: var(--brand-50); }
     display: inline-flex; align-items: center; gap: 6px;
     padding: 6px 12px;
     border-radius: var(--radius-sm);
-    font-family: var(--sans); font-weight: 500; font-size: .72rem;
+    font-family: var(--sans); font-weight: 500; font-size: 12px;
     border: 1.5px solid var(--brand-500);
     background: white; color: var(--brand-500);
     cursor: pointer; transition: var(--transition);
@@ -395,7 +395,7 @@ tbody tr:nth-child(even):hover td { background: var(--brand-50); }
     background: var(--neutral-50);
     border: 1px solid var(--neutral-200);
     border-radius: var(--radius-md);
-    font-size: .78rem;
+    font-size: 13px;
 }
 .product-group-row i { color: var(--brand-500); flex-shrink: 0; }
 .product-group-name { flex: 1; min-width: 0; color: var(--neutral-800); font-weight: 500; }
@@ -419,7 +419,7 @@ tbody tr:nth-child(even):hover td { background: var(--brand-50); }
 .sel-bar {
     display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
     margin: 10px 0;
-    font-size: .78rem;
+    font-size: 13px;
 }
 .sel-bar-all { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; color: var(--neutral-800); }
 .sel-reset-btn {
@@ -433,7 +433,7 @@ tbody tr:nth-child(even):hover td { background: var(--brand-50); }
 .badge-printed {
     display: inline-flex; align-items: center; gap: 4px;
     padding: 2px 8px; border-radius: 999px;
-    font-size: .68rem; font-weight: 600;
+    font-size: 12px; font-weight: 600;
     background: var(--success-bg); color: var(--success-text);
     border: 1px solid var(--success-border);
     flex-shrink: 0;
@@ -487,8 +487,9 @@ tr.is-printed .guide-id-pill { opacity: .7; }
     .section-content { padding: 18px 16px; }
     .metrics-grid { gap: 10px; }
     .metric-card { min-width: 140px; padding: 14px 16px; }
-    .metric-value { font-size: 1.6rem; }
+    .metric-value { font-size: 20px; }
     .upload-grid { flex-direction: column; }
+    .dropzone-card { flex: 0 0 auto; min-width: 0; }   /* en columna, la base de 320 px sería de alto */
 }
 @media(max-width: 480px){
     .metric-card { min-width: 120px; flex-direction: column; text-align: center; gap: 6px; }
@@ -504,7 +505,21 @@ tr.is-printed .guide-id-pill { opacity: .7; }
 
 }
 
-/* Refinamiento: zonas de carga más compactas y sin ícono decorativo grande */
-.dropzone { padding: 16px 14px; border-width: 1.5px; border-color: var(--ds-outline-variant); background: var(--ds-surface-container-lowest); }
+/* ══ Zona de carga: la misma en Alistamiento, Trazabilidad, Reporte y Mercado ══ */
+.dropzone { padding: 24px 16px; border: 1.5px dashed var(--ds-outline); border-radius: var(--radius-lg); background: var(--ds-surface-container-lowest); }
+.dropzone:hover, .dropzone.dragover { border-color: var(--brand-500); background: var(--brand-50); }
 .dropzone-icon { display: none; }
-.dropzone-title { margin-top: 0; }
+.dropzone-title { margin-top: 0; font-size: 14px; font-weight: 600; color: var(--ds-on-surface); }
+.dropzone-hint { font-size: 13px; color: var(--ds-on-surface-variant); }
+
+/* ══ Métricas en la franja compacta del resto de la suite ══ */
+.metrics-grid { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px; padding: 0; overflow: hidden; background: var(--ds-outline-variant); border: 1px solid var(--ds-outline-variant); border-radius: var(--radius-lg); }
+.metric-card, .metric-card.total, .metric-card.correct, .metric-card.warning {
+  min-width: 0; padding: 12px 16px; border: 0; border-radius: 0; background: var(--ds-surface-container-lowest); color: var(--ds-on-surface);
+  flex-direction: row; text-align: left; box-shadow: none;
+}
+.metric-card::after, .metric-icon { display: none; }
+.metric-value { font-size: 22px; line-height: 1.15; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.metric-card.correct .metric-value { color: var(--success-text); }
+.metric-card.warning .metric-value { color: var(--danger-text); }
+.metric-label { margin-top: 2px; color: var(--ds-on-surface-variant); opacity: 1; }

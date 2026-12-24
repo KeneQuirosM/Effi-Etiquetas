@@ -314,7 +314,7 @@ function calculateStats(unmatchedStores = []) {
       border-left: 4px solid var(--warning-mid);
       border-radius: var(--radius-md);
       padding: 12px 18px;
-      font-size: 0.82rem;
+      font-size: 13px;
       color: var(--warning-text);
     `;
     log.innerHTML = `
@@ -322,10 +322,10 @@ function calculateStats(unmatchedStores = []) {
         <i class="fas fa-exclamation-triangle"></i>
         ${unmatchedStores.length} tienda${unmatchedStores.length > 1 ? 's' : ''} sin datos en este reporte
       </div>
-      <div style="color:var(--neutral-800); font-size:0.78rem; line-height:1.7;">
+      <div style="color:var(--neutral-800); font-size:13px; line-height:1.7;">
         ${unmatchedStores.map(n => `<span style="background:rgba(0,0,0,0.06); padding:2px 8px; border-radius:4px; margin-right:6px; display:inline-block;">${esc(n)}</span>`).join('')}
       </div>
-      <div style="margin-top:8px; color:var(--neutral-600); font-size:0.74rem;">
+      <div style="margin-top:8px; color:var(--neutral-600); font-size:12px;">
         <i class="fas fa-info-circle"></i> Verifica que el nombre en la BD coincida exactamente con el nombre en el Excel (después del guión).
       </div>
     `;
@@ -394,7 +394,7 @@ function renderGroups(search = '', typeFilter = '') {
                       <span class="qty-num ${isLow?'low':'ok'}">${item.qty}</span>
                     </div>
                   </td>
-                  <td class="col-estado" data-label="Estado">${isLow ? '<span style="color:var(--danger-mid); font-size:0.75rem; font-weight:700;"><i class="fas fa-exclamation-circle"></i> CRÍTICO</span>' : '<span style="color:var(--success-mid); font-size:0.75rem; font-weight:700;"><i class="fas fa-check-circle"></i> OK</span>'}</td>
+                  <td class="col-estado" data-label="Estado">${isLow ? '<span style="color:var(--danger-mid); font-size:12px; font-weight:700;"><i class="fas fa-exclamation-circle"></i> CRÍTICO</span>' : '<span style="color:var(--success-mid); font-size:12px; font-weight:700;"><i class="fas fa-check-circle"></i> OK</span>'}</td>
                 </tr>`;
             }).join('')}
           </tbody>

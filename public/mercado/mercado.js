@@ -596,15 +596,16 @@ function estadoValidacion() {
   const t = r.totales;
   const okMercado = t.unidadesExcel === t.unidadesMercado;
   const okAsignado = Math.abs(t.unidadesMercado - rev.asignado) < 1e-9;
+  const sinErrores = okMercado && !avisos.desconocida.length && !avisos.sin_ubicacion.length && !avisos.tabla_no_cargada.length;
   return { r, rev, avisos, t, okMercado, okAsignado,
-           ok: okMercado && okAsignado && !avisos.desconocida.length && !avisos.sin_ubicacion.length && !avisos.tabla_no_cargada.length };
+           ok: sinErrores && okAsignado, soloFaltaAsignar: sinErrores && !okAsignado && !(S.corte.repetidas || []).length };
 }
 
 function renderValidacion() {
   const v = estadoValidacion();
   const { t, rev } = v;
-  const caja = (titulo, valor, ok, nota) => `
-    <div class="mk-stat ${ok ? 'ok' : 'bad'}">
+  const caja = (titulo, valor, ok, nota, mal = 'bad') => `
+    <div class="mk-stat ${ok ? 'ok' : mal}">
       <span class="mk-stat-t">${esc(titulo)}</span>
       <span class="mk-stat-v">${fmt(valor)}</span>
       <span class="mk-stat-n">${esc(nota)}</span>
@@ -626,11 +627,13 @@ function renderValidacion() {
       <span class="mk-eq" aria-hidden="true">${v.okMercado ? '=' : '≠'}</span>
       ${caja('Unidades en el mercado', t.unidadesMercado, v.okMercado, `${fmt(t.filasMercado)} filas · ${fmt(t.guias)} guías`)}
       <span class="mk-eq" aria-hidden="true">${v.okAsignado ? '=' : '≠'}</span>
-      ${caja('Unidades asignadas', rev.asignado, v.okAsignado, `${S.corte.personas.length} personas`)}
+      ${caja('Unidades asignadas', rev.asignado, v.okAsignado, `${S.corte.personas.length} ${S.corte.personas.length === 1 ? 'persona' : 'personas'}`, 'pend')}
     </div>`;
 
   html += v.ok
     ? '<p class="mk-ok-line">Todo cuadra: cada unidad del Excel está en el mercado y asignada a una persona.</p>'
+    : v.soloFaltaAsignar
+    ? '<p class="mk-pend-line">El Excel cuadra con el mercado. Falta asignar las tiendas a una persona.</p>'
     : '<p class="mk-bad-line">No cuadra o hay filas por revisar. Abajo está exactamente qué filas y por qué.</p>';
 
   if (!v.okMercado) {
@@ -638,7 +641,7 @@ function renderValidacion() {
       ${filasTabla(v.r.excluidas, true)}</details>`;
   }
   if (!v.okAsignado) {
-    html += `<details class="mk-det bad" open><summary>${fmt(t.unidadesMercado - rev.asignado)} unidades sin asignar: ${fmt(rev.sinAsignar.length)} inventarios</summary>
+    html += `<details class="mk-det warn" open><summary>${fmt(t.unidadesMercado - rev.asignado)} unidades sin asignar: ${fmt(rev.sinAsignar.length)} inventarios</summary>
       <ul class="mk-ul">${rev.sinAsignar.map(s => `<li>${invHTML(s.inventario)} · <strong>${fmt(s.unidades)}</strong> u.</li>`).join('')}</ul>
       <p class="mk-small">${S.corte.personas.length ? 'Asígnalos en la pestaña' : 'Escoge quién hace el mercado en la pestaña'} <button type="button" class="mk-link" data-ir="asignacion">Asignación</button>.</p></details>`;
   }
@@ -704,7 +707,7 @@ function renderTablaMercado() {
     const p = S.corte.asignaciones[l.inventario];
     html += `<tr${l.aviso ? ' class="aviso"' : ''}><td>${esc(l.descripcion)}</td><td class="mono">${esc(l.idArticulo)}</td>
       <td class="mono">${l.ubicacion ? esc(l.ubicacion) : (l.aviso ? '<span class="mk-bad-txt">No encontrada</span>' : '')}</td>
-      <td class="num"><strong>${fmt(l.cantidad)}</strong></td><td class="hide-sm">${p ? esc(nombrePersona(p)) : '<span class="mk-bad-txt">Sin asignar</span>'}</td></tr>`;
+      <td class="num"><strong>${fmt(l.cantidad)}</strong></td><td class="hide-sm">${p ? esc(nombrePersona(p)) : '<span class="mk-warn-txt">Sin asignar</span>'}</td></tr>`;
   });
   const total = lineas.reduce((s, l) => s + l.cantidad, 0);
   html += `</tbody><tfoot><tr><td colspan="3">Total</td><td class="num">${fmt(total)}</td><td class="hide-sm"></td></tr></tfoot></table>`;
@@ -1064,7 +1067,7 @@ function renderAsignacion() {
   const total = v.t.unidadesMercado || 0;
   $('asig-check').innerHTML = v.okAsignado
     ? `<p class="mk-ok-line">Asignado ${fmt(v.rev.asignado)} de ${fmt(total)} unidades: todas las tiendas tienen persona.</p>`
-    : `<p class="mk-bad-line">Asignado ${fmt(v.rev.asignado)} de ${fmt(total)} unidades: faltan ${fmt(total - v.rev.asignado)} (${v.rev.sinAsignar.length} tiendas sin persona).</p>`;
+    : `<p class="mk-pend-line">Asignado ${fmt(v.rev.asignado)} de ${fmt(total)} unidades: faltan ${fmt(total - v.rev.asignado)} (${v.rev.sinAsignar.length} tiendas sin persona).</p>`;
 
   const respetarPrev = $('asig-respetar')?.checked ?? true;
   $('asig-carga').innerHTML = `<label class="mk-check-inline"><input type="checkbox" id="asig-respetar"${respetarPrev ? ' checked' : ''}> Al sugerir, dejar cada tienda con su persona habitual</label>` +
@@ -1217,7 +1220,7 @@ function renderPersona() {
   $('per-selector').innerHTML = opciones.map(o => {
     const a = avanceDe(lineasDePersona(o.sel));
     const on = o.sel === String(S.personaSel);
-    return `<button type="button" class="mk-chip mk-chip-btn${on ? ' on' : ''}${o.sel === SEL_SIN ? ' bad' : ''}" data-sel="${esc(o.sel)}" aria-pressed="${on}">
+    return `<button type="button" class="mk-chip mk-chip-btn${on ? ' on' : ''}${o.sel === SEL_SIN ? ' pend' : ''}" data-sel="${esc(o.sel)}" aria-pressed="${on}">
       ${esc(o.nombre)} <span class="mk-chip-n">${a.listas}/${a.total}</span></button>`;
   }).join('');
 
