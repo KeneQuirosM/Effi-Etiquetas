@@ -772,7 +772,7 @@ body.app[data-ruta="cierre"] { --notify-bottom: 88px; }
 @media screen {
   .vista[data-vista="reporte"] :is(.file-zone, .stats-bar) { margin-left: 0; margin-right: 0; }
   .vista[data-vista="reporte"] .file-zone { margin-top: 0; }
-  .vista[data-vista="reporte"] .exclusion-panel { margin-left: 0; margin-right: 0; }
+  .vista[data-vista="reporte"] :is(.exclusion-panel, .aviso-sin-datos) { margin-left: 0; margin-right: 0; }
   .vista[data-vista="reporte"] :is(.controls, .main) { padding-left: 0; padding-right: 0; }
 }
 

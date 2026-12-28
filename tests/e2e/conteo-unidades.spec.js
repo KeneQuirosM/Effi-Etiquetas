@@ -16,8 +16,8 @@ function libro(filas) {
 }
 const archivo = (name, filas) => ({ name, mimeType: 'application/octet-stream', buffer: libro(filas) });
 
-async function preparar(page, rutas = {}) {
-  await prepararPagina(page, { config: { ...CONFIG, mostrar_btn_devoluciones: 'true' }, rutas });
+async function preparar(page, rutas = {}, tiendas = undefined) {
+  await prepararPagina(page, { config: { ...CONFIG, mostrar_btn_devoluciones: 'true' }, rutas, tiendas });
   await conCDNSimulados(page);
   await page.route(/^https:\/\/cdn\.sheetjs\.com\//, r => r.fulfill({ contentType: 'text/javascript', body: LIB }));
 }
@@ -41,6 +41,43 @@ test('Reporte: suma la columna Cantidad, también de 1000 en adelante', async ({
   // CSV: la cantidad llega como texto
   await entrada.setInputFiles({ name: 'r.csv', mimeType: 'text/csv', buffer: Buffer.from('Tienda;Cantidad;SKU;Producto\nTIENDA PRUEBA NORTE;1.200;4829;AUDIFONOS\n') });
   await expect.poll(async () => (await total.textContent()).replace(/\D/g, '')).toBe('1200');
+});
+
+test('Reporte: dos tiendas con el mismo nombre se separan por su ID de Effi', async ({ page }) => {
+  const prod = (id, producto) => ({ id, producto });
+  await preparar(page, {}, { tiendas: [
+    { id: 1, nombre: '58425 - ASADOS', inventario: [prod('01', 'BARRIL MINI'), prod('02', 'BARRIL PEQUEÑO')] },
+    { id: 2, nombre: 'ASADOS', inventario: [prod('02', 'BARRIL MEDIANO'), prod('10', 'PARRILLA')] },
+    { id: 3, nombre: 'PROVEEDOR UNO', inventario: [prod('2', 'LAMPARA')] },
+    { id: 4, nombre: '777 - SIN SALIDAS', inventario: [prod('1', 'NADA')] },
+  ] });
+  await conSesion(page);
+  await page.goto('/#/reporte');
+  const entrada = page.locator('[data-vista="reporte"] input[type="file"]').first();
+  await expect(entrada).toBeAttached();
+  await expect(page.locator('#exclusionGrid')).toContainText('58425 - ASADOS');
+  // Mismo encabezado que el export de Effi
+  await entrada.setInputFiles(archivo('effi.xlsx', [
+    ['Distribuidor', 'Proveedor Dropshipping', 'ID artículo', 'Cantidad', 'Descripción original artículo'],
+    ['58425 - Asados Costa Rica', '', 2, 4, 'Barril Pequeño'],
+    ['52048 - Asados Costa Rica', '', 2, 7, 'Barril Mediano'],
+    ['52048 - Asados Costa Rica', '', 10, 5, 'Parrilla'],
+    // Vendido por 52048 pero del inventario del proveedor
+    ['52048 - Asados Costa Rica', '900 - Proveedor Uno', 2, 100, 'Lampara'],
+    ['', '', '', '', ''],
+  ]));
+  const cantidades = nombre => page.locator('#mainContent .group').filter({ has: page.locator('.group-name', { hasText: new RegExp(`^${nombre}$`) }) }).locator('.qty-num');
+  await expect(cantidades('58425 - ASADOS')).toHaveText(['0', '4']);
+  await expect(cantidades('ASADOS')).toHaveText(['7', '5']);
+  await expect(cantidades('PROVEEDOR UNO')).toHaveText(['100']);
+  // El aviso de tiendas sin salidas se ve y nombra solo a la que no tiene
+  await expect(page.locator('#unmatchedLog')).toContainText('1 tienda sin datos en este reporte');
+  await expect(page.locator('#unmatchedLog')).toContainText('777 - SIN SALIDAS');
+  // Excluir una tienda no le pasa sus salidas a la del mismo nombre
+  await page.click('#exclusionToggle');
+  await page.locator('#exclusionGrid .exclusion-item').filter({ hasText: '58425 - ASADOS' }).locator('input').check();
+  await expect(cantidades('58425 - ASADOS')).toHaveCount(0);
+  await expect(cantidades('ASADOS')).toHaveText(['7', '5']);
 });
 
 test('Devoluciones: cuenta guías únicas y solo las del archivo cargado', async ({ page }) => {

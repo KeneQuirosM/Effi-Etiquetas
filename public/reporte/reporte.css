@@ -242,6 +242,7 @@
   .footer-note { text-align: center; padding: 24px; color: var(--neutral-600); font-size: 13px; border-top: 1px solid var(--neutral-200); background: #fcfdfe; }
 
   /* ── PANEL DE EXCLUSIÓN DE TIENDAS ── */
+  .aviso-sin-datos { margin: 0 32px 10px 32px; }
   .exclusion-panel {
     background: #fcfdfe;
     border: 1px solid var(--neutral-200);
@@ -398,7 +399,7 @@
       print-color-adjust: exact !important;
     }
     body { background: #ffffff !important; color: #000000 !important; padding: 0 !important; }
-    .file-zone, .controls, #excelInput, .toggle-btn, button, .chevron, .exclusion-panel { display: none !important; }
+    .file-zone, .controls, #excelInput, .toggle-btn, button, .chevron, .exclusion-panel, .aviso-sin-datos { display: none !important; }
     .main { padding: 0 !important; }
     .group { page-break-inside: avoid; border: 1px solid var(--neutral-200) !important; box-shadow: none !important; margin-bottom: 18px !important; }
     .group-header { background: var(--neutral-50) !important; border-bottom: 1px solid var(--neutral-200) !important; display: flex !important; }
@@ -436,7 +437,7 @@
   }
   .bar-bg { max-width: none; }
   .file-zone { margin: 16px 14px 10px; padding: 20px 14px; }
-  .exclusion-panel { margin-left: 14px; margin-right: 14px; }
+  .exclusion-panel, .aviso-sin-datos { margin-left: 14px; margin-right: 14px; }
 }
 
 /* Tablet táctil: botones de la barra con altura cómoda */

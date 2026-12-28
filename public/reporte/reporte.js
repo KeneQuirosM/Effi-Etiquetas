@@ -117,29 +117,68 @@ function resolveColumnIndices(excelRows, cols) {
   const header = excelRows[0];
   return {
     tiendaIdxs: cols.colTiendas.map(col => header.indexOf(col)),
+    dropshippingIdx: header.findIndex(h => cleanCompareText(h) === 'proveedor dropshipping'),
     idIdx: cols.colId ? header.indexOf(cols.colId) : -1,
     descIdx: cols.colDesc ? header.indexOf(cols.colDesc) : -1,
     qtyIdx: cols.colQty ? header.indexOf(cols.colQty) : -1
   };
 }
 
-// Elimina el prefijo "ID - " que viene en el Excel (ej: "40881 - Grupo Hoshi" → "grupo hoshi")
-function stripExcelIdPrefix(str) {
-  return String(str).replace(/^\d+\s*[-–]\s*/, '').trim();
+// "58425 - Steak and Beer" → { id: '58425', nombre: 'steak and beer' }.
+// El ID de Effi es lo que distingue a dos tiendas con el mismo nombre.
+function separarIdTienda(texto) {
+  const m = /^\s*(\d+)\s*[-–]\s*(.*)$/.exec(String(texto ?? ''));
+  return { id: m ? m[1] : '', nombre: cleanCompareText(m ? m[2] : texto).replace(/\s+/g, ' ') };
 }
 
-// Agrupa las filas del Excel por su texto de tienda ya limpiado, para no
-// tener que recorrer todo el Excel por cada producto de cada tienda al
-// cruzar los datos (antes: O(tiendas × productos × filas_excel))
-function buildExcelTiendaIndex(excelRows, cleanText, idxs) {
-  const index = new Map();
+// Effi manda el ID del artículo como número ("2") y el catálogo puede tenerlo con
+// ceros a la izquierda ("02"): son el mismo.
+function sinCerosIzquierda(codigo) {
+  return codigo.replace(/^0+(?=\d+$)/, '');
+}
+
+// Tiendas escritas en una fila. Si trae Proveedor Dropshipping, el artículo (y su
+// ID) es del inventario del proveedor, no del distribuidor que lo vendió: la misma
+// regla de INVENTARIO de Mercado (mercado-core.js).
+function tiendasDeFila(row, idxs) {
+  const texto = ix => String(row[ix] ?? '').trim();
+  const proveedor = idxs.dropshippingIdx >= 0 ? texto(idxs.dropshippingIdx) : '';
+  return proveedor ? [proveedor] : [...new Set(idxs.tiendaIdxs.map(texto).filter(Boolean))];
+}
+
+// Reparte las filas del Excel entre las tiendas de la BD → Map(tienda → filas).
+// Cada tienda del Excel va a quien mejor le corresponde: primero por ID, luego por
+// nombre igual y al final por nombre parcial (en ambas direcciones). Dos ID
+// distintos nunca se cruzan aunque el nombre sea el mismo.
+function repartirFilasPorTienda(excelRows, idxs, tiendas) {
+  const fichas = tiendas.map(tienda => ({
+    tienda, ...separarIdTienda(tienda.nombre), exactas: new Set(), parciales: new Set()
+  }));
+
+  const filasPorTexto = new Map();
   for (let i = 1; i < excelRows.length; i++) {
-    const row = excelRows[i];
-    const rowTiendasText = idxs.tiendaIdxs.map(ix => cleanText(stripExcelIdPrefix(row[ix]))).join(' | ');
-    if (!index.has(rowTiendasText)) index.set(rowTiendasText, []);
-    index.get(rowTiendasText).push(row);
+    tiendasDeFila(excelRows[i], idxs).forEach(texto => {
+      if (!filasPorTexto.has(texto)) filasPorTexto.set(texto, []);
+      filasPorTexto.get(texto).push(excelRows[i]);
+    });
   }
-  return index;
+
+  filasPorTexto.forEach((filas, texto) => {
+    const celda = separarIdTienda(texto);
+    let destino = 'exactas';
+    let duenas = celda.id ? fichas.filter(f => f.id === celda.id) : [];
+    if (!duenas.length) {
+      const candidatas = fichas.filter(f => f.nombre && !(f.id && celda.id));
+      duenas = candidatas.filter(f => f.nombre === celda.nombre);
+      if (!duenas.length && celda.nombre.length > 2 && /[a-z]/.test(celda.nombre)) {
+        destino = 'parciales';
+        duenas = candidatas.filter(f => celda.nombre.includes(f.nombre) || f.nombre.includes(celda.nombre));
+      }
+    }
+    duenas.forEach(f => filas.forEach(fila => f[destino].add(fila)));
+  });
+
+  return new Map(fichas.map(f => [f.tienda, [...(f.exactas.size ? f.exactas : f.parciales)]]));
 }
 
 // Encabezado de ID: "id" al inicio de una palabra. Buscarlo en cualquier parte
@@ -198,64 +237,46 @@ function detectExcelColumns(excelRows, cleanText) {
   return { colTiendas, colId, colDesc, colQty };
 }
 
-// Suma las unidades del Excel que le corresponden a un producto de una tienda dada.
-// Usa el índice excelByTienda en vez de recorrer todas las filas del Excel:
-// primero intenta la clave exacta (O(1)); si no hay, cae a comparar contra las
-// claves únicas de tienda del Excel (muchas menos que el total de filas) para
-// preservar el match parcial en ambas direcciones que ya existía.
-function matchProductQty(prod, tienda, excelByTienda, cleanText, idxs) {
-  const dbStoreNameClean = cleanText(tienda.nombre);
-  const dbProdCodeClean = cleanText(prod.codigo || prod.id);
-  const dbProdNameClean = cleanText(prod.nombre || prod.producto);
-  let totalQty = 0;
-  let storeFoundInExcel = false;
-
-  const matchingKeys = excelByTienda.has(dbStoreNameClean)
-    ? [dbStoreNameClean]
-    : [...excelByTienda.keys()].filter(key => key.includes(dbStoreNameClean) || dbStoreNameClean.includes(key));
-
-  matchingKeys.forEach(key => {
-    storeFoundInExcel = true;
-
-    excelByTienda.get(key).forEach(row => {
-      const rowId = idxs.idIdx >= 0 ? cleanText(row[idxs.idIdx]) : '';
-      const rowDesc = idxs.descIdx >= 0 ? cleanText(row[idxs.descIdx]) : '';
-
-      // Si hay SKU y coincide exacto dentro de la tienda -> match directo
-      // Solo si no hay SKU en la fila, fallback a nombre exacto
-      const productMatch = (rowId && rowId === dbProdCodeClean) ||
-                           (!rowId && rowDesc && rowDesc === dbProdNameClean);
-
-      if (productMatch) {
-        // Sin columna de cantidad, cada fila es una unidad
-        totalQty += idxs.qtyIdx >= 0 ? unidadesDeCelda(row[idxs.qtyIdx]) : 1;
-      }
-    });
+// Unidades de cada producto de una tienda (mismo orden que su inventario), a partir
+// de sus filas del Excel. Cada fila suma a un solo producto: el del mismo código
+// (exacto o sin ceros a la izquierda) o, si la fila no trae código, el del mismo nombre.
+function unidadesPorProducto(inventario, filas, cleanText, idxs) {
+  const porCodigo = new Map(), porCodigoSinCeros = new Map(), porNombre = new Map();
+  const anotar = (mapa, clave, i) => { if (clave && !mapa.has(clave)) mapa.set(clave, i); };
+  inventario.forEach((prod, i) => {
+    const codigo = cleanText(prod.codigo || prod.id);
+    anotar(porCodigo, codigo, i);
+    anotar(porCodigoSinCeros, sinCerosIzquierda(codigo), i);
+    anotar(porNombre, cleanText(prod.nombre || prod.producto), i);
   });
 
-  return { totalQty, storeFoundInExcel };
+  const unidades = inventario.map(() => 0);
+  filas.forEach(row => {
+    const rowId = idxs.idIdx >= 0 ? cleanText(row[idxs.idIdx]) : '';
+    const rowDesc = idxs.descIdx >= 0 ? cleanText(row[idxs.descIdx]) : '';
+    const i = rowId ? (porCodigo.get(rowId) ?? porCodigoSinCeros.get(sinCerosIzquierda(rowId))) : porNombre.get(rowDesc);
+    // Sin columna de cantidad, cada fila es una unidad
+    if (i !== undefined) unidades[i] += idxs.qtyIdx >= 0 ? unidadesDeCelda(row[idxs.qtyIdx]) : 1;
+  });
+  return unidades;
 }
 
 // Arma la entrada de reporte de una tienda (tipo, items con cantidades cruzadas contra el Excel, totales)
-function buildTiendaReportEntry(tienda, excelByTienda, cleanText, idxs) {
+function buildTiendaReportEntry(tienda, filas, cleanText, idxs) {
   let tipo = "Distribuidor (Bodega Propia)";
   const nameUpper = tienda.nombre.toUpperCase();
   if (nameUpper.includes("PROV") || nameUpper.includes("DROPSHIPPING") || nameUpper.includes("SICOMMER") || nameUpper.includes("UNMERCO")) {
     tipo = "Proveedor Dropshipping";
   }
 
-  let storeFoundInExcel = false;
-
-  const items = (tienda.inventario || []).map(prod => {
-    const matched = matchProductQty(prod, tienda, excelByTienda, cleanText, idxs);
-    if (matched.storeFoundInExcel) storeFoundInExcel = true;
-    return {
-      id: prod.codigo || prod.id,
-      desc: prod.nombre || prod.producto,
-      qty: matched.totalQty,
-      ubicacion: prod.ubicacion || ''
-    };
-  });
+  const inventario = tienda.inventario || [];
+  const unidades = unidadesPorProducto(inventario, filas, cleanText, idxs);
+  const items = inventario.map((prod, i) => ({
+    id: prod.codigo || prod.id,
+    desc: prod.nombre || prod.producto,
+    qty: unidades[i],
+    ubicacion: prod.ubicacion || ''
+  }));
 
   return {
     entry: {
@@ -265,7 +286,7 @@ function buildTiendaReportEntry(tienda, excelByTienda, cleanText, idxs) {
       bajo30: items.filter(item => item.qty < 30).length,
       items: items
     },
-    storeFoundInExcel
+    storeFoundInExcel: filas.length > 0
   };
 }
 
@@ -273,13 +294,14 @@ function crossReferenceData(excelRows) {
   const cleanText = cleanCompareText;
   const cols = detectExcelColumns(excelRows, cleanText);
   const idxs = resolveColumnIndices(excelRows, cols);
-  const excelByTienda = buildExcelTiendaIndex(excelRows, cleanText, idxs);
+  // Con todas las tiendas, también las excluidas: si no, sus filas podrían caer en otra de nombre parecido
+  const filasPorTienda = repartirFilasPorTienda(excelRows, idxs, dbData);
   const unmatchedStores = [];
 
   DATA = dbData
     .filter(tienda => !excludedStores.has(tienda.nombre))
     .map(tienda => {
-      const result = buildTiendaReportEntry(tienda, excelByTienda, cleanText, idxs);
+      const result = buildTiendaReportEntry(tienda, filasPorTienda.get(tienda), cleanText, idxs);
       if (!result.storeFoundInExcel) unmatchedStores.push(tienda.nombre);
       return result.entry;
     });
@@ -307,8 +329,8 @@ function calculateStats(unmatchedStores = []) {
   if (unmatchedStores.length > 0) {
     const log = document.createElement('div');
     log.id = 'unmatchedLog';
+    log.className = 'aviso-sin-datos';   // márgenes por pantalla en reporte.css
     log.style.cssText = `
-      margin: 0 32px 10px 32px;
       background: var(--warning-bg);
       border: 1px solid var(--warning-mid);
       border-left: 4px solid var(--warning-mid);
@@ -326,13 +348,12 @@ function calculateStats(unmatchedStores = []) {
         ${unmatchedStores.map(n => `<span style="background:rgba(0,0,0,0.06); padding:2px 8px; border-radius:4px; margin-right:6px; display:inline-block;">${esc(n)}</span>`).join('')}
       </div>
       <div style="margin-top:8px; color:var(--neutral-600); font-size:12px;">
-        <i class="fas fa-info-circle"></i> Verifica que el nombre en la BD coincida exactamente con el nombre en el Excel (después del guión).
+        <i class="fas fa-info-circle"></i> Si el nombre de la tienda empieza con su ID de Effi (ej.: 12345 - NOMBRE), se busca por ese ID; si no, por el nombre. Verifica que coincida con el Excel.
       </div>
     `;
 
-    // Insertar justo antes del mainContent
-    const main = document.querySelector('.main');
-    main.insertBefore(log, main.firstChild);
+    // Fuera de mainContent: renderGroups lo vacía cada vez que se filtra
+    document.getElementById('mainContent').before(log);
   }
 
   applyFilters();
