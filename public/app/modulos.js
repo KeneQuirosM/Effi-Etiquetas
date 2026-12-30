@@ -188,7 +188,10 @@ function cargarScript(url, el) {
   return p;
 }
 
-/** Acota un CSS a la vista: body/html/:root pasan a ser la raíz de la vista. */
+/** Acota un CSS a la vista: body/html/:root pasan a ser la raíz de la vista.
+ *  Un @page sin nombre vale para todo el documento (el margen de Mercado
+ *  encogía las etiquetas 4×6): pasa a ser una página con nombre que solo usa
+ *  esta vista. */
 export function acotarCSS(texto, alcance) {
   const hoja = new CSSStyleSheet();
   hoja.replaceSync(texto.replace(/@import[^;]+;/g, ''));
@@ -199,13 +202,18 @@ export function acotarCSS(texto, alcance) {
     if (/^body(?=$|[\s.:#[>+~])/.test(s)) return alcance + s.slice(4);
     return `${alcance} ${s}`;
   };
+  const pagina = 'vista-' + alcance.replace(/^.*="|"\]$/g, '');
+  let conPagina = false;
   const recorrer = reglas => {
     for (const r of reglas) {
-      if (r instanceof CSSStyleRule) r.selectorText = r.selectorText.split(/,(?![^(]*\))/).map(sel).join(', ');
+      if (r instanceof CSSPageRule) {
+        if (!r.selectorText || r.selectorText.startsWith(':')) { r.selectorText = pagina + r.selectorText; conPagina = true; }
+      } else if (r instanceof CSSStyleRule) r.selectorText = r.selectorText.split(/,(?![^(]*\))/).map(sel).join(', ');
       else if (r.cssRules) recorrer(r.cssRules);
     }
   };
   recorrer(hoja.cssRules);
+  if (conPagina) hoja.insertRule(`${alcance} { page: ${pagina}; }`, 0);
   return [...hoja.cssRules].map(r => r.cssText).join('\n');
 }
 
