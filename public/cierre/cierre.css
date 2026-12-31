@@ -596,3 +596,33 @@ body { --notify-bottom: 88px; }
 
 /* Refinamiento: los grupos de campos se separan por borde, sin sombra */
 .card { box-shadow: none; }
+
+/* ══ FIRMA ÚNICA: cierres guardados sin firma ══ */
+.aviso-firmas {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding: 12px 14px; margin-bottom: 12px;
+    background: var(--ds-warning-container);
+    border-radius: var(--radius);
+}
+.aviso-firmas h2 { font-size: 16px; font-weight: 600; color: var(--ds-on-warning-container); }
+.aviso-firmas .hint { color: var(--ds-on-warning-container); }
+.aviso-firmas .btn { min-height: 48px; font-size: 14px; }
+.fu { max-width: 720px; margin: 0 auto; }
+.fu-dias { list-style: none; }
+.fu-dias:not(:empty) {
+    background: #fff; border: 1px solid var(--neutral-200); border-radius: var(--radius);
+    margin-bottom: 12px; overflow: hidden;
+}
+.fu-dia + .fu-dia { border-top: 1px solid var(--neutral-200); }
+.fu-dia.marcado { background: var(--ok-suave); }
+.fu-dia.invalid { background: var(--danger-bg); }
+.fu-fila { display: flex; align-items: center; gap: 10px; padding: 0 14px; }
+.fu-check { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 0; cursor: pointer; }
+.fu-check input { width: 22px; height: 22px; flex-shrink: 0; accent-color: var(--ok); }
+.fu-check b { display: block; font-size: 14px; font-weight: 600; }
+.fu-check small { display: block; font-size: 12px; color: var(--neutral-600); }
+.fu-ver { flex-shrink: 0; min-height: 44px; }
+.fu-puntos { background: #fff; border-top: 1px solid var(--neutral-200); }
+.fu-seccion { padding: 12px 14px 6px; font-size: 13px; font-weight: 600; color: var(--neutral-600); }
+.fu-puntos .item { cursor: default; }
+.fu-nota { padding: 10px 14px 14px; }
