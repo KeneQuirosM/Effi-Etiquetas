@@ -207,6 +207,7 @@ async function imprimirDesdeCampana(items) {
   cola.ocupada = true;
   renderColaDialogo();
   try {
+    if (logosCargando) await logosCargando;
     const ok = await reclamarCola(items);
     const otras = items.length - ok.length;
     // El diálogo modal taparía la hoja al imprimir
@@ -245,11 +246,15 @@ async function quitarDeCola(it) {
 // La estación (index.js) imprime todo lo pendiente de la cola en un solo
 // trabajo. Los conteos no: siguen su camino (por_imprimir). Devuelve lo
 // impreso para el registro de la estación.
-async function imprimirColaEnEstacion(signal) {
-  const r = await colaApi('GET', 'cola', undefined, signal);
+// recibida: la cola que ya trajo por_imprimir (o { error }); sin ella se pide.
+async function imprimirColaEnEstacion(signal, recibida) {
+  if (recibida?.error) throw new Error(recibida.error);
+  const r = recibida || await colaApi('GET', 'cola', undefined, signal);
+  if (recibida) cola.seq++;   // descarta una consulta de la campanita pedida antes
   aplicarCola(r);
   const deCola = cola.pendientes.filter(it => it.tipo === 'cola');
   if (!deCola.length) return [];
+  if (logosCargando) await logosCargando;
   const ok = await reclamarCola(deCola, signal);
   if (ok.length) imprimirColaItems(ok);
   actualizarCola();

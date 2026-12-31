@@ -14,7 +14,7 @@
     <link rel="stylesheet" href="/shared/tokens.css">
 <link rel="stylesheet" href="/shared/componentes.css">
 <link rel="stylesheet" href="/shared/ds.css">
-    <link rel="stylesheet" href="cierre.css?v=20261231">
+    <link rel="stylesheet" href="cierre.css?v=20261231b">
 </head>
 <body>
 
@@ -64,7 +64,8 @@
             <div class="dias-leyenda" aria-hidden="true">
                 <span><i class="dot ok"></i>Hecho</span>
                 <span><i class="dot warn"></i>Con fallas</span>
-                <span><i class="dot falta"></i>Falta</span>
+                <span id="ley-falta"><i class="dot falta"></i>Falta</span>
+                <span id="ley-nd" hidden><i class="dot nd"></i>Sin datos</span>
             </div>
         </div>
         <div class="dias-strip" id="dias-strip" role="listbox" aria-label="Elige el día del cierre"></div>
@@ -219,6 +220,6 @@
 <script src="/shared/confirmar.js"></script>
 <script src="/shared/dispositivo.js"></script>
 <script src="/shared/cierre-checklist.js"></script>
-<script src="cierre.js?v=20261231"></script>
+<script src="cierre.js?v=20261231b"></script>
 </body>
 </html>

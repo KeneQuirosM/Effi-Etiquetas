@@ -4,10 +4,13 @@ import { rateLimit } from './_rateLimit.js';
 import { respuestaErrorLogin } from './_auth.js';
 import { registrar } from './_bitacora.js';
 
-// Cliente público para login
-const supabase = createClient(
+// Cliente público para login, uno por petición y sin renovación automática:
+// con uno global, la instancia guardaba la última sesión y la renovaba por su
+// cuenta, gastando el refresh_token que tenía el navegador.
+const clienteLogin = () => createClient(
   process.env.SUPABASE_URL,
-  process.env.SUPABASE_ANON_KEY
+  process.env.SUPABASE_ANON_KEY,
+  { auth: { autoRefreshToken: false, persistSession: false } }
 );
 
 export default async function handler(req, res) {
@@ -30,7 +33,7 @@ export default async function handler(req, res) {
       });
     }
 
-    const { data, error } = await supabase.auth.signInWithPassword({
+    const { data, error } = await clienteLogin().auth.signInWithPassword({
       email,
       password
     });

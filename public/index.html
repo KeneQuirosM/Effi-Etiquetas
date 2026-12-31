@@ -18,8 +18,8 @@
 <link rel="stylesheet" href="/shared/ds.css">
 <link rel="stylesheet" href="/index.css?v=20261225">
 <link rel="stylesheet" href="/panel-salidas.css?v=20261225">
-<link rel="stylesheet" href="/panel-seguimiento.css?v=20261226">
-<link rel="stylesheet" href="/app/shell.css?v=20261231">
+<link rel="stylesheet" href="/panel-seguimiento.css?v=20261231">
+<link rel="stylesheet" href="/app/shell.css?v=20261231b">
 <link rel="stylesheet" href="/navidad.css">
 <link rel="stylesheet" href="/halloween.css">
 </head>
@@ -1359,7 +1359,7 @@
         </div>
         <div class="form-group">
           <label for="vc-buscar">Buscar</label>
-          <input type="search" id="vc-buscar" placeholder="ID, producto o lote" autocomplete="off" oninput="renderVencimientos()">
+          <input type="search" id="vc-buscar" placeholder="ID, producto o lote" autocomplete="off" oninput="buscarVencimientos()">
         </div>
       </div>
       <div id="vc-lista"></div>
@@ -1390,7 +1390,7 @@
         <button type="button" class="btn-action btn-primary" onclick="loadConteos()">Consultar</button>
       </div>
       <div class="conteo-toolbar">
-        <input type="search" id="ct-buscar" placeholder="Filtrar por ID, producto, lote o persona..." oninput="renderConteos()" aria-label="Filtrar conteos">
+        <input type="search" id="ct-buscar" placeholder="Filtrar por ID, producto, lote o persona..." oninput="buscarConteos()" aria-label="Filtrar conteos">
         <button type="button" class="btn-action btn-ghost" onclick="exportConteosExcel()">Exportar Excel</button>
       </div>
       <div class="conteo-sheets" id="conteo-sheets" hidden>
@@ -1521,7 +1521,7 @@
 <script src="/index.js"></script>
 <script src="/panel-salidas.js?v=20261209"></script>
 <script src="/cola-etiquetas.js"></script>
-<script src="/panel-vencimientos.js?v=20261226"></script>
+<script src="/panel-vencimientos.js?v=20261231"></script>
 <script src="/panel-hoy.js?v=20261226"></script>
 <script src="/decoracion.js"></script>
 <script type="module" src="/app/shell.js"></script>

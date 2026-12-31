@@ -1080,6 +1080,42 @@ function localDateKey(d) {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+// Fechas escritas como TEXTO con barras o guiones ("05/12/2026"): en Costa Rica
+// son día/mes/año, pero new Date() las lee como mes/día. El orden se decide por
+// columna: es mes/día solo si algún valor no puede ser día/mes (ej. "7/21/2026")
+// y ninguno lo contradice. Devuelve "AAAA-MM-DD", o null si no es ese formato.
+const RX_FECHA_BARRAS = /^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4}|\d{2})(?!\d)/;
+function fechaBarrasISO(str, mesPrimero) {
+    const m = String(str).trim().match(RX_FECHA_BARRAS);
+    if (!m) return null;
+    const a = Number(m[1]), b = Number(m[2]);
+    const primeroEsMes = b > 12 || (mesPrimero && a <= 12);
+    const dia = primeroEsMes ? b : a, mes = primeroEsMes ? a : b;
+    const anio = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
+    const f = new Date(anio, mes - 1, dia);
+    if (f.getMonth() !== mes - 1 || f.getDate() !== dia) return null;
+    return localDateKey(f);
+}
+
+// Al cargar cada hoja, pasa su columna de fecha de texto a AAAA-MM-DD
+function normalizarFechasTexto(rows, col, hoja) {
+    if (!col) return;
+    let conDia = false, conMes = false, n = 0;
+    rows.forEach(r => {
+        const m = typeof r[col] === 'string' && r[col].trim().match(RX_FECHA_BARRAS);
+        if (!m) return;
+        n++;
+        if (Number(m[1]) > 12) conDia = true;
+        if (Number(m[2]) > 12) conMes = true;
+    });
+    if (!n) return;
+    const mesPrimero = conMes && !conDia;
+    rows.forEach(r => {
+        if (typeof r[col] === 'string') r[col] = fechaBarrasISO(r[col], mesPrimero) || r[col];
+    });
+    addLog('FECHAS COMO TEXTO', `${hoja}: ${formatNumber(n)} fila(s) de "${col}" se leyeron como ${mesPrimero ? 'mes/día/año' : 'día/mes/año'}.`);
+}
+
 function parseDate(value) {
     if (value instanceof Date && !isNaN(value)) {
         return { key: localDateKey(value), display: value.toLocaleDateString('es-CR') };
@@ -1111,7 +1147,10 @@ function parseDate(value) {
         return { key, display: !isNaN(displayDate) ? displayDate.toLocaleDateString('es-CR') : str };
     }
 
-    // Texto sin año-mes-día al inicio (ej. "7/21/2026 10:30 PM"): new Date
+    const conBarras = fechaBarrasISO(str, false);
+    if (conBarras) return parseDate(conBarras);
+
+    // Otro texto (ej. "Dec 5, 2026"): new Date
     // lo interpreta en hora local, así que el día también se toma en local
     const parsed = new Date(str);
     if (!isNaN(parsed) && /\d/.test(str)) {
@@ -1513,6 +1552,7 @@ async function handleBaseFile(file) {
         } else if (fechaDetect.source === 'ninguna') {
             addLog('ADVERTENCIA: SIN COLUMNA DE FECHA — BASE', 'No se encontró ninguna columna de fecha utilizable en Base.');
         }
+        normalizarFechasTexto(baseRows, cols.baseFecha, 'Base');
         auditBaseFechaChoice(headers);
         auditBaseFechaTimeComponents();
         setFileLoaded('base', file, `${baseRows.length} filas (hoja "${sheetName}")`);
@@ -1542,6 +1582,7 @@ async function handleMovFile(file) {
         cols.movId = detectColumn(headers, ID_CANDS);
         cols.movFecha = detectColumn(headers, FECHA_GENERIC_CANDS);
         cols.movCantidad = detectColumn(headers, CANTIDAD_CANDS);
+        normalizarFechasTexto(movRows, cols.movFecha, 'Movimientos');
         cols.movEstado = detectColumn(headers, ESTADO_CANDS);
         cols.movDescripcion = detectColumn(headers, DESCRIPCION_CANDS);
         if (!cols.movDistribuidor && !cols.movProveedor) {
@@ -1576,6 +1617,7 @@ async function handleDevFile(file) {
         cols.devProveedor = detectColumn(headers, PROVEEDOR_CANDS);
         cols.devId = detectColumn(headers, ID_MOV_CANDS);
         cols.devFecha = detectColumn(headers, FECHA_GENERIC_CANDS);
+        normalizarFechasTexto(devRows, cols.devFecha, 'Devoluciones');
         cols.devCantidad = detectColumn(headers, CANTIDAD_CANDS);
         cols.devDescripcion = detectColumn(headers, DESCRIPCION_CANDS);
         if (!cols.devDistribuidor && !cols.devProveedor) {
@@ -1626,6 +1668,7 @@ function afterFileLoaded() {
 }
 
 function resetAnalysisState() {
+    separacionTiendas.clear();
     document.getElementById('resultsPanel').classList.remove('show');
     document.getElementById('exportBtn').disabled = true;
     closeMetricDetail();
@@ -1783,7 +1826,7 @@ function resolveBaseRowTienda(row) {
 // importar en qué "espacio de nombres" esté cada una.
 function sameTienda(a, b) {
     if (!a || !b || a === 'N/D' || b === 'N/D') return false;
-    return cleanCompareText(stripExcelIdPrefix(a)) === cleanCompareText(stripExcelIdPrefix(b));
+    return tiendaCruceKey(a) === tiendaCruceKey(b);
 }
 
 // Convierte una tienda a la forma usada como CLAVE de agrupación (no de
@@ -1795,6 +1838,69 @@ function sameTienda(a, b) {
 function tiendaJoinKey(tienda) {
     if (!tienda || tienda === 'N/D') return 'N/D';
     return cleanCompareText(stripExcelIdPrefix(tienda));
+}
+
+/* Tiendas distintas con el MISMO nombre (Effi tiene dos "Steak and Beer Costa
+   Rica": 52048 y 58425): ahí el nombre no alcanza y se cruza por el ID. Solo se
+   puede si alguna de las hojas comparadas trae dos o más IDs para ese nombre y
+   todas las filas con ese nombre traen uno de esos IDs. Si a alguna le falta
+   (la hoja escribe solo el nombre) no hay cómo saber de cuál es: se sigue
+   cruzando por nombre y se avisa (avisarTiendasSinSeparar). */
+const HOJAS_A = ['base', 'mov'], HOJAS_B = ['mov', 'dev'], HOJAS_TODAS = ['base', 'mov', 'dev'];
+let separacionTiendas = new Map(); // hojas -> { separadas, juntas }; se vacía al cargar un archivo
+let tiendasPorId = new Set();      // nombres que se cruzan por ID en la comparación en curso
+
+function idDeTienda(tienda) {
+    const m = String(tienda ?? '').match(/^\s*(\d+)\s*[-–]/);
+    return m ? String(Number(m[1])) : '';
+}
+
+function calcularSeparacion(hojas) {
+    const porHoja = hojas.map(h => {
+        const nombres = new Map(); // nombre -> Set de IDs ('' = fila sin ID)
+        const filas = h === 'base' ? baseRows : h === 'mov' ? movRows : devRows;
+        const colMap = { distribuidor: cols[h + 'Distribuidor'], proveedor: cols[h + 'Proveedor'] };
+        filas.forEach(r => {
+            const cruda = rawTiendaValue(r, colMap);
+            // Tienda deducida de la BD: su ID es de otra numeración, no cuenta como ID
+            const tienda = cruda !== 'N/D' || h === 'base' ? cruda : resolveRowTienda(r, colMap, String(r[cols[h + 'Id']] ?? '').trim());
+            const nombre = tiendaJoinKey(tienda);
+            if (nombre === 'N/D') return;
+            if (!nombres.has(nombre)) nombres.set(nombre, new Set());
+            nombres.get(nombre).add(cruda === 'N/D' ? '' : idDeTienda(cruda));
+        });
+        return nombres;
+    });
+    const separadas = new Set(), juntas = new Set();
+    new Set(porHoja.flatMap(m => [...m.keys()])).forEach(nombre => {
+        const conjuntos = porHoja.map(m => m.get(nombre)).filter(Boolean);
+        const mayor = conjuntos.reduce((a, b) => (b.size > a.size ? b : a));
+        if ([...mayor].filter(Boolean).length < 2) return;
+        const todasConId = conjuntos.every(c => [...c].every(id => id && mayor.has(id)));
+        (todasConId ? separadas : juntas).add(nombre);
+    });
+    return { separadas, juntas };
+}
+
+function usarHojas(hojas) {
+    const k = hojas.join();
+    if (!separacionTiendas.has(k)) separacionTiendas.set(k, calcularSeparacion(hojas));
+    tiendasPorId = separacionTiendas.get(k).separadas;
+}
+
+function tiendaCruceKey(tienda) {
+    const nombre = tiendaJoinKey(tienda);
+    return tiendasPorId.has(nombre) ? `${idDeTienda(tienda)}#${nombre}` : nombre;
+}
+
+function avisarTiendasSinSeparar() {
+    separacionTiendas.clear(); // la BD pudo terminar de cargar después de los archivos
+    [HOJAS_A, HOJAS_B].forEach(usarHojas);
+    const nombres = new Set([HOJAS_A, HOJAS_B].flatMap(h => [...separacionTiendas.get(h.join()).juntas]));
+    if (!nombres.size) return;
+    const msg = `Hay tiendas distintas con el mismo nombre (${[...nombres].join(', ')}) y no todas las filas traen su ID: se comparan juntas y una puede ocultar el faltante de la otra.`;
+    addLog('ADVERTENCIA: TIENDAS CON EL MISMO NOMBRE', msg);
+    notify(msg, 'warn', 9000);
 }
 
 // Convierte el valor crudo de tienda de Movimientos/Devoluciones a su
@@ -1894,7 +2000,7 @@ function groupRows(rows, colMap, tiendaResolver) {
         const tienda = resolver(r, colMap, id);
         const { key: fechaKey, display: fechaDisplay } = parseDate(r[colMap.fecha]);
         const qty = parseQty(r[colMap.cantidad]);
-        const mapKey = `${tiendaJoinKey(tienda)}||${id}||${fechaKey}`;
+        const mapKey = `${tiendaCruceKey(tienda)}||${id}||${fechaKey}`;
         if (!map.has(mapKey)) map.set(mapKey, { tienda, id, fechaKey, fechaDisplay, qty: 0 });
         map.get(mapKey).qty += qty;
     });
@@ -1962,6 +2068,7 @@ function maybeScopeBaseRows(rows, tiendaScope) {
 }
 
 function computeAnalysisA(tiendaScope) {
+    usarHojas(HOJAS_A);
     const baseColMap = { distribuidor: cols.baseDistribuidor, proveedor: cols.baseProveedor, id: cols.baseId };
     const movColMap = { distribuidor: cols.movDistribuidor, proveedor: cols.movProveedor, id: cols.movId };
     const scopedBaseRows = maybeScopeBaseRows(baseRows, tiendaScope);
@@ -2026,6 +2133,7 @@ function computeAnalysisA(tiendaScope) {
    sumando entre tiendas, porque no hay forma de saber a cuál pertenece
    cada fila. */
 function computeAnalysisB(tiendaScope) {
+    usarHojas(HOJAS_B);
     const movColMap = { distribuidor: cols.movDistribuidor, proveedor: cols.movProveedor, id: cols.movId };
     const devColMap = { distribuidor: cols.devDistribuidor, proveedor: cols.devProveedor, id: cols.devId };
     const movDevRows = maybeScopeRows(movRows.filter(r => isDevolucion(r[cols.movEstado])), movColMap, tiendaScope);
@@ -2127,6 +2235,7 @@ function sumByDay(rows, colMap) {
 }
 
 function buildIdTraceDaily(id, tiendaScope) {
+    usarHojas(HOJAS_TODAS);
     const movColMap = { distribuidor: cols.movDistribuidor, proveedor: cols.movProveedor, id: cols.movId };
     const devColMap = { distribuidor: cols.devDistribuidor, proveedor: cols.devProveedor, id: cols.devId };
 
@@ -2183,6 +2292,7 @@ function monthKeyLabel(monthKey) {
 // una fuente queda como null (se muestra "—", no "0": no es que haya
 // discrepancia, es que esa fuente no tiene datos ese mes).
 function buildIdTraceMonthly(id, tiendaScope) {
+    usarHojas(HOJAS_TODAS);
     const movColMap = { distribuidor: cols.movDistribuidor, proveedor: cols.movProveedor, id: cols.movId };
     const devColMap = { distribuidor: cols.devDistribuidor, proveedor: cols.devProveedor, id: cols.devId };
 
@@ -2341,6 +2451,7 @@ async function runAnalysis() {
         const filesLabel = [baseFile, movFile, devFile].filter(Boolean).map(f => f.name).join(' · ');
         addLog('ANÁLISIS INICIADO', tiendaScope ? `${filesLabel} — tienda: ${tiendaScope}` : filesLabel);
         checkDateCoverage();
+        avisarTiendasSinSeparar();
         analysisAFull = computeAnalysisA(tiendaScope);
         addLog('ANÁLISIS A COMPLETADO', `${analysisAFull.length} discrepancia(s) en Base vs Salidas`);
         analysisBFull = computeAnalysisB(tiendaScope);
@@ -2365,7 +2476,8 @@ async function runAnalysis() {
 /* ── FILTRADO PARA VISUALIZACIÓN ─────────────────────────────────
    Los filtros de ID/tienda solo afectan qué se muestra en las tablas;
    las métricas siempre reflejan el análisis completo. */
-function applyFilters(rows) {
+function applyFilters(rows, hojas) {
+    usarHojas(hojas);
     const idVal = document.getElementById('filterId').value;
     const tiendaVal = document.getElementById('filterTienda').value;
     // sameTienda() en vez de "===": r.tienda puede venir en el formato
@@ -2427,7 +2539,7 @@ function tiendaScopeLabel() {
 function renderTableA() {
     const tbody = document.getElementById('tableABody');
     const enriched = analysisAFull.map(enrichRow);
-    const filtered = sortRows(applyFilters(enriched), sortStateA);
+    const filtered = sortRows(applyFilters(enriched, HOJAS_A), sortStateA);
     document.getElementById('countA').textContent = `${filtered.length} discrepancia${filtered.length === 1 ? '' : 's'} · análisis calculado con ${tiendaScopeLabel()}`;
     updateSortIcons('tableA', sortStateA);
 
@@ -2467,7 +2579,7 @@ function renderTableA() {
 function renderTableB() {
     const tbody = document.getElementById('tableBBody');
     const enriched = analysisBFull.map(enrichRow);
-    const filtered = sortRows(applyFilters(enriched), sortStateB);
+    const filtered = sortRows(applyFilters(enriched, HOJAS_B), sortStateB);
     const diffCount = filtered.filter(r => r.diferencia !== 0).length;
     document.getElementById('countB').textContent = `${diffCount} diferencia${diffCount === 1 ? '' : 's'} · análisis calculado con ${tiendaScopeLabel()}`;
     updateSortIcons('tableB', sortStateB);
@@ -2675,11 +2787,11 @@ function wireSortableHeaders(tableId, getState, setState, render) {
 function exportResults() {
     if (!analysisAFull.length && !analysisBFull.length) { notify('Ejecute el análisis antes de exportar', 'err'); return; }
     try {
-        const rowsA = sortRows(applyFilters(analysisAFull.map(enrichRow)), sortStateA).map(r => ({
+        const rowsA = sortRows(applyFilters(analysisAFull.map(enrichRow), HOJAS_A), sortStateA).map(r => ({
             'Tienda/Distribuidor': r.tiendaLabel, 'ID artículo': r.id, 'Producto': r.productName || '',
             'Fecha despacho': r.fecha, 'Cant. Base': r.cantBase, 'Cant. Movimientos': r.cantMov, 'Diferencia': r.diferencia
         }));
-        const rowsB = sortRows(applyFilters(analysisBFull.map(enrichRow)), sortStateB).map(r => ({
+        const rowsB = sortRows(applyFilters(analysisBFull.map(enrichRow), HOJAS_B), sortStateB).map(r => ({
             'Tienda': r.tiendaLabel, 'ID': r.id, 'Producto': r.productName || '', 'Fecha': r.fecha,
             'Cant. en Mov.': r.cantMov, 'Cant. en Dev.': r.cantDev, 'Diferencia': r.diferencia
         }));

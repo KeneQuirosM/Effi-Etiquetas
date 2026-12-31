@@ -101,6 +101,8 @@ export async function prepararPagina(page, { config = CONFIG, tiendas = TIENDAS,
     switch (clave) {
       case 'GET /api/tiendas': return json(200, tiendas);
       case 'GET /api/config': return json(200, config);
+      case 'GET /api/config?accion=logos':
+        return json(200, Object.fromEntries(Object.entries(config).filter(([k]) => ['sf_logo', 'effi_rotulo_logo_v1', 'effi_rotulo_logo2_v1'].includes(k))));
       case 'POST /api/auth': return json(200, { token: jwtFalso(), refresh_token: 'r1', expires_at: 0, user: { email: perfil.email } });
       case 'POST /api/refresh': return json(200, { token: jwtFalso(), refresh_token: 'r2' });
       case 'GET /api/users?accion=yo': return json(200, perfil);

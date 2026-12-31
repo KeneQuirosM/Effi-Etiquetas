@@ -43,6 +43,7 @@ const estado = {
   marcas: {},                    // clave -> true | false | NA (sin clave = sin revisar)
   abiertas: new Set(['electricos']),
   cierres: [],                   // historial del servidor
+  historial: 'cargando',         // 'cargando' | 'ok' | 'error': sin 'ok' no se sabe qué días faltan
   rehaciendo: false,
   guardando: false,
   firmando: false,               // vista "Cierres sin firmar" abierta
@@ -243,6 +244,10 @@ function pintarHero() {
   } else if (estado.rehaciendo) {
     texto = 'Rehaciendo'; clase = 'info';
     sub = `${cumplidos} cumplen${fallas ? ` · ${fallas} sin cumplir` : ''}`;
+  } else if (revisados === 0 && sinDatos(f)) {
+    const cargando = estado.historial === 'cargando';
+    texto = cargando ? 'Consultando' : 'Sin datos'; clase = 'nd';
+    sub = cargando ? 'Buscando el cierre de ese día.' : 'No se pudo consultar si este día ya tiene cierre.';
   } else if (revisados === 0) {
     texto = f === estado.hoy ? 'Pendiente' : 'Sin registrar'; clase = f === estado.hoy ? 'info' : 'falta';
     sub = f === estado.hoy ? 'Revisa cada punto antes de salir.' : 'Ese día no se registró el cierre.';
@@ -315,6 +320,11 @@ function leerBorrador(fecha) {
 function borrarBorrador() { try { localStorage.removeItem(CLAVE_BORRADOR); } catch (_) {} }
 
 /* ── DÍAS ── */
+// Un día sin cierre solo "falta" si el historial cargó. Mientras carga, el de hoy sigue pendiente.
+function sinDatos(f) {
+  return !cierreDe(f) && (estado.historial === 'error' || (estado.historial === 'cargando' && f !== estado.hoy));
+}
+
 function renderDias() {
   const strip = $('dias-strip');
   const dias = [];
@@ -322,15 +332,17 @@ function renderDias() {
   if (!dias.includes(estado.fecha)) dias.unshift(estado.fecha);
   strip.innerHTML = dias.map(f => {
     const c = cierreDe(f);
-    const st = c ? (c.cumplidos === c.total ? 'ok' : 'warn') : (f === estado.hoy ? 'hoy' : 'falta');
+    const st = c ? (c.cumplidos === c.total ? 'ok' : 'warn') : sinDatos(f) ? 'nd' : (f === estado.hoy ? 'hoy' : 'falta');
     const sel = f === estado.fecha;
-    const etiqueta = `${nombreDia(f)} ${aUTC(f).getUTCDate()}: ${c ? (st === 'ok' ? 'cierre hecho' : 'cierre con fallas') : (f === estado.hoy ? 'pendiente' : 'falta el cierre')}`;
+    const etiqueta = `${nombreDia(f)} ${aUTC(f).getUTCDate()}: ${c ? (st === 'ok' ? 'cierre hecho' : 'cierre con fallas') : sinDatos(f) ? 'sin datos' : (f === estado.hoy ? 'pendiente' : 'falta el cierre')}`;
     return `<button type="button" class="dia ${st}${sel ? ' sel' : ''}" data-fecha="${f}" role="option" aria-selected="${sel}" aria-label="${esc(etiqueta)}">
       <span class="dia-sem">${f === estado.hoy ? 'Hoy' : esc(FMT_SEMANA_CORTA.format(aUTC(f)).replace('.', ''))}</span>
       <span class="dia-num">${aUTC(f).getUTCDate()}</span>
       <i class="dot ${st}"></i>
     </button>`;
   }).join('');
+  $('ley-falta').hidden = estado.historial !== 'ok';
+  $('ley-nd').hidden = estado.historial !== 'error';
   const sel = strip.querySelector('.sel');
   if (sel) sel.scrollIntoView({ inline: 'center', block: 'nearest' });
 
@@ -440,11 +452,13 @@ async function cargarHistorial() {
       estado.hoy = data.hoy;
     }
     estado.cierres = data.cierres || [];
+    estado.historial = 'ok';
     if (cambiaHoy) {
       const b = leerBorrador(estado.fecha);
       if (b && !b.rehaciendo) estado.marcas = { ...b.marcas };
     }
   } catch (e) {
+    estado.historial = 'error';
     notify(mensajeErrorCarga(e, 'los cierres anteriores'), 'warn', 0, { texto: 'Reintentar', alHacer: cargarHistorial });
   }
   aplicarNoAplica();
@@ -1044,6 +1058,7 @@ function confeti() {
   $('btn-cancelar-rehacer').addEventListener('click', cancelarRehacer);
   $('btn-limpiar-firma').addEventListener('click', () => limpiarFirma());
   $('form-cierre').addEventListener('submit', guardar);
+  globalThis.sincronizarInvalidos?.($('form-cierre'));
 
   prepararFirma(firma);
   prepararFirma(firmaUnica);

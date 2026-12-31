@@ -486,8 +486,17 @@ function findMatchingGuide(pageTextRaw, pageTextStripped, guideList) {
 // de guía (de cualquier transportadora). Se usa para distinguir una
 // página de continuación real (sin número propio) de la primera página
 // de una guía distinta que el PDF trae pero que no está en el Excel.
-function extractCandidateGuideNumbers(strippedText) {
-    return strippedText.match(/\d{10,}/g) || [];
+// Los teléfonos y cédulas no cuentan. Los números se leen del texto con sus
+// espacios (sin unir números vecinos); uno partido por espacios solo cuenta
+// si, ya unido, tiene el largo y el inicio de alguna guía del Excel.
+const LABELED_NUMBER = /(?<![a-záéíóúñ])(?:tel[eé]fonos?|tel|cel(?:ular)?|whatsapp|c[eé]dula|ced|jur[ií]dica|nit)\b[^\d]{0,12}(?:(?:506\)?[\s-]*)?\d{4}[\s-]?\d{4}(?!\d)|\d{9,12}(?!\d))/gi;
+const CR_PHONE = /(?<!\d)(?:00)?506[\s)-]*[2-8]\d{3}[\s-]?\d{4}(?!\d)/g;
+function extractCandidateGuideNumbers(rawText, guideList) {
+    const text = String(rawText).replace(LABELED_NUMBER, ' ').replace(CR_PHONE, ' ');
+    const whole = text.match(/\d{10,}/g) || [];
+    const shapes = new Set(guideList.map(normalizeStripped).filter(g => /^\d{10,}$/.test(g)).map(g => `${g.length}|${g.slice(0, 4)}`));
+    const split = (text.match(/\d+(?:\s+\d+)+/g) || []).map(normalizeStripped).filter(n => shapes.has(`${n.length}|${n.slice(0, 4)}`));
+    return [...whole, ...split];
 }
 
 async function getPageText(pdfDoc, pageNum) {
@@ -543,7 +552,7 @@ async function runCompareAndFilter() {
                     // incluye pero que no está en el Excel) y no debe arrastrarse
                     // — si no, sus páginas terminan impresas como si fueran de la
                     // guía anterior, inflando el conteo de páginas filtradas.
-                    const candidates = extractCandidateGuideNumbers(stripped);
+                    const candidates = extractCandidateGuideNumbers(raw, guideList);
                     const currentStripped = normalizeStripped(currentGuide);
                     const belongsToOtherGuide = candidates.some(c => c !== currentStripped);
                     if (belongsToOtherGuide) currentGuide = null;
@@ -809,7 +818,7 @@ let groupPrintEnabled = true;
 
 async function loadGroupPrintSetting() {
     try {
-        const res = await fetch('/api/config');
+        const res = await fetch('/api/config?sin_logos=1');
         if (!res.ok) return;
         const config = await res.json();
         groupPrintEnabled = config[GROUP_PRINT_KEY] !== 'false';

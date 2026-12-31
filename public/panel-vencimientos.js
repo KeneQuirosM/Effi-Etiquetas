@@ -106,6 +106,10 @@ function vcFiltrarTramo(id) {
   document.querySelector(`#vc-tramos [data-tramo="${id}"]`)?.focus();
 }
 
+// Con el buscador: 200 ms después de la última tecla
+const buscarVencimientos = () => { clearTimeout(vcEspera); vcEspera = setTimeout(renderVencimientos, 200); };
+let vcEspera = 0;
+
 function renderVencimientos() {
   if (!vcDatos) return;
   const tienda = document.getElementById('vc-tienda').value;
@@ -131,22 +135,44 @@ function renderVencimientos() {
   }
   const grupos = new Map();
   visibles.forEach(l => { if (!grupos.has(l.tiendaClave)) grupos.set(l.tiendaClave, []); grupos.get(l.tiendaClave).push(l); });
-  lista.innerHTML = [...grupos.values()].map(ls => `
-    <section class="vc-grupo">
+  // Las filas se agregan por tandas; cada tienda abre su grupo al llegar su primera fila
+  const enOrden = [...grupos.values()].flat();
+  let clave = null, cuerpo = null;
+  pintarPorTandas(lista, enOrden, { fila: '.vc-tabla tbody tr', agregar: tanda => {
+    let html = '';
+    const volcar = () => { if (html) cuerpo.insertAdjacentHTML('beforeend', html); html = ''; };
+    for (const l of tanda) {
+      if (l.tiendaClave !== clave) {
+        volcar();
+        clave = l.tiendaClave;
+        lista.insertAdjacentHTML('beforeend', vcGrupoHTML(grupos.get(clave)));
+        cuerpo = lista.lastElementChild.querySelector('tbody');
+      }
+      html += vcFilaHTML(l);
+    }
+    volcar();
+  } });
+}
+
+function vcGrupoHTML(ls) {
+  return `<section class="vc-grupo">
       <h3>${esc(ls[0].tienda)} <small>${vcNum(ls.length)} ${ls.length === 1 ? 'lote' : 'lotes'}</small></h3>
       <table class="vc-tabla">
         <thead><tr><th>Producto</th><th>Lote</th><th>Vence</th><th>Plazo</th><th class="vc-num">Contadas</th><th class="vc-num">Último conteo</th></tr></thead>
-        <tbody>${ls.map(l => `
-          <tr>
+        <tbody></tbody>
+      </table>
+    </section>`;
+}
+
+function vcFilaHTML(l) {
+  return `<tr>
             <td class="vc-prod"><b>${esc(l.producto || `ID ${l.codigo}`)}</b><small>ID ${esc(l.codigo)}</small></td>
             <td data-et="Lote">${esc(l.lote || 'Sin lote')}</td>
             <td data-et="Vence">${esc(fmtFechaDMY(l.vencimiento))}</td>
             <td class="vc-plazo"><span class="sg-pill sg-t-${l.tramo}">${vcFaltan(l.dias)}</span></td>
             <td class="vc-num" data-et="Contadas">${vcNum(l.unidades)}${l.conteos > 1 ? ` <small>(${l.conteos} conteos)</small>` : ''}</td>
             <td class="vc-num" data-et="Último conteo">${esc(fmtFechaDMY(l.contado))}</td>
-          </tr>`).join('')}</tbody>
-      </table>
-    </section>`).join('');
+          </tr>`;
 }
 
-Object.assign(globalThis, { abrirVencimientos, limpiarVencimientos, cargarVencimientos, renderVencimientos, vcFiltrarTramo });
+Object.assign(globalThis, { abrirVencimientos, limpiarVencimientos, cargarVencimientos, renderVencimientos, buscarVencimientos, vcFiltrarTramo });

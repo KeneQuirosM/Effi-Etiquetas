@@ -21,12 +21,27 @@ function claseObservacion(estado) {
   return found ? found.clase : '';
 }
 
-const guiaRegex = /^(CR\d{9,}$|(?:CR)?(BC|1W|2W|3W|4W)[A-Z0-9\-]+$|^\d{10}$)/i;
+const guiaRegex = /^(CR\d{7,}$|(?:CR)?(BC|1W|2W|3W|4W)[A-Z0-9\-]+$|^\d{10}$)/i;
 const rxRuta = /ruta\s*[:\-]\s*(.+)$/i;
 const rxPiloto = /piloto\s*[:\-]\s*(.+)$/i;
 const rxBodeguero = /bodeguero\s*[:\-]\s*(.+)$/i;
 
-function updateStats() {
+// Mismos formatos que guiaRegex, pero dentro de un texto corrido (PDF u OCR):
+// 10 dígitos, CR + 7 o más dígitos, y BC/1W/2W/3W/4W con o sin CR delante.
+// Un teléfono o cédula de 10 dígitos con su rótulo al lado no es una guía.
+const rxNumeroRotulado = /(?<![a-záéíóúñ])(?:tel[eé]fono|tel|cel(?:ular)?|whatsapp|c[eé]dula|ced|jur[ií]dica|nit|pedido|orden)\b[^\d\n]{0,12}(?!1000)\d{10}\b/gi;
+function extraerGuiasDeTexto(texto) {
+  const limpio = String(texto || '').replace(rxNumeroRotulado, ' ');
+  return [...new Set([
+    ...(limpio.match(/\b\d{10}\b/g) || []),
+    ...(limpio.match(/\bCR\d{7,}\b/gi) || []),
+    ...(limpio.match(/\b(?:CR)?(?:BC|1W|2W|3W|4W)[A-Z0-9\-]{4,}\b/gi) || []),
+  ])];
+}
+
+// cambio (opcional): { guia, norm } de la lectura recién hecha; con él se
+// actualizan solo sus filas y no la tabla completa
+function updateStats(cambio) {
   const dashTotal = document.getElementById('dashTotal');
   const dashCorrectas = document.getElementById('dashCorrectas');
   const dashFaltantes = document.getElementById('dashFaltantes');
@@ -39,7 +54,19 @@ function updateStats() {
   const repetidasCount = Array.from(guiasEscaneadas.values()).filter(d => d.veces > 1).length;
   if (dashRepetidas) dashRepetidas.textContent = repetidasCount;
   updateProgressBar();
-  renderTablaGuias();
+  if (!cambio || !actualizarFilasEscaneo(cambio)) renderTablaGuias();
+}
+
+// Guía del manifiesto por su forma normalizada. El índice se arma una vez por
+// manifiesto (cada carga o restauración crea un arreglo nuevo).
+let indiceManifiesto = { de: null, guias: new Map() };
+function buscarEnManifiesto(norm) {
+  if (indiceManifiesto.de !== manifiesto) {
+    const guias = new Map();
+    manifiesto.forEach(g => { const n = normalizarGuia(g); if (!guias.has(n)) guias.set(n, g); });
+    indiceManifiesto = { de: manifiesto, guias };
+  }
+  return indiceManifiesto.guias.get(norm);
 }
 
 function updateProgressBar() {
@@ -108,7 +135,7 @@ function onScanEnter(e) {
     datos.timestamps.push(hora);
     datos.ultimaVez = hora;
   }
-  const guiaEnManifiesto = manifiesto.find(g => normalizarGuia(g) === guiaNormalizada);
+  const guiaEnManifiesto = buscarEnManifiesto(guiaNormalizada);
   if (guiaEnManifiesto) {
     if (faltantesSet.has(guiaEnManifiesto)) {
       correctasSet.add(guiaEnManifiesto);
@@ -117,7 +144,7 @@ function onScanEnter(e) {
   } else {
     noManifestadasSet.add(guia);
   }
-  updateStats();
+  updateStats({ guia: guiaEnManifiesto || guia, norm: guiaNormalizada });
 }
 
 // Extrae guías y metadatos de ruta desde un Excel de manifiesto ya parseado
@@ -148,7 +175,8 @@ function processExcelManifest(rows) {
   // Extraer guías
   const guias = cells.filter(val => guiaRegex.test(val)).map(guia => normalizarGuia(guia));
 
-  notify(`Excel: ${guias.length} guías encontradas`, 'success');
+  if (guias.length > 0) notify(`Excel: ${guias.length} guías encontradas`, 'success');
+  else notify('No se encontraron guías en el Excel. Revisa que sea el archivo correcto.', 'error', 8000);
 
   return guias;
 }
@@ -182,14 +210,14 @@ async function extractPdfPageText(page, pageIndex) {
     let result = await Tesseract.recognize(canvas, 'spa');
     pageText = result.data.text;
 
-    // Si no encontró guías (1000XXXXXX), intentar rotado 180°
-    const guiasEnPagina = pageText.match(/\b1000\d{6}\b/g) || [];
+    // Si no encontró guías, intentar rotado 180°
+    const guiasEnPagina = extraerGuiasDeTexto(pageText);
     if (guiasEnPagina.length === 0) {
       notify(`Página ${pageIndex}: reintentando rotada 180°...`, 'info');
       canvas = await renderPdfPageToCanvas(page, 180);
       result = await Tesseract.recognize(canvas, 'spa');
       const pageText180 = result.data.text;
-      const guias180 = pageText180.match(/\b1000\d{6}\b/g) || [];
+      const guias180 = extraerGuiasDeTexto(pageText180);
       if (guias180.length > guiasEnPagina.length) {
         pageText = pageText180;
       }
@@ -202,8 +230,9 @@ async function extractPdfPageText(page, pageIndex) {
   return { pageText, usedOCR: true };
 }
 
-// Procesa un PDF de manifiesto: extrae texto (nativo u OCR) de cada página y busca guías por patrones
-async function processPdfManifest(pdfData) {
+// Procesa un PDF de manifiesto: extrae texto (nativo u OCR) de cada página y busca guías por patrones.
+// esVigente() pasa a false si se eligió otro archivo: se deja de procesar y de avisar.
+async function processPdfManifest(pdfData, esVigente = () => true) {
   notify('Cargando PDF...', 'info');
 
   // Asegurar PDF.js cargado con worker correcto
@@ -229,6 +258,7 @@ async function processPdfManifest(pdfData) {
     let usandoOCR = false;
 
     for (let i = 1; i <= totalPaginas; i++) {
+      if (!esVigente()) return [];
       notify(`Procesando página ${i} de ${totalPaginas}...`, 'info');
       const page = await pdf.getPage(i);
       const { pageText, usedOCR } = await extractPdfPageText(page, i);
@@ -236,29 +266,20 @@ async function processPdfManifest(pdfData) {
       textoCompleto += pageText + '\n';
     }
 
-    // Extraer guías con múltiples patrones
-    const pat1000  = /\b(1000\d{6})\b/g;           // guías tipo 1000XXXXXX
-    const patCR    = /\bCR\d{7,}\b/gi;              // guías CR
-    const patPrefijo = /\b(?:BC|1W|2W|3W|4W)[A-Z0-9\-]{4,}\b/gi; // BC, 1W, etc.
-
-    let guiasEncontradas = [
-      ...(textoCompleto.match(pat1000)    || []),
-      ...(textoCompleto.match(patCR)      || []),
-      ...(textoCompleto.match(patPrefijo) || []),
-    ];
-
-    guias = [...new Set(guiasEncontradas)];
+    if (!esVigente()) return [];
+    guias = extraerGuiasDeTexto(textoCompleto);
 
     if (guias.length === 0) {
       const detalle = usandoOCR
         ? 'El OCR no reconoció guías. El PDF puede estar muy borroso o inclinado.'
-        : 'No se encontraron guías con los patrones conocidos (1000XXXXXX, CR..., etc).';
+        : 'No se encontraron guías con los patrones conocidos (10 dígitos, CR..., BC..., etc).';
       notify(`${detalle}`, 'warning', 8000);
     } else {
       notify(`PDF: ${guias.length} guías encontradas${usandoOCR ? ' (vía OCR)' : ''}`, 'success');
     }
 
   } catch (pdfError) {
+    if (!esVigente()) return [];
     console.error("Error al procesar PDF:", pdfError);
     notify(`Error al leer el PDF: ${pdfError.message}`, 'error', 8000);
     guias = [];
@@ -266,6 +287,10 @@ async function processPdfManifest(pdfData) {
 
   return guias;
 }
+
+// Cada archivo elegido toma un número: si se elige otro antes de que el primero
+// termine (PDF largo u OCR), el primero se descarta aunque termine después.
+let cargaVigente = 0;
 
 async function handleFile(event) {
   const file = event.target.files[0];
@@ -280,27 +305,33 @@ async function handleFile(event) {
     return;
   }
 
-  // Reiniciar estado
-  window.nombreRuta = "-";
-  window.piloto = "-";
-  window.bodeguero = "-";
-  window.horaLlegada = null;
+  const carga = ++cargaVigente;
+  const esVigente = () => carga === cargaVigente;
 
-  const infoRuta = document.getElementById("infoRuta");
-  const infoPiloto = document.getElementById("infoPiloto");
-  const infoBodeguero = document.getElementById("infoBodeguero");
-  if (infoRuta) infoRuta.textContent = "-";
-  if (infoPiloto) infoPiloto.textContent = "-";
-  if (infoBodeguero) infoBodeguero.textContent = "-";
-
-  guiasEscaneadas.clear();
-  Object.keys(observacionesGuias).forEach(k => delete observacionesGuias[k]);
+  // El estado no se toca hasta tener un manifiesto con guías: un archivo
+  // dañado, vacío o equivocado deja el anterior y su avance como estaban.
+  const pintarRuta = datos => {
+    window.nombreRuta = datos.ruta;
+    window.piloto = datos.piloto;
+    window.bodeguero = datos.bodeguero;
+    [["infoRuta", datos.ruta], ["infoPiloto", datos.piloto], ["infoBodeguero", datos.bodeguero]].forEach(([id, v]) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = v;
+    });
+  };
+  const cargaFallida = () => {
+    if (manifiesto.length > 0) notify('Se mantiene el manifiesto anterior', 'info');
+    if (typeof window.alFallarCargaManifiesto === 'function') window.alFallarCargaManifiesto();
+  };
 
   const reader = new FileReader();
 
   reader.onload = async function(e) {
+    if (!esVigente()) return;
+    const rutaAnterior = { ruta: window.nombreRuta, piloto: window.piloto, bodeguero: window.bodeguero };
     try {
       let guias = [];
+      let rutaNueva = { ruta: '-', piloto: '-', bodeguero: '-' };
 
       if (isExcel) {
         // ====== PROCESAR EXCEL (todas las hojas del libro) ======
@@ -309,12 +340,28 @@ async function handleFile(event) {
         const rows = workbook.SheetNames.flatMap(nombreHoja =>
           XLSX.utils.sheet_to_json(workbook.Sheets[nombreHoja], { header: 1 })
         );
+        pintarRuta(rutaNueva);
         guias = processExcelManifest(rows);
+        rutaNueva = { ruta: window.nombreRuta, piloto: window.piloto, bodeguero: window.bodeguero };
+        pintarRuta(rutaAnterior);
       } else if (isPDF) {
         // ====== PROCESAR PDF CON OCR (VERSIÓN ROBUSTA) ======
         const pdfData = new Uint8Array(e.target.result);
-        guias = await processPdfManifest(pdfData);
+        guias = await processPdfManifest(pdfData, esVigente);
+        if (!esVigente()) return;
       }
+
+      if (guias.length === 0) {
+        cargaFallida();
+        return;
+      }
+
+      // manifiesto-sesion.js guarda aquí el estado anterior ("Mantener el anterior")
+      if (typeof window.antesDeReemplazarManifiesto === 'function') window.antesDeReemplazarManifiesto();
+      pintarRuta(rutaNueva);
+      window.horaLlegada = null;
+      guiasEscaneadas.clear();
+      Object.keys(observacionesGuias).forEach(k => delete observacionesGuias[k]);
 
       // Actualizar estado global
       manifiesto = [...new Set(guias.map(g => normalizarGuia(g)))];
@@ -333,12 +380,16 @@ async function handleFile(event) {
 
     } catch (error) {
       console.error("Error general:", error);
+      if (!esVigente()) return;
       notify('Error al procesar el archivo.', 'error');
+      cargaFallida();
     }
   };
 
   reader.onerror = function() {
-    notify("Error al leer el archivo.");
+    if (!esVigente()) return;
+    notify("Error al leer el archivo.", 'error');
+    cargaFallida();
   };
 
   reader.readAsArrayBuffer(file);
@@ -742,6 +793,9 @@ function limpiarBusqueda() {
 
 // ====== TABLA DE GUÍAS ======
 
+// Fila <tr> de cada guía en la tabla, para actualizarla sin repintar todas
+const filasPorGuia = new Map();
+
 // Estado de observaciones (condición del paquete): guia -> estado ('', 'Alterado', 'Buen estado', 'Incompleto', 'Mal estado')
 const observacionesGuias = {};
 
@@ -774,6 +828,8 @@ function renderTablaGuias() {
   if (buscador && buscador.value) { buscador.value = ''; }
   const btnLimpiar = document.getElementById('btnLimpiarBusqueda');
   if (btnLimpiar) btnLimpiar.style.display = 'none';
+
+  filasPorGuia.clear();
 
   // Construir lista unificada:
   // 1) Guías escaneadas (correctas + no manifestadas) — tienen hora de escaneo
@@ -816,7 +872,11 @@ function renderTablaGuias() {
     return;
   }
 
-  tbody.innerHTML = filas.map((f, i) => {
+  tbody.innerHTML = filas.map(filaGuiaHTML).join('');
+  [...tbody.rows].forEach((tr, i) => filasPorGuia.set(filas[i].guia, tr));
+}
+
+function filaGuiaHTML(f, i) {
     const badgeClass = f.estado === 'correcta' ? 'badge-correcta' :
                        f.estado === 'nomanif'  ? 'badge-nomanif'  : 'badge-faltante';
     const badgeText  = f.estado === 'correcta' ? `${ICONO_INSIGNIA.correcta}Correcta` :
@@ -838,7 +898,58 @@ function renderTablaGuias() {
         </select>
       </td>
     </tr>`;
-  }).join('');
+}
+
+// Tras una lectura cambia una sola fila (o las de la misma guía leída en otro
+// formato): se reemplaza y se mueve a su lugar, sin repintar la tabla. El
+// orden es el de renderTablaGuias: correctas, no manifestadas y faltantes.
+// Devuelve la fila leída, o null si hace falta el pintado completo.
+function actualizarFilasEscaneo({ guia, norm }) {
+  const tbody = document.getElementById('guiasTableBody');
+  if (!tbody || document.getElementById('tablaBuscador')?.value) return null; // con búsqueda: el pintado completo la limpia
+  const total = correctasSet.size + noManifestadasSet.size + faltantesSet.size;
+  const esNueva = !filasPorGuia.has(guia);
+  if (!filasPorGuia.size || filasPorGuia.size + (esNueva ? 1 : 0) !== total) return null;
+
+  const correcta = correctasSet.has(guia);
+  const estado = correcta ? 'correcta' : 'nomanif';
+  const datos = guiasEscaneadas.get(norm);
+  const crearFila = (g, i) => {
+    const molde = document.createElement('template');
+    molde.innerHTML = filaGuiaHTML({ guia: g, estado, hora: datos ? datos.primeraVez : '-' }, i);
+    return molde.content.firstElementChild;
+  };
+  const reemplazar = g => {
+    const vieja = filasPorGuia.get(g);
+    const nueva = crearFila(g, vieja.sectionRowIndex);
+    vieja.replaceWith(nueva);
+    filasPorGuia.set(g, nueva);
+    return nueva;
+  };
+
+  const anterior = filasPorGuia.get(guia);
+  const cambiaDeGrupo = esNueva || (correcta && !!anterior.querySelector('.badge-faltante'));
+  let fila;
+  if (cambiaDeGrupo) {
+    // Al final de su grupo, y se renumeran las filas que se corrieron
+    const destino = correcta ? correctasSet.size - 1 : correctasSet.size + noManifestadasSet.size - 1;
+    const hasta = anterior ? anterior.sectionRowIndex : total - 1;
+    if (anterior) anterior.remove();
+    fila = crearFila(guia, destino);
+    tbody.insertBefore(fila, tbody.rows[destino] || null);
+    filasPorGuia.set(guia, fila);
+    for (let i = destino + 1, tr = fila.nextElementSibling; tr && i <= hasta; i++, tr = tr.nextElementSibling) {
+      tr.cells[0].textContent = i + 1;
+    }
+  } else {
+    fila = reemplazar(guia);
+  }
+  // La misma guía no manifestada leída antes con otro formato: su insignia también cambia
+  if (!correcta) noManifestadasSet.forEach(g => { if (g !== guia && normalizarGuia(g) === norm) reemplazar(g); });
+
+  const contador = document.getElementById('tablaContador');
+  if (contador) contador.textContent = total;
+  return fila;
 }
 
 function setObservacion(guia, valor, selectEl) {

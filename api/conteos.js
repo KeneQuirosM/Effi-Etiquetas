@@ -153,6 +153,41 @@ async function accesoCola(req, res) {
   return { user: null };
 }
 
+// Pendientes e impresas de la última hora, o { error }. La leen la campanita y,
+// junto con por_imprimir, la estación.
+async function leerCola(limite) {
+  const [pend, imp, cont] = await Promise.all([
+    supabaseAdmin.from('etiquetas_cola').select('*')
+      .is('impreso_en', null).gte('pedido_en', limite)
+      .order('pedido_en', { ascending: true }).order('id', { ascending: true }).limit(COLA_MAX_FILAS),
+    supabaseAdmin.from('etiquetas_cola').select('*')
+      .not('impreso_en', 'is', null).gte('impreso_en', limite)
+      .order('impreso_en', { ascending: false }).limit(20),
+    supabaseAdmin.from('conteos')
+      .select('id, tienda_id, tienda_nombre, producto_codigo, producto_nombre, lote, vencimiento, mesa, contado_por, imprimir_solicitado_en')
+      .eq('imprimir', true).is('impreso_en', null).gte('imprimir_solicitado_en', limite)
+      .order('imprimir_solicitado_en', { ascending: true }).limit(COLA_MAX_FILAS),
+  ]);
+  if (pend.error || imp.error) {
+    const e = pend.error || imp.error;
+    console.error('Error leyendo la cola de etiquetas:', e);
+    const falta = /etiquetas_cola/.test(e.message || '') && /exist|schema cache/i.test(e.message || '');
+    return { error: falta
+      ? 'Falta crear la cola de etiquetas (ejecuta supabase/etiquetas_cola.sql)'
+      : 'No se pudo leer la cola de etiquetas' };
+  }
+  // Sin la columna imprimir_solicitado_en (conteos.sql viejo) la cola
+  // sigue funcionando, solo sin los conteos
+  if (cont.error) console.error('Error leyendo conteos para la cola:', cont.error);
+  const deCola = r => ({ tipo: 'cola', ...r });
+  const conteosPend = (cont.data || []).map(({ imprimir_solicitado_en, contado_por, ...r }) => ({
+    tipo: 'conteo', ...r, contado_por, copias: 1, pedido_por: contado_por, pedido_en: imprimir_solicitado_en,
+  }));
+  const pendientes = [...(pend.data || []).map(deCola), ...conteosPend]
+    .sort((a, b) => Date.parse(a.pedido_en) - Date.parse(b.pedido_en));
+  return { pendientes, impresas: (imp.data || []).map(deCola), ahora: new Date().toISOString() };
+}
+
 export default async function handler(req, res) {
   setCors(req, res, 'GET, POST, DELETE, OPTIONS');
 
@@ -197,6 +232,7 @@ export default async function handler(req, res) {
     //     (incluye conteos viejos trasladados, que vuelven a pedir etiqueta)
     //   GET ?accion=por_imprimir&despues_de=N -> pendientes con id > N (respaldo
     //     si falta la columna imprimir_solicitado_en, y para páginas viejas)
+    //     &con_cola=1                         -> además { cola }, igual a GET ?accion=cola
     //   POST ?accion=impreso {id}             -> marca impreso_en solo si nadie
     //     lo marcó antes; { reclamado } evita imprimir dos veces.
     if (req.method === 'GET' && req.query?.accion === 'por_imprimir') {
@@ -213,6 +249,12 @@ export default async function handler(req, res) {
         return res.status(200).json({ ultimo_id: data?.id ?? 0, ahora: new Date().toISOString() });
       }
 
+      // con_cola: la estación recibe también la cola de etiquetas, para no hacer
+      // dos peticiones por ciclo. Si la cola falla, los conteos salen igual.
+      const cola = req.query.con_cola === undefined ? undefined
+        : leerCola(new Date(Date.now() - COLA_VIGENCIA_MS).toISOString())
+            .catch(e => { console.error('Error leyendo la cola para la estación:', e); return { error: 'No se pudo leer la cola de etiquetas' }; });
+
       if (req.query.desde !== undefined) {
         const desde = String(req.query.desde);
         if (isNaN(Date.parse(desde))) return res.status(400).json({ error: 'Parámetro inválido' });
@@ -221,7 +263,7 @@ export default async function handler(req, res) {
           .eq('imprimir', true).is('impreso_en', null).gte('imprimir_solicitado_en', desde)
           .order('imprimir_solicitado_en', { ascending: true }).order('id', { ascending: true })
           .limit(IMPRESION_LOTE);
-        if (!error) return res.status(200).json({ conteos: data.map(({ foto_path, ...r }) => r) });
+        if (!error) return res.status(200).json({ conteos: data.map(({ foto_path, ...r }) => r), cola: await cola });
         if (!/imprimir_solicitado_en/.test(error.message || '') || req.query.despues_de === undefined) {
           console.error('Error leyendo conteos por imprimir:', error);
           return res.status(500).json({ error: 'No se pudieron leer los conteos por imprimir' });
@@ -239,7 +281,7 @@ export default async function handler(req, res) {
         console.error('Error leyendo conteos por imprimir:', error);
         return res.status(500).json({ error: 'No se pudieron leer los conteos por imprimir' });
       }
-      return res.status(200).json({ conteos: data.map(({ foto_path, ...r }) => r) });
+      return res.status(200).json({ conteos: data.map(({ foto_path, ...r }) => r), cola: await cola });
     }
 
     if (req.method === 'POST' && req.query?.accion === 'impreso') {
@@ -281,36 +323,8 @@ export default async function handler(req, res) {
       const limite = new Date(Date.now() - COLA_VIGENCIA_MS).toISOString();
 
       if (req.method === 'GET') {
-        const [pend, imp, cont] = await Promise.all([
-          supabaseAdmin.from('etiquetas_cola').select('*')
-            .is('impreso_en', null).gte('pedido_en', limite)
-            .order('pedido_en', { ascending: true }).order('id', { ascending: true }).limit(COLA_MAX_FILAS),
-          supabaseAdmin.from('etiquetas_cola').select('*')
-            .not('impreso_en', 'is', null).gte('impreso_en', limite)
-            .order('impreso_en', { ascending: false }).limit(20),
-          supabaseAdmin.from('conteos')
-            .select('id, tienda_id, tienda_nombre, producto_codigo, producto_nombre, lote, vencimiento, mesa, contado_por, imprimir_solicitado_en')
-            .eq('imprimir', true).is('impreso_en', null).gte('imprimir_solicitado_en', limite)
-            .order('imprimir_solicitado_en', { ascending: true }).limit(COLA_MAX_FILAS),
-        ]);
-        if (pend.error || imp.error) {
-          const e = pend.error || imp.error;
-          console.error('Error leyendo la cola de etiquetas:', e);
-          const falta = /etiquetas_cola/.test(e.message || '') && /exist|schema cache/i.test(e.message || '');
-          return res.status(500).json({ error: falta
-            ? 'Falta crear la cola de etiquetas (ejecuta supabase/etiquetas_cola.sql)'
-            : 'No se pudo leer la cola de etiquetas' });
-        }
-        // Sin la columna imprimir_solicitado_en (conteos.sql viejo) la cola
-        // sigue funcionando, solo sin los conteos
-        if (cont.error) console.error('Error leyendo conteos para la cola:', cont.error);
-        const deCola = r => ({ tipo: 'cola', ...r });
-        const conteosPend = (cont.data || []).map(({ imprimir_solicitado_en, contado_por, ...r }) => ({
-          tipo: 'conteo', ...r, contado_por, copias: 1, pedido_por: contado_por, pedido_en: imprimir_solicitado_en,
-        }));
-        const pendientes = [...(pend.data || []).map(deCola), ...conteosPend]
-          .sort((a, b) => Date.parse(a.pedido_en) - Date.parse(b.pedido_en));
-        return res.status(200).json({ pendientes, impresas: (imp.data || []).map(deCola), ahora: new Date().toISOString() });
+        const cola = await leerCola(limite);
+        return cola.error ? res.status(500).json(cola) : res.status(200).json(cola);
       }
 
       const b = req.body || {};

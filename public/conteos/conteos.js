@@ -623,6 +623,7 @@ function nuevoConteo() {
   CASILLAS_SIN.forEach(([casilla]) => $(casilla).addEventListener('change', () => { aplicarCasillasSin(); guardarBorrador(); }));
   $('f-foto-galeria').addEventListener('change', onFotoSeleccionada);
   $('form-conteo').addEventListener('submit', guardarConteo);
+  globalThis.sincronizarInvalidos?.($('form-conteo'));
   $('form-conteo').addEventListener('input', e => {
     const f = e.target.closest('.field.invalid');
     if (f) f.classList.remove('invalid');

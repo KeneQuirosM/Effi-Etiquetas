@@ -40,7 +40,9 @@ function isTokenExpired(token) {
 }
 
 // Intenta renovar el token con el refresh_token guardado.
-// Devuelve true si tuvo éxito, false si hubo que cerrar sesión.
+// Devuelve true si tuvo éxito, false si hubo que cerrar sesión (el servidor
+// dijo que ya no vale) y lanza un error si la falla es momentánea (sin red,
+// 429, 5xx): en ese caso la sesión se conserva y se vuelve a intentar después.
 // Las llamadas simultáneas (p. ej. los 10 productos de un lote de la
 // importación JSON) comparten un solo intento: antes cada una renovaba por
 // su cuenta con el mismo refresh_token y repetía los avisos.
@@ -60,23 +62,19 @@ async function renovarToken() {
   const refreshToken = localStorage.getItem(REFRESH_KEY);
   if (!refreshToken) { lockCoord(); return false; }
   try {
-    const r = await fetch(API + '/api/refresh', {
-      method: 'POST',
-      signal,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refresh_token: refreshToken })
-    });
-    signal.throwIfAborted();
-    if (!r.ok) { lockCoord(); return false; }
-    const data = await r.json();
+    const data = await conReintentos(() => apiRequestJSON(API + '/api/refresh',
+      { method: 'POST', body: { refresh_token: refreshToken }, signal }), { intentos: 2 });
     signal.throwIfAborted();
     coordToken = data.token;
     localStorage.setItem(SESSION_KEY, data.token);
     localStorage.setItem(REFRESH_KEY, data.refresh_token);
     return true;
-  } catch {
-    if (!signal.aborted) lockCoord();
-    return false;
+  } catch (e) {
+    if (signal.aborted) return false;
+    if (e.status === 401 || e.status === 400) { lockCoord(); return false; }
+    const err = new Error('No se pudo renovar la sesión por una falla momentánea. Intenta de nuevo.');
+    err.status = e.status;
+    throw err;
   }
 }
 
@@ -658,10 +656,16 @@ function renderManageList() {
         onkeydown="if(event.key==='Enter') this.nextElementSibling.focus()">
       <input class="input-ubic" value="${esc(item.ubicacion||'')}" title="Ubicación (ej: A-3-2)" placeholder="Ubic."
         onkeydown="if(event.key==='Enter') this.nextElementSibling.click()">
-      <button class="btn-save-item" onclick="saveProductoEdit(${idx}, '${esc(String(item.id).replace(/'/g,"\\'"))}', this.closest('.inv-item'))" title="Guardar">✓</button>
-      <button onclick="removeProducto(${idx}, '${esc(String(item.id).replace(/'/g,"\\'"))}')" title="Eliminar">✕</button>
+      <button class="btn-save-item" title="Guardar">✓</button>
+      <button class="btn-del-item" title="Eliminar">✕</button>
     </div>
   `).join('');
+  // Con listeners y no con onclick="...('ID')": un ID con \' se salía del texto
+  // y ejecutaba código en la sesión de quien pulsara el botón
+  container.querySelectorAll('.inv-item').forEach((row, i) => {
+    row.querySelector('.btn-save-item').addEventListener('click', () => saveProductoEdit(idx, inv[i].id, row));
+    row.querySelector('.btn-del-item').addEventListener('click', () => removeProducto(idx, inv[i].id));
+  });
 }
 
 async function saveProductoEdit(tiendaIdx, originalId, row) {
@@ -752,6 +756,7 @@ function lockCoord(motivo) {
   devolDias = null;
   conteos = null;
   recepciones = null;
+  rcFotos.clear();
   bitacoraAbierta = false;
   limpiarDatosCierres();
   window.limpiarSalidas?.();
@@ -842,12 +847,53 @@ function clearImportLog() {
 }
 
 
+// Un logo de más de LOGO_LADO_MAX px por lado se guarda reducido: alcanza para
+// imprimirlo a más de 400 ppp en la etiqueta y en el rótulo, y evita que
+// cada equipo descargue varios MB. Los SVG y lo que no gane peso quedan igual.
+const LOGO_LADO_MAX = 1600;
+async function reducirLogo(dataUrl) {
+  if (/^data:image\/svg/i.test(dataUrl)) return dataUrl;
+  try {
+    const img = new Image();
+    img.src = dataUrl;
+    await img.decode();
+    const escala = LOGO_LADO_MAX / Math.max(img.naturalWidth, img.naturalHeight);
+    if (escala >= 1) return dataUrl;
+    const lienzo = document.createElement('canvas');
+    lienzo.width = Math.max(1, Math.round(img.naturalWidth * escala));
+    lienzo.height = Math.max(1, Math.round(img.naturalHeight * escala));
+    const ctx = lienzo.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, lienzo.width, lienzo.height);
+    const tipo = /^data:image\/jpeg/i.test(dataUrl) ? 'image/jpeg' : 'image/png';   // PNG conserva la transparencia
+    const reducida = lienzo.toDataURL(tipo, 0.92);
+    return reducida.length < dataUrl.length ? reducida : dataUrl;
+  } catch { return dataUrl; }
+}
+
+// Los logos se piden aparte para que el generador no los espere. Mientras
+// llegan se usa la copia de este navegador; si no hay ninguna, logosCargando
+// es la promesa que esperan las impresiones (máx. LOGOS_ESPERA_MS) para que la
+// primera etiqueta no salga sin logo.
+const LOGOS_ESPERA_MS = 8000;
+let logosCargando = null;
+function cargarLogos() {
+  const aplicar = logos => { loadLogo(logos); loadRotuloLogo(logos); loadRotuloLogo2(logos); };
+  const hayCopia = !!localStorage.getItem(LOGO_KEY);
+  if (hayCopia) aplicar(null);
+  const carga = apiGet('/api/config?accion=logos').catch(() => null).then(aplicar)
+    .catch(e => console.warn('No se pudieron aplicar los logos:', e.message));
+  if (hayCopia) return;
+  logosCargando = Promise.race([carga, new Promise(r => setTimeout(r, LOGOS_ESPERA_MS))])
+    .finally(() => { logosCargando = null; });
+}
+
 function handleLogoUpload(input) {
   const file = input.files[0];
   if (!file) return;
   const reader = new FileReader();
   reader.onload = async e => {
-    const b64 = e.target.result;
+    const b64 = await reducirLogo(e.target.result);
     localStorage.setItem(LOGO_KEY, b64); // cache local
     if (coordToken) {
       try { await apiPost('/api/config', { clave: LOGO_KEY, valor: b64 }); } catch(e) {}
@@ -868,7 +914,7 @@ async function removeLogo() {
   notify('Logo eliminado');
 }
 
-// config: el objeto de /api/config ya descargado, o null si falló
+// config: el objeto de /api/config?accion=logos, o null si falló o aún no llega
 function loadLogo(config) {
   // Primero el de la API, si no el guardado en localStorage
   if (config && config[LOGO_KEY]) {
@@ -900,7 +946,7 @@ function handleRotuloLogoUpload(input) {
   if (!file) return;
   const reader = new FileReader();
   reader.onload = async e => {
-    const b64 = e.target.result;
+    const b64 = await reducirLogo(e.target.result);
     localStorage.setItem(ROTULO_LOGO_KEY, b64);
     if (coordToken) {
       try { await apiPost('/api/config', { clave: ROTULO_LOGO_KEY, valor: b64 }); } catch(e) {}
@@ -947,7 +993,7 @@ function handleRotuloLogo2Upload(input) {
   if (!file) return;
   const reader = new FileReader();
   reader.onload = async e => {
-    const b64 = e.target.result;
+    const b64 = await reducirLogo(e.target.result);
     try { localStorage.setItem(ROTULO_LOGO2_KEY, b64); }
     catch { return notify('La imagen es muy pesada: usa una más liviana', 'error'); }
     let enServidor = false;
@@ -1544,7 +1590,10 @@ function fmtHorario(c) {
   return `${fmtHora(c.hora_inicio) || '-'} a ${fmtHora(c.hora_cierre) || '-'}${dur}`;
 }
 
-function renderConteos() {
+// Con el buscador: 200 ms después de la última tecla y desde el principio de la lista
+const buscarConteos = debounce(() => renderConteos(true), 200);
+
+function renderConteos(desdeInicio = false) {
   if (!conteos) return;
   const filas = conteosFiltrados();
   const unidades = filas.reduce((s, c) => s + (Number(c.cantidad) || 0), 0);
@@ -1560,7 +1609,14 @@ function renderConteos() {
     list.innerHTML = '<div class="inv-item"><span class="item-name" style="color:var(--muted)">Sin conteos en este rango</span></div>';
     return;
   }
-  list.innerHTML = filas.map(c => {
+  // Lo ya pintado se conserva al volver a pintar (seleccionar, eliminar)
+  const pintadas = desdeInicio ? 0 : list.querySelectorAll('.conteo-card').length;
+  if (desdeInicio) list.scrollTop = 0;
+  pintarPorTandas(list, filas, { fila: '.conteo-card', minimo: pintadas,
+    agregar: tanda => list.insertAdjacentHTML('beforeend', tanda.map(conteoHTML).join('')) });
+}
+
+function conteoHTML(c) {
     const cuando = new Date(c.creado_en).toLocaleString('es-CR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     const foto = c.foto_url
       ? `<a class="conteo-foto" href="${esc(c.foto_url)}" target="_blank" rel="noopener" title="Ver foto"><img src="${esc(c.foto_url)}" alt="Foto del conteo ${esc(c.producto_codigo)}" loading="lazy"></a>`
@@ -1593,7 +1649,6 @@ function renderConteos() {
         </div>
       </div>
     </div>`;
-  }).join('');
 }
 
 /* ── TRASLADO DE CONTEOS ──────────────────────────────────
@@ -2158,8 +2213,9 @@ async function cicloEstacion() {
   try {
     // "desde" = hora del servidor al activar: toma también conteos viejos que
     // vuelven a pedir etiqueta (traslados). despues_de queda de respaldo.
-    const q = `despues_de=${estacion.ultimoId}` + (estacion.desde ? `&desde=${encodeURIComponent(estacion.desde)}` : '');
+    const q = `despues_de=${estacion.ultimoId}` + (estacion.desde ? `&desde=${encodeURIComponent(estacion.desde)}` : '') + '&con_cola=1';
     const r = await apiFetch('GET', `/api/conteos?accion=por_imprimir&${q}`, undefined, signal);
+    if (logosCargando && r.conteos?.length) await logosCargando;
     for (const c of r.conteos || []) {
       if (!estacion.activa) break;
       estacion.ultimoId = Math.max(estacion.ultimoId, c.id);
@@ -2176,7 +2232,9 @@ async function cicloEstacion() {
     // imprimiéndose y la estación no se marca con problemas por eso
     if (estacion.activa && window.imprimirColaEnEstacion) {
       try {
-        const hechas = await window.imprimirColaEnEstacion(signal);
+        // La cola viene en la misma respuesta. Si se imprimieron conteos ya quedó
+        // vieja (también los lista): se vuelve a pedir
+        const hechas = await window.imprimirColaEnEstacion(signal, r.conteos?.length ? undefined : r.cola);
         const hora = new Date().toLocaleTimeString('es-CR', { hour: '2-digit', minute: '2-digit' });
         hechas.forEach(c => estacion.impresas.unshift({ ...c, hora }));
         estacion.impresas = estacion.impresas.slice(0, 30);
@@ -2499,6 +2557,7 @@ function updateBulkCount() {
 }
 
 function printBulk() {
+  if (logosCargando) return logosCargando.then(printBulk);
   const tiendaIdx = document.getElementById('bulk-select-tienda').value;
   const items = itemsBulkSeleccionados();
   if (!items.length) return notify('Selecciona al menos un producto', 'danger');
@@ -2954,6 +3013,7 @@ function updateRotuloPrevLogo() {
 }
 
 function printRotulo() {
+  if (logosCargando) return logosCargando.then(printRotulo);
   const t = rotuloTextos();
   if (!t.nombre) return notify('Escribe el nombre del rótulo', 'danger');
   rotuloActualizar();
@@ -3968,14 +4028,12 @@ async function saveDecoracionTema(value) {
 /* ── INIT ──────────────────────────────────────────── */
 document.addEventListener('DOMContentLoaded', async () => {
   // Cargar datos iniciales: inventario y configuración en paralelo, y la
-  // configuración UNA sola vez (antes se descargaba 6 veces en fila, con los
-  // logos en base64 en cada respuesta). null = no se pudo cargar.
-  const configPromise = apiGet('/api/config').catch(() => null);
+  // configuración UNA sola vez. Los logos (base64) van aparte y no se esperan.
+  // null = no se pudo cargar.
+  const configPromise = apiGet('/api/config?sin_logos=1').catch(() => null);
+  cargarLogos();
   await loadData();
   const config = await configPromise;
-  loadLogo(config);
-  loadRotuloLogo(config);
-  loadRotuloLogo2(config);
   loadUbicacionToggle(config);
   loadGroupPrintToggle(config);
   loadNavButtonToggles(config);
@@ -4003,12 +4061,20 @@ document.addEventListener('DOMContentLoaded', async () => {
       activateCoord(savedToken, localStorage.getItem(REFRESH_KEY));
     } else {
       // Token expirado — intentar renovar con el refresh_token
-      const renewed = await tryRefreshToken();
+      // Con una falla momentánea se abre con el perfil guardado: el token vencido
+      // no sirve en el servidor y la siguiente llamada vuelve a renovarlo
+      let renewed = false;
+      try {
+        renewed = await tryRefreshToken();
+      } catch (e) {
+        activateCoord(savedToken, localStorage.getItem(REFRESH_KEY));
+        if (coordUnlocked) notify(e.message, 'warn');
+      }
       if (renewed) {
         activateCoord(coordToken, localStorage.getItem(REFRESH_KEY));
         if (coordUnlocked) notify('Sesión renovada', 'success');
       }
-      // Si falla, lockCoord() ya limpió localStorage
+      // Si ya no vale, lockCoord() ya limpió localStorage
     }
   }
 
@@ -4051,8 +4117,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   // Botón imprimir etiqueta individual
-  document.getElementById('btn-print').addEventListener('click', e => {
+  document.getElementById('btn-print').addEventListener('click', async e => {
     if (e.currentTarget.disabled) return;
+    if (logosCargando) await logosCargando;
     document.body.classList.add('print-single');
     window.print();
     document.body.classList.remove('print-single');
@@ -4090,6 +4157,22 @@ let rcFiltroTono = '';               // '' | espera | ok | riesgo | vencida (sol
 let rcRelojDesfase = 0;              // hora del servidor - hora del navegador (ms)
 let rcCargadasEn = 0;
 let rcTimer = null;
+// La API firma las fotos en cada respuesta y el enlace nuevo obliga a
+// descargarlas otra vez. Se conserva el primero de cada recepción mientras le
+// quede margen (vence en 1 hora). id -> { url, desde }
+const RC_FOTO_VIGENCIA_MS = 45 * 60000;
+const rcFotos = new Map();
+function rcConservarFotos(lista) {
+  const ahora = Date.now();
+  rcFotos.forEach((f, id) => { if (ahora - f.desde > RC_FOTO_VIGENCIA_MS) rcFotos.delete(id); });
+  lista.forEach(r => {
+    if (!r.foto_url) return;
+    const previa = rcFotos.get(r.id);
+    if (previa) r.foto_url = previa.url;
+    else rcFotos.set(r.id, { url: r.foto_url, desde: ahora });
+  });
+  return lista;
+}
 
 const rcAhora = () => Date.now() + rcRelojDesfase;
 // Hora de la recepción: la elegida en el celular (recibido_en) o la de registro
@@ -4129,7 +4212,7 @@ async function cargarRecepciones() {
   if (!recepciones) lista.innerHTML = '<div class="inv-item"><span class="item-name" style="color:var(--muted)">Cargando...</span></div>';
   try {
     const data = await apiFetch('GET', url);
-    recepciones = (data.recepciones || []).sort((a, b) =>
+    recepciones = rcConservarFotos(data.recepciones || []).sort((a, b) =>
       rcEstadoActual === 'abiertas' ? rcRecibido(a) - rcRecibido(b) : rcRecibido(b) - rcRecibido(a));
     if (data.ahora) rcRelojDesfase = Date.parse(data.ahora) - Date.now();
     rcCargadasEn = Date.now();
@@ -5076,7 +5159,7 @@ function loadFeriados(config) {
 
 async function cargarFeriados() {
   try {
-    const config = await apiGet('/api/config');
+    const config = await apiGet('/api/config?sin_logos=1');
     if (!feriadosEdicion) loadFeriados(config);
   } catch (_) { /* se queda con lo cargado al abrir la página */ }
   const sel = document.getElementById('fer-anio');

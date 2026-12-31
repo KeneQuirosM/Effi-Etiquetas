@@ -629,6 +629,11 @@ body.app:is([data-ruta="manifiestos"], [data-ruta="almacen"], [data-ruta="trazab
   body.app .vista.vista-modulo:is([data-vista="conteos"], [data-vista="recepcion"], [data-vista="cierre"]) :is(.field input, .field select, .field textarea):focus {
     border-color: var(--ds-primary); box-shadow: 0 0 0 1px var(--ds-primary);
   }
+  /* Los campos con error se marcan igual que en el celular: las reglas de arriba
+     tienen más peso que .field.invalid de cada módulo */
+  body.app .vista.vista-modulo:is([data-vista="conteos"], [data-vista="recepcion"], [data-vista="cierre"]) .field.invalid :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+    border-color: var(--danger-mid); background-color: var(--danger-bg);
+  }
   body.app .vista.vista-modulo:is([data-vista="conteos"], [data-vista="recepcion"], [data-vista="cierre"]) .btn {
     min-height: 40px; font-size: 14px; border-width: 1px;
   }

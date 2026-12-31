@@ -23,6 +23,12 @@ function errorProducto(res, error, accion) {
   return res.status(400).json({ error: `No se pudo ${accion} el producto` });
 }
 
+// El ID se escribe en etiquetas, QR y HTML del panel: letras, números, espacios
+// y . _ / # + & ( ) -. Sin comillas, barras invertidas ni < >.
+const CODIGO_VALIDO = /^[\p{L}\p{N} ._/#+&()-]{1,60}$/u;
+const codigoValido = codigo => typeof codigo === 'string' && CODIGO_VALIDO.test(codigo.trim());
+const ERROR_CODIGO = 'El ID solo puede tener letras, números, espacios y . _ / # + & ( ) - (máximo 60 caracteres)';
+
 export default async function handler(req, res) {
   setCors(req, res, 'POST, PATCH, DELETE, OPTIONS');
 
@@ -37,11 +43,12 @@ export default async function handler(req, res) {
     if (req.method === 'POST') {
       const { tienda_id, codigo, nombre, ubicacion } = req.body;
 
-      if (!tienda_id || !codigo?.trim() || !nombre?.trim()) {
+      if (!tienda_id || !codigo || !nombre?.trim()) {
         return res.status(400).json({
           error: 'tienda_id, codigo y nombre son requeridos'
         });
       }
+      if (!codigoValido(codigo)) return res.status(400).json({ error: ERROR_CODIGO });
 
       const { data, error } = await supabaseAdmin
         .from('productos')
@@ -71,6 +78,10 @@ export default async function handler(req, res) {
 
       if (!id) {
         return res.status(400).json({ error: 'ID requerido' });
+      }
+
+      if (codigo !== undefined && !codigoValido(codigo)) {
+        return res.status(400).json({ error: ERROR_CODIGO });
       }
 
       const updates = {};
