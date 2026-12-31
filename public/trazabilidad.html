@@ -1637,12 +1637,16 @@ async function handleDevFile(file) {
     afterFileLoaded();
 }
 
+function actualizarBotonAnalizar() {
+    document.getElementById('analyzeBtn').disabled = !(baseLoaded && movLoaded && devLoaded);
+}
+
 // Se llama tras cada carga individual: habilita "Analizar" solo cuando
 // los 3 archivos están listos, y solo entonces valida columnas y puebla
 // los filtros (antes de eso no hay suficiente información para avisar
 // nada útil).
 function afterFileLoaded() {
-    document.getElementById('analyzeBtn').disabled = !(baseLoaded && movLoaded && devLoaded);
+    actualizarBotonAnalizar();
     if (!(baseLoaded && movLoaded && devLoaded)) return;
 
     const missingCols = [];
@@ -1668,6 +1672,7 @@ function afterFileLoaded() {
 }
 
 function resetAnalysisState() {
+    actualizarBotonAnalizar(); // mientras se lee el archivo nuevo no se puede analizar con el anterior
     separacionTiendas.clear();
     document.getElementById('resultsPanel').classList.remove('show');
     document.getElementById('exportBtn').disabled = true;
@@ -2467,7 +2472,7 @@ async function runAnalysis() {
         notify(`Error al analizar: ${err.message}`, 'err');
         addLog('ANÁLISIS: ERROR', err.message);
     } finally {
-        btn.disabled = false;
+        actualizarBotonAnalizar();
         btn.classList.remove('is-analyzing');
         btn.innerHTML = original;
     }

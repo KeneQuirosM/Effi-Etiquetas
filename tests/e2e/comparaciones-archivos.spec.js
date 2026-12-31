@@ -171,3 +171,19 @@ test('Trazabilidad: dos tiendas con el mismo nombre se separan por ID si todas l
   expect((await analizar(page, base, [[f, 'Steak and Beer', 1, 10, 'Salida'], una])).a).toEqual([]);
   await expect(page.getByText(/tiendas distintas con el mismo nombre/).first()).toBeVisible();
 });
+
+test('Trazabilidad: al cambiar un archivo no se puede analizar con el anterior mientras se lee', async ({ page }) => {
+  await abrir(page, '/trazabilidad.html');
+  const f = '2026-12-05', base = [[T, '', 1, 5, f]], mov = [[f, 'TIENDA UNO', 1, 5, 'Salida'], [f, 'TIENDA UNO', 1, 2, 'Devolución']];
+  expect((await analizar(page, base, mov)).b).toEqual([['TIENDA UNO', 2]]);
+  // El archivo nuevo tarda en leerse: el botón espera y el análisis usa los datos nuevos
+  await page.evaluate(() => {
+    const leer = FileReader.prototype.readAsArrayBuffer;
+    FileReader.prototype.readAsArrayBuffer = function (a) { setTimeout(() => leer.call(this, a), 600); };
+  });
+  await page.setInputFiles('#devInput', libro('d2.xlsx', [['FECHA', 'TIENDA', 'ID', 'CANTIDAD'], [f, 'TIENDA UNO', 1, 2]], 'Devoluciones'));
+  expect(await page.locator('#analyzeBtn').isDisabled()).toBe(true);
+  await page.click('#analyzeBtn');
+  await expect(page.locator('#resultsPanel')).toHaveClass(/show/);
+  expect(await page.evaluate(() => analysisBFull.filter(r => r.diferencia).length)).toBe(0);
+});
