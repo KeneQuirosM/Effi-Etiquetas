@@ -21,10 +21,23 @@ function claseObservacion(estado) {
   return found ? found.clase : '';
 }
 
-const guiaRegex = /^(CR\d{9,}$|(?:CR)?(BC|1W|2W|3W|4W)[A-Z0-9\-]+$|^\d{10}$)/i;
+const guiaRegex = /^(CR\d{7,}$|(?:CR)?(BC|1W|2W|3W|4W)[A-Z0-9\-]+$|^\d{10}$)/i;
 const rxRuta = /ruta\s*[:\-]\s*(.+)$/i;
 const rxPiloto = /piloto\s*[:\-]\s*(.+)$/i;
 const rxBodeguero = /bodeguero\s*[:\-]\s*(.+)$/i;
+
+// Mismos formatos que guiaRegex, pero dentro de un texto corrido (PDF u OCR):
+// 10 dígitos, CR + 7 o más dígitos, y BC/1W/2W/3W/4W con o sin CR delante.
+// Un teléfono o cédula de 10 dígitos con su rótulo al lado no es una guía.
+const rxNumeroRotulado = /(?<![a-záéíóúñ])(?:tel[eé]fono|tel|cel(?:ular)?|whatsapp|c[eé]dula|ced|jur[ií]dica|nit|pedido|orden)\b[^\d\n]{0,12}(?!1000)\d{10}\b/gi;
+function extraerGuiasDeTexto(texto) {
+  const limpio = String(texto || '').replace(rxNumeroRotulado, ' ');
+  return [...new Set([
+    ...(limpio.match(/\b\d{10}\b/g) || []),
+    ...(limpio.match(/\bCR\d{7,}\b/gi) || []),
+    ...(limpio.match(/\b(?:CR)?(?:BC|1W|2W|3W|4W)[A-Z0-9\-]{4,}\b/gi) || []),
+  ])];
+}
 
 function updateStats() {
   const dashTotal = document.getElementById('dashTotal');
@@ -148,7 +161,8 @@ function processExcelManifest(rows) {
   // Extraer guías
   const guias = cells.filter(val => guiaRegex.test(val)).map(guia => normalizarGuia(guia));
 
-  notify(`Excel: ${guias.length} guías encontradas`, 'success');
+  if (guias.length > 0) notify(`Excel: ${guias.length} guías encontradas`, 'success');
+  else notify('No se encontraron guías en el Excel. Revisa que sea el archivo correcto.', 'error', 8000);
 
   return guias;
 }
@@ -182,14 +196,14 @@ async function extractPdfPageText(page, pageIndex) {
     let result = await Tesseract.recognize(canvas, 'spa');
     pageText = result.data.text;
 
-    // Si no encontró guías (1000XXXXXX), intentar rotado 180°
-    const guiasEnPagina = pageText.match(/\b1000\d{6}\b/g) || [];
+    // Si no encontró guías, intentar rotado 180°
+    const guiasEnPagina = extraerGuiasDeTexto(pageText);
     if (guiasEnPagina.length === 0) {
       notify(`Página ${pageIndex}: reintentando rotada 180°...`, 'info');
       canvas = await renderPdfPageToCanvas(page, 180);
       result = await Tesseract.recognize(canvas, 'spa');
       const pageText180 = result.data.text;
-      const guias180 = pageText180.match(/\b1000\d{6}\b/g) || [];
+      const guias180 = extraerGuiasDeTexto(pageText180);
       if (guias180.length > guiasEnPagina.length) {
         pageText = pageText180;
       }
@@ -202,8 +216,9 @@ async function extractPdfPageText(page, pageIndex) {
   return { pageText, usedOCR: true };
 }
 
-// Procesa un PDF de manifiesto: extrae texto (nativo u OCR) de cada página y busca guías por patrones
-async function processPdfManifest(pdfData) {
+// Procesa un PDF de manifiesto: extrae texto (nativo u OCR) de cada página y busca guías por patrones.
+// esVigente() pasa a false si se eligió otro archivo: se deja de procesar y de avisar.
+async function processPdfManifest(pdfData, esVigente = () => true) {
   notify('Cargando PDF...', 'info');
 
   // Asegurar PDF.js cargado con worker correcto
@@ -229,6 +244,7 @@ async function processPdfManifest(pdfData) {
     let usandoOCR = false;
 
     for (let i = 1; i <= totalPaginas; i++) {
+      if (!esVigente()) return [];
       notify(`Procesando página ${i} de ${totalPaginas}...`, 'info');
       const page = await pdf.getPage(i);
       const { pageText, usedOCR } = await extractPdfPageText(page, i);
@@ -236,29 +252,20 @@ async function processPdfManifest(pdfData) {
       textoCompleto += pageText + '\n';
     }
 
-    // Extraer guías con múltiples patrones
-    const pat1000  = /\b(1000\d{6})\b/g;           // guías tipo 1000XXXXXX
-    const patCR    = /\bCR\d{7,}\b/gi;              // guías CR
-    const patPrefijo = /\b(?:BC|1W|2W|3W|4W)[A-Z0-9\-]{4,}\b/gi; // BC, 1W, etc.
-
-    let guiasEncontradas = [
-      ...(textoCompleto.match(pat1000)    || []),
-      ...(textoCompleto.match(patCR)      || []),
-      ...(textoCompleto.match(patPrefijo) || []),
-    ];
-
-    guias = [...new Set(guiasEncontradas)];
+    if (!esVigente()) return [];
+    guias = extraerGuiasDeTexto(textoCompleto);
 
     if (guias.length === 0) {
       const detalle = usandoOCR
         ? 'El OCR no reconoció guías. El PDF puede estar muy borroso o inclinado.'
-        : 'No se encontraron guías con los patrones conocidos (1000XXXXXX, CR..., etc).';
+        : 'No se encontraron guías con los patrones conocidos (10 dígitos, CR..., BC..., etc).';
       notify(`${detalle}`, 'warning', 8000);
     } else {
       notify(`PDF: ${guias.length} guías encontradas${usandoOCR ? ' (vía OCR)' : ''}`, 'success');
     }
 
   } catch (pdfError) {
+    if (!esVigente()) return [];
     console.error("Error al procesar PDF:", pdfError);
     notify(`Error al leer el PDF: ${pdfError.message}`, 'error', 8000);
     guias = [];
@@ -266,6 +273,10 @@ async function processPdfManifest(pdfData) {
 
   return guias;
 }
+
+// Cada archivo elegido toma un número: si se elige otro antes de que el primero
+// termine (PDF largo u OCR), el primero se descarta aunque termine después.
+let cargaVigente = 0;
 
 async function handleFile(event) {
   const file = event.target.files[0];
@@ -280,27 +291,33 @@ async function handleFile(event) {
     return;
   }
 
-  // Reiniciar estado
-  window.nombreRuta = "-";
-  window.piloto = "-";
-  window.bodeguero = "-";
-  window.horaLlegada = null;
+  const carga = ++cargaVigente;
+  const esVigente = () => carga === cargaVigente;
 
-  const infoRuta = document.getElementById("infoRuta");
-  const infoPiloto = document.getElementById("infoPiloto");
-  const infoBodeguero = document.getElementById("infoBodeguero");
-  if (infoRuta) infoRuta.textContent = "-";
-  if (infoPiloto) infoPiloto.textContent = "-";
-  if (infoBodeguero) infoBodeguero.textContent = "-";
-
-  guiasEscaneadas.clear();
-  Object.keys(observacionesGuias).forEach(k => delete observacionesGuias[k]);
+  // El estado no se toca hasta tener un manifiesto con guías: un archivo
+  // dañado, vacío o equivocado deja el anterior y su avance como estaban.
+  const pintarRuta = datos => {
+    window.nombreRuta = datos.ruta;
+    window.piloto = datos.piloto;
+    window.bodeguero = datos.bodeguero;
+    [["infoRuta", datos.ruta], ["infoPiloto", datos.piloto], ["infoBodeguero", datos.bodeguero]].forEach(([id, v]) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = v;
+    });
+  };
+  const cargaFallida = () => {
+    if (manifiesto.length > 0) notify('Se mantiene el manifiesto anterior', 'info');
+    if (typeof window.alFallarCargaManifiesto === 'function') window.alFallarCargaManifiesto();
+  };
 
   const reader = new FileReader();
 
   reader.onload = async function(e) {
+    if (!esVigente()) return;
+    const rutaAnterior = { ruta: window.nombreRuta, piloto: window.piloto, bodeguero: window.bodeguero };
     try {
       let guias = [];
+      let rutaNueva = { ruta: '-', piloto: '-', bodeguero: '-' };
 
       if (isExcel) {
         // ====== PROCESAR EXCEL (todas las hojas del libro) ======
@@ -309,12 +326,28 @@ async function handleFile(event) {
         const rows = workbook.SheetNames.flatMap(nombreHoja =>
           XLSX.utils.sheet_to_json(workbook.Sheets[nombreHoja], { header: 1 })
         );
+        pintarRuta(rutaNueva);
         guias = processExcelManifest(rows);
+        rutaNueva = { ruta: window.nombreRuta, piloto: window.piloto, bodeguero: window.bodeguero };
+        pintarRuta(rutaAnterior);
       } else if (isPDF) {
         // ====== PROCESAR PDF CON OCR (VERSIÓN ROBUSTA) ======
         const pdfData = new Uint8Array(e.target.result);
-        guias = await processPdfManifest(pdfData);
+        guias = await processPdfManifest(pdfData, esVigente);
+        if (!esVigente()) return;
       }
+
+      if (guias.length === 0) {
+        cargaFallida();
+        return;
+      }
+
+      // manifiesto-sesion.js guarda aquí el estado anterior ("Mantener el anterior")
+      if (typeof window.antesDeReemplazarManifiesto === 'function') window.antesDeReemplazarManifiesto();
+      pintarRuta(rutaNueva);
+      window.horaLlegada = null;
+      guiasEscaneadas.clear();
+      Object.keys(observacionesGuias).forEach(k => delete observacionesGuias[k]);
 
       // Actualizar estado global
       manifiesto = [...new Set(guias.map(g => normalizarGuia(g)))];
@@ -333,12 +366,16 @@ async function handleFile(event) {
 
     } catch (error) {
       console.error("Error general:", error);
+      if (!esVigente()) return;
       notify('Error al procesar el archivo.', 'error');
+      cargaFallida();
     }
   };
 
   reader.onerror = function() {
-    notify("Error al leer el archivo.");
+    if (!esVigente()) return;
+    notify("Error al leer el archivo.", 'error');
+    cargaFallida();
   };
 
   reader.readAsArrayBuffer(file);

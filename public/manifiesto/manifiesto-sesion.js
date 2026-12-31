@@ -157,32 +157,37 @@
 
   /* ── Carga de otro manifiesto ────────────────────────── */
 
-  // handleFile vacía guiasEscaneadas y observaciones al instante, pero el
-  // manifiesto nuevo llega después (FileReader / OCR). Antes de dejarla correr
-  // se guarda una copia del estado en memoria (para "Mantener el anterior") y
-  // se deja de guardar hasta que termine. Si la carga falla, el avance guardado
-  // queda intacto hasta que se cargue otro manifiesto con éxito.
+  // El manifiesto nuevo llega después de elegir el archivo (FileReader / OCR) y
+  // handleFile no toca el estado hasta tenerlo: mientras tanto se deja de
+  // guardar. Justo antes de reemplazarlo avisa con antesDeReemplazarManifiesto
+  // y aquí se copia el estado (para "Mantener el anterior"). Si la carga falla,
+  // alFallarCargaManifiesto reanuda el guardado con el manifiesto de antes.
   const handleFileOriginal = window.handleFile;
   if (typeof handleFileOriginal === 'function') {
     window.handleFile = function (event) {
       const archivo = event && event.target && event.target.files && event.target.files[0];
       const ext = archivo ? archivo.name.split('.').pop().toLowerCase() : '';
       if (archivo && ['xls', 'xlsx', 'pdf'].includes(ext)) { // si no, handleFile lo rechaza sin tocar el estado
-        clearTimeout(temporizadorGuardado);
-        temporizadorGuardado = null;
-        // Con una confirmación abierta, el "anterior" sigue siendo el de antes de la primera carga
-        if (!confirmandoReemplazo) {
-          estadoPrevioCarga = {
-            sesion: construirSesion(),
-            etiqueta: etiquetaArchivo ? etiquetaArchivo.textContent : ETIQUETA_SIN_ARCHIVO,
-          };
-        }
+        guardarPendiente(); // las últimas lecturas, antes de pausar el guardado
         archivoEnCarga = archivo.name;
         cargandoArchivo = true;
       }
       return handleFileOriginal.apply(this, arguments);
     };
   }
+
+  window.antesDeReemplazarManifiesto = function () {
+    // Con una confirmación abierta, el "anterior" sigue siendo el de antes de la primera carga
+    if (confirmandoReemplazo) return;
+    estadoPrevioCarga = { sesion: construirSesion(), etiqueta: archivoActual || ETIQUETA_SIN_ARCHIVO };
+  };
+
+  window.alFallarCargaManifiesto = function () {
+    cargandoArchivo = false;
+    if (etiquetaArchivo) etiquetaArchivo.textContent = archivoActual || ETIQUETA_SIN_ARCHIVO;
+    if (campoArchivo) campoArchivo.value = ''; // permite volver a elegir el mismo archivo
+    if (manifiesto.length > 0) programarGuardado(); // lecturas hechas durante la carga
+  };
 
   // Mismo manifiesto: mismo nombre, misma cantidad de guías y misma primera y
   // última guía.
