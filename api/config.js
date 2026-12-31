@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { supabaseAdmin } from './_supabase.js';
 import { setCors } from './_cors.js';
 import { requirePermiso, PERMISOS_CLAVE, INACTIVIDAD_CLAVE } from './_permisos.js';
@@ -17,6 +18,8 @@ const PERMISO_DE_CLAVE = {
   exigir_dispositivo:          'cfg-disp',
   feriados:                    'cfg-feriados'
 };
+// Imágenes en base64: pesan mucho más que el resto de la configuración junta
+const CLAVES_LOGO = ['sf_logo', 'effi_rotulo_logo_v1', 'effi_rotulo_logo2_v1'];
 // Cómo se ve cada clave en la bitácora (las demás, por su clave)
 const NOMBRE_CLAVE = {
   sf_logo: 'el logo de la etiqueta',
@@ -77,10 +80,17 @@ export default async function handler(req, res) {
   try {
 
     // ── GET: obtener configuración ──
+    //   GET                -> todas las claves, logos incluidos (la usa StockForge)
+    //   GET ?sin_logos=1   -> sin los logos: lo que necesita la app para arrancar
+    //   GET ?accion=logos  -> solo los logos, con ETag: si no cambiaron, el
+    //                         navegador recibe un 304 vacío y usa su copia
     if (req.method === 'GET') {
-      const { data, error } = await supabaseAdmin
-        .from('configuracion')
-        .select('clave, valor');
+      const soloLogos = req.query?.accion === 'logos';
+      const sinLogos = !soloLogos && req.query?.sin_logos !== undefined;
+      let q = supabaseAdmin.from('configuracion').select('clave, valor');
+      if (soloLogos) q = q.in('clave', CLAVES_LOGO);
+      else if (sinLogos) q = q.not('clave', 'in', `(${CLAVES_LOGO.join(',')})`);
+      const { data, error } = await q;
 
       if (error) {
         console.error('GET config error:', error);
@@ -90,6 +100,13 @@ export default async function handler(req, res) {
       const config = {};
       data.forEach(row => config[row.clave] = row.valor);
 
+      if (soloLogos) {
+        const etag = `"${createHash('sha256').update(JSON.stringify(CLAVES_LOGO.map(k => config[k] ?? null))).digest('hex').slice(0, 32)}"`;
+        res.setHeader('ETag', etag);
+        res.setHeader('Cache-Control', 'private, max-age=0, must-revalidate');
+        const previas = String(req.headers?.['if-none-match'] ?? '').split(',').map(t => t.trim().replace(/^W\//, ''));
+        if (previas.includes(etag)) return res.status(304).end();
+      }
       return res.status(200).json(config);
     }
 

@@ -44,6 +44,14 @@ Each module under `public/` (`index.*` at root, `stockforge/`, `manifiesto/`, `d
 
 When editing one module, assume nothing you change there affects the others unless it's in `public/shared/`.
 
+### Performance rules (audit of 2026-12-31)
+
+- **Logos are not part of the startup config.** `index.js` and Alistamiento read `GET /api/config?sin_logos=1`; the logos (base64) come from `GET /api/config?accion=logos` (ETag, 304 when unchanged) through `cargarLogos()`. The plain `GET /api/config` still returns everything because StockForge uses it. With no logo cached on the device, `logosCargando` is a promise that every print path must await (max 8 s), or the first label prints without its logo. Uploads go through `reducirLogo()` (max 1600 px per side).
+- **Long lists use `pintarPorTandas()`** (`shared/dom-utils.js`): 60 rows, then more on scroll. Conteos and Vencimientos use it, with a 200 ms debounce on search. Totals, select-all and exports must read the data array, never the DOM.
+- **Manifiestos:** a scan calls `updateStats({ guia, norm })`, which updates only its row (`actualizarFilasEscaneo`) and must leave the table identical to `renderTablaGuias()`; it returns `null` when the full render is needed (search active, table not yet built). `tests/e2e/rendimiento.spec.js` compares both after every scan.
+- **Print station:** one request per 4 s cycle. `por_imprimir&con_cola=1` also returns the label queue (`cola`, or `cola.error` without failing the counts); the separate `cola` GET is only made when counts were just printed or the server doesn't send it.
+- **Recepciones** keeps the first signed URL of each photo for 45 min (`rcConservarFotos`), so the 2-min reload doesn't download the photos again.
+
 ### Two coordinator-session implementations that don't share state
 
 Both the label generator (`public/index.js`) and StockForge (`public/stockforge/almacen4.js`) authenticate against the same Supabase user via `/api/auth`, but each keeps its own independent session:

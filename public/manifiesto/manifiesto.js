@@ -39,7 +39,9 @@ function extraerGuiasDeTexto(texto) {
   ])];
 }
 
-function updateStats() {
+// cambio (opcional): { guia, norm } de la lectura recién hecha; con él se
+// actualizan solo sus filas y no la tabla completa
+function updateStats(cambio) {
   const dashTotal = document.getElementById('dashTotal');
   const dashCorrectas = document.getElementById('dashCorrectas');
   const dashFaltantes = document.getElementById('dashFaltantes');
@@ -52,7 +54,19 @@ function updateStats() {
   const repetidasCount = Array.from(guiasEscaneadas.values()).filter(d => d.veces > 1).length;
   if (dashRepetidas) dashRepetidas.textContent = repetidasCount;
   updateProgressBar();
-  renderTablaGuias();
+  if (!cambio || !actualizarFilasEscaneo(cambio)) renderTablaGuias();
+}
+
+// Guía del manifiesto por su forma normalizada. El índice se arma una vez por
+// manifiesto (cada carga o restauración crea un arreglo nuevo).
+let indiceManifiesto = { de: null, guias: new Map() };
+function buscarEnManifiesto(norm) {
+  if (indiceManifiesto.de !== manifiesto) {
+    const guias = new Map();
+    manifiesto.forEach(g => { const n = normalizarGuia(g); if (!guias.has(n)) guias.set(n, g); });
+    indiceManifiesto = { de: manifiesto, guias };
+  }
+  return indiceManifiesto.guias.get(norm);
 }
 
 function updateProgressBar() {
@@ -121,7 +135,7 @@ function onScanEnter(e) {
     datos.timestamps.push(hora);
     datos.ultimaVez = hora;
   }
-  const guiaEnManifiesto = manifiesto.find(g => normalizarGuia(g) === guiaNormalizada);
+  const guiaEnManifiesto = buscarEnManifiesto(guiaNormalizada);
   if (guiaEnManifiesto) {
     if (faltantesSet.has(guiaEnManifiesto)) {
       correctasSet.add(guiaEnManifiesto);
@@ -130,7 +144,7 @@ function onScanEnter(e) {
   } else {
     noManifestadasSet.add(guia);
   }
-  updateStats();
+  updateStats({ guia: guiaEnManifiesto || guia, norm: guiaNormalizada });
 }
 
 // Extrae guías y metadatos de ruta desde un Excel de manifiesto ya parseado
@@ -779,6 +793,9 @@ function limpiarBusqueda() {
 
 // ====== TABLA DE GUÍAS ======
 
+// Fila <tr> de cada guía en la tabla, para actualizarla sin repintar todas
+const filasPorGuia = new Map();
+
 // Estado de observaciones (condición del paquete): guia -> estado ('', 'Alterado', 'Buen estado', 'Incompleto', 'Mal estado')
 const observacionesGuias = {};
 
@@ -811,6 +828,8 @@ function renderTablaGuias() {
   if (buscador && buscador.value) { buscador.value = ''; }
   const btnLimpiar = document.getElementById('btnLimpiarBusqueda');
   if (btnLimpiar) btnLimpiar.style.display = 'none';
+
+  filasPorGuia.clear();
 
   // Construir lista unificada:
   // 1) Guías escaneadas (correctas + no manifestadas) — tienen hora de escaneo
@@ -853,7 +872,11 @@ function renderTablaGuias() {
     return;
   }
 
-  tbody.innerHTML = filas.map((f, i) => {
+  tbody.innerHTML = filas.map(filaGuiaHTML).join('');
+  [...tbody.rows].forEach((tr, i) => filasPorGuia.set(filas[i].guia, tr));
+}
+
+function filaGuiaHTML(f, i) {
     const badgeClass = f.estado === 'correcta' ? 'badge-correcta' :
                        f.estado === 'nomanif'  ? 'badge-nomanif'  : 'badge-faltante';
     const badgeText  = f.estado === 'correcta' ? `${ICONO_INSIGNIA.correcta}Correcta` :
@@ -875,7 +898,58 @@ function renderTablaGuias() {
         </select>
       </td>
     </tr>`;
-  }).join('');
+}
+
+// Tras una lectura cambia una sola fila (o las de la misma guía leída en otro
+// formato): se reemplaza y se mueve a su lugar, sin repintar la tabla. El
+// orden es el de renderTablaGuias: correctas, no manifestadas y faltantes.
+// Devuelve la fila leída, o null si hace falta el pintado completo.
+function actualizarFilasEscaneo({ guia, norm }) {
+  const tbody = document.getElementById('guiasTableBody');
+  if (!tbody || document.getElementById('tablaBuscador')?.value) return null; // con búsqueda: el pintado completo la limpia
+  const total = correctasSet.size + noManifestadasSet.size + faltantesSet.size;
+  const esNueva = !filasPorGuia.has(guia);
+  if (!filasPorGuia.size || filasPorGuia.size + (esNueva ? 1 : 0) !== total) return null;
+
+  const correcta = correctasSet.has(guia);
+  const estado = correcta ? 'correcta' : 'nomanif';
+  const datos = guiasEscaneadas.get(norm);
+  const crearFila = (g, i) => {
+    const molde = document.createElement('template');
+    molde.innerHTML = filaGuiaHTML({ guia: g, estado, hora: datos ? datos.primeraVez : '-' }, i);
+    return molde.content.firstElementChild;
+  };
+  const reemplazar = g => {
+    const vieja = filasPorGuia.get(g);
+    const nueva = crearFila(g, vieja.sectionRowIndex);
+    vieja.replaceWith(nueva);
+    filasPorGuia.set(g, nueva);
+    return nueva;
+  };
+
+  const anterior = filasPorGuia.get(guia);
+  const cambiaDeGrupo = esNueva || (correcta && !!anterior.querySelector('.badge-faltante'));
+  let fila;
+  if (cambiaDeGrupo) {
+    // Al final de su grupo, y se renumeran las filas que se corrieron
+    const destino = correcta ? correctasSet.size - 1 : correctasSet.size + noManifestadasSet.size - 1;
+    const hasta = anterior ? anterior.sectionRowIndex : total - 1;
+    if (anterior) anterior.remove();
+    fila = crearFila(guia, destino);
+    tbody.insertBefore(fila, tbody.rows[destino] || null);
+    filasPorGuia.set(guia, fila);
+    for (let i = destino + 1, tr = fila.nextElementSibling; tr && i <= hasta; i++, tr = tr.nextElementSibling) {
+      tr.cells[0].textContent = i + 1;
+    }
+  } else {
+    fila = reemplazar(guia);
+  }
+  // La misma guía no manifestada leída antes con otro formato: su insignia también cambia
+  if (!correcta) noManifestadasSet.forEach(g => { if (g !== guia && normalizarGuia(g) === norm) reemplazar(g); });
+
+  const contador = document.getElementById('tablaContador');
+  if (contador) contador.textContent = total;
+  return fila;
 }
 
 function setObservacion(guia, valor, selectEl) {
