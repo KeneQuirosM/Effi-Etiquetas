@@ -14,7 +14,7 @@
     <link rel="stylesheet" href="/shared/tokens.css">
 <link rel="stylesheet" href="/shared/componentes.css">
 <link rel="stylesheet" href="/shared/ds.css">
-    <link rel="stylesheet" href="cierre.css?v=20261231">
+    <link rel="stylesheet" href="cierre.css?v=20261231b">
 </head>
 <body>
 
@@ -27,6 +27,15 @@
 </header>
 
 <main class="page">
+
+    <!-- SIN FIRMA: cierres guardados que su responsable todavía no firmó -->
+    <section class="aviso-firmas" id="aviso-firmas" hidden>
+        <div>
+            <h2 id="af-titulo"></h2>
+            <p class="hint" id="af-detalle"></p>
+        </div>
+        <button type="button" class="btn btn-ghost" id="btn-firmas">Revisar y firmar</button>
+    </section>
 
     <!-- RESUMEN: anillo de avance + fecha elegida -->
     <section class="hero" aria-live="polite">
@@ -149,6 +158,42 @@
         </div>
     </form>
 
+    <!-- FIRMA ÚNICA: cada persona confirma sus días y firma una sola vez -->
+    <form id="vista-firmas" class="fu" hidden novalidate autocomplete="off">
+        <section class="card">
+            <div class="label-row">
+                <h2 class="card-title">Cierres sin firmar</h2>
+                <button type="button" class="link-btn" id="fu-volver">Volver</button>
+            </div>
+            <div class="field">
+                <label for="fu-persona">¿Quién firma? <span class="req">*</span></label>
+                <select id="fu-persona"></select>
+            </div>
+            <p class="hint">Marca solo los días en que hiciste la revisión. Los que no marques quedan sin firma.</p>
+        </section>
+
+        <ul class="fu-dias" id="fu-dias"></ul>
+
+        <section class="card" id="fu-firma-card" hidden>
+            <div class="label-row">
+                <p class="card-title">Tu firma <span class="req">*</span></p>
+                <button type="button" class="link-btn" id="fu-limpiar">Limpiar</button>
+            </div>
+            <div class="firma" id="fu-firma-caja">
+                <canvas id="fu-firma" aria-label="Firma con el dedo"></canvas>
+                <div class="firma-guia" aria-hidden="true"><span>Firma aquí con el dedo</span></div>
+                <div class="firma-linea" aria-hidden="true"></div>
+            </div>
+            <p class="hint">Queda en todos los días marcados, con la fecha de hoy.</p>
+        </section>
+
+        <div class="bottom-bar">
+            <div class="bottom-inner fu-barra">
+                <button type="submit" class="btn btn-primary btn-block" id="fu-guardar" disabled>Marca los días que revisaste</button>
+            </div>
+        </div>
+    </form>
+
     <!-- CONFIRMACIÓN -->
     <section id="vista-ok" class="ok-vista" hidden>
         <div class="ok-sello">
@@ -175,6 +220,6 @@
 <script src="/shared/confirmar.js"></script>
 <script src="/shared/dispositivo.js"></script>
 <script src="/shared/cierre-checklist.js"></script>
-<script src="cierre.js?v=20261231"></script>
+<script src="cierre.js?v=20261231b"></script>
 </body>
 </html>

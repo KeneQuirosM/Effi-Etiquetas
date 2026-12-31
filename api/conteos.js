@@ -50,6 +50,44 @@ export const CIERRE_ITEMS = [
 ];
 const CIERRE_MAX_ATRAS_DIAS = 60;          // se puede registrar un cierre olvidado hasta 60 días atrás
 const CIERRE_FIRMA_MAX_BYTES = 300 * 1024;
+const CIERRE_FIRMAR_MAX = 60;              // cierres por llamada de "cierre_firmar"
+// Frase que deja de ser cierta al firmar: se quita de las observaciones
+const CIERRE_PENDIENTE_FIRMA = 'Pendiente de que el responsable confirme los puntos y firme.';
+
+// Checklist recibido → { items, cumplidos, total } o { error }.
+// true = cumple, false = no cumple, null = no aplica (esa bodega no lo tiene)
+function leerItemsCierre(entrada) {
+  if (!entrada || typeof entrada !== 'object' || Array.isArray(entrada)) return { error: 'Falta el checklist' };
+  const items = {};
+  for (const clave of CIERRE_ITEMS) {
+    const v = entrada[clave];
+    if (typeof v !== 'boolean' && v !== null) return { error: 'El checklist está incompleto; recarga la página' };
+    items[clave] = v;
+  }
+  const valores = Object.values(items);
+  const total = valores.filter(v => v !== null).length;
+  if (!total) return { error: 'Todos los puntos están en "No aplica"' };
+  return { items, total, cumplidos: valores.filter(v => v === true).length };
+}
+
+// Firma en data URL PNG → Buffer o null si no es válida
+function leerFirmaCierre(firma) {
+  const m = typeof firma === 'string' && firma.match(FOTO_RE);
+  if (!m || m[1] !== 'image/png') return null;
+  const buf = Buffer.from(m[2], 'base64');
+  return buf.length && buf.length <= CIERRE_FIRMA_MAX_BYTES ? buf : null;
+}
+
+// Sube una firma y devuelve { path } o { error } (no espera más de FOTO_TIMEOUT_MS)
+async function subirFirmaCierre(fecha, firma) {
+  const path = `cierres/${fecha.slice(0, 7)}/${randomUUID()}.png`;
+  let timer;
+  const { error } = await Promise.race([
+    supabaseAdmin.storage.from(BUCKET).upload(path, firma, { contentType: 'image/png', upsert: false }),
+    new Promise(resolve => { timer = setTimeout(() => resolve({ error: { message: 'el almacenamiento no respondió a tiempo' } }), FOTO_TIMEOUT_MS); })
+  ]).finally(() => clearTimeout(timer));
+  return { path, error };
+}
 
 // AAAA-MM-DD del instante en Costa Rica
 function fechaCR(ms) {
@@ -603,7 +641,8 @@ export default async function handler(req, res) {
     }
 
     // ── CIERRE DE BODEGA (cierre/cierre.html, público como el conteo) ──
-    //   GET  ?accion=cierres[&dias=N]  -> { hoy, cierres: [...] } de los últimos N días (sin la firma)
+    //   GET  ?accion=cierres[&dias=N]  -> { hoy, cierres: [...] } de los últimos N días (sin la firma,
+    //        solo "firmado": true|false)
     //   POST ?accion=cierre { fecha, bodega, responsable, items, observaciones?, firma, reemplazar? }
     // Un cierre por día y bodega: si ya existe responde 409 codigo 'cierre_existe'
     // y el celular pregunta antes de mandar reemplazar: true.
@@ -614,7 +653,7 @@ export default async function handler(req, res) {
       const desde = fechaCR(Date.now() - dias * 86400000);
       const { data, error } = await supabaseAdmin
         .from('cierres_bodega')
-        .select('id, fecha, bodega, responsable, items, cumplidos, total, observaciones, creado_en, actualizado_en')
+        .select('id, fecha, bodega, responsable, items, cumplidos, total, observaciones, firma_path, creado_en, actualizado_en')
         .gte('fecha', desde).lte('fecha', hoy)
         .order('fecha', { ascending: false }).order('id', { ascending: false })
         .limit(MAX_FILAS);
@@ -623,7 +662,7 @@ export default async function handler(req, res) {
         const falta = /cierres_bodega/.test(error.message || '') && /exist|relation|schema/i.test(error.message || '');
         return res.status(500).json({ error: falta ? 'Falta ejecutar supabase/cierres_bodega.sql' : 'No se pudieron cargar los cierres' });
       }
-      return res.status(200).json({ hoy, cierres: data || [] });
+      return res.status(200).json({ hoy, cierres: (data || []).map(({ firma_path, ...c }) => ({ ...c, firmado: !!firma_path })) });
     }
 
     if (req.method === 'POST' && req.query?.accion === 'cierre') {
@@ -643,28 +682,16 @@ export default async function handler(req, res) {
       const responsable = personas.find(p => normalizarNombre(p) === normalizarNombre(b.responsable)) || null;
       if (!responsable) return res.status(400).json({ error: 'Elige el responsable de la lista' });
 
-      const entrada = b.items && typeof b.items === 'object' && !Array.isArray(b.items) ? b.items : null;
-      if (!entrada) return res.status(400).json({ error: 'Falta el checklist' });
-      // true = cumple, false = no cumple, null = no aplica (esa bodega no lo tiene)
-      const items = {};
-      for (const clave of CIERRE_ITEMS) {
-        const v = entrada[clave];
-        if (typeof v !== 'boolean' && v !== null) return res.status(400).json({ error: 'El checklist está incompleto; recarga la página' });
-        items[clave] = v;
-      }
-      const total = Object.values(items).filter(v => v !== null).length;
-      const cumplidos = Object.values(items).filter(v => v === true).length;
-      if (!total) return res.status(400).json({ error: 'Todos los puntos están en "No aplica"' });
+      const { items, cumplidos, total, error: errItems } = leerItemsCierre(b.items);
+      if (errItems) return res.status(400).json({ error: errItems });
       const observaciones = String(b.observaciones ?? '').trim();
       if (observaciones.length > 1000) return res.status(400).json({ error: 'Las observaciones son muy largas (máximo 1000 caracteres)' });
       if (cumplidos < total && !observaciones) {
         return res.status(400).json({ error: 'Explica en observaciones lo que no se cumplió' });
       }
 
-      const m = typeof b.firma === 'string' && b.firma.match(FOTO_RE);
-      if (!m || m[1] !== 'image/png') return res.status(400).json({ error: 'Falta la firma del responsable' });
-      const firma = Buffer.from(m[2], 'base64');
-      if (!firma.length || firma.length > CIERRE_FIRMA_MAX_BYTES) return res.status(400).json({ error: 'La firma no es válida' });
+      const firma = leerFirmaCierre(b.firma);
+      if (!firma) return res.status(400).json({ error: 'Falta la firma del responsable o no es válida' });
 
       const { data: previo, error: pErr } = await supabaseAdmin
         .from('cierres_bodega').select('id, responsable, firma_path, creado_en, actualizado_en')
@@ -682,14 +709,9 @@ export default async function handler(req, res) {
         });
       }
 
-      const mes = b.fecha.slice(0, 7);
-      let firmaPath = `cierres/${mes}/${randomUUID()}.png`;
+      const { path, error: upErr } = await subirFirmaCierre(b.fecha, firma);
+      let firmaPath = path;
       let avisoFirma = null;
-      let timer;
-      const { error: upErr } = await Promise.race([
-        supabaseAdmin.storage.from(BUCKET).upload(firmaPath, firma, { contentType: 'image/png', upsert: false }),
-        new Promise(resolve => { timer = setTimeout(() => resolve({ error: { message: 'el almacenamiento no respondió a tiempo' } }), FOTO_TIMEOUT_MS); })
-      ]).finally(() => clearTimeout(timer));
       if (upErr) {
         console.error('Error subiendo firma de cierre:', upErr);
         avisoFirma = 'La firma no se pudo guardar; el cierre quedó registrado sin ella.';
@@ -716,6 +738,91 @@ export default async function handler(req, res) {
         timeZone: 'America/Costa_Rica', hour: '2-digit', minute: '2-digit', hour12: true
       }).format(new Date(data.actualizado_en || data.creado_en));
       return res.status(previo ? 200 : 201).json({ cierre: { ...data, hora }, reemplazado: !!previo, aviso_firma: avisoFirma });
+    }
+
+    // ── FIRMA ÚNICA: el responsable confirma varios cierres suyos que quedaron
+    // sin firma y los firma una sola vez en persona ──
+    //   POST ?accion=cierre_firmar { responsable, firma, cierres: [{ id, items, nota? }] }
+    // Solo cierres sin firma, de esa persona y de los últimos 60 días: nunca
+    // cambia uno ya firmado ni reutiliza una firma guardada. Cada cierre recibe
+    // su propio archivo (borrar o rehacer uno no toca la firma de los demás) y
+    // sus observaciones dicen cuándo se firmó. Si algo no es válido no se guarda
+    // ninguno; "omitidos" trae los que otro equipo firmó o cambió mientras tanto.
+    if (req.method === 'POST' && req.query?.accion === 'cierre_firmar') {
+      if (!rateLimit(req, res, { max: 20, windowMs: 60000, clave: 'cierre-firmar' })) return;
+      if (!(await exigirDispositivo(req, res))) return;
+
+      const b = req.body || {};
+      const personas = await leerPersonas();
+      const responsable = personas.find(p => normalizarNombre(p) === normalizarNombre(b.responsable)) || null;
+      if (!responsable) return res.status(400).json({ error: 'Elige el responsable de la lista' });
+      const firma = leerFirmaCierre(b.firma);
+      if (!firma) return res.status(400).json({ error: 'Falta la firma del responsable o no es válida' });
+
+      const pedidos = Array.isArray(b.cierres) ? b.cierres : [];
+      const ids = pedidos.map(p => Number(p?.id));
+      if (!ids.length) return res.status(400).json({ error: 'Marca al menos un día para firmar' });
+      if (ids.length > CIERRE_FIRMAR_MAX) return res.status(400).json({ error: `Se pueden firmar hasta ${CIERRE_FIRMAR_MAX} cierres a la vez` });
+      if (ids.some(id => !Number.isInteger(id) || id < 1) || new Set(ids).size !== ids.length) {
+        return res.status(400).json({ error: 'La lista de cierres no es válida; recarga la página' });
+      }
+
+      const { data: filas, error: fErr } = await supabaseAdmin
+        .from('cierres_bodega').select('id, fecha, bodega, responsable, observaciones, firma_path').in('id', ids);
+      if (fErr) {
+        console.error('Error consultando cierres por firmar:', fErr);
+        return res.status(500).json({ error: 'No se pudieron revisar los cierres' });
+      }
+      const porId = new Map((filas || []).map(f => [Number(f.id), f]));
+      const hoy = fechaCR(Date.now());
+      const minimo = fechaCR(Date.now() - CIERRE_MAX_ATRAS_DIAS * 86400000);
+      const [anio, mes, dia] = hoy.split('-');
+      const cambios = [];
+      for (const p of pedidos) {
+        const f = porId.get(Number(p.id));
+        if (!f || f.firma_path) return res.status(409).json({ error: 'Uno de los cierres ya se firmó o se borró; recarga la lista', codigo: 'cierre_cambio' });
+        if (normalizarNombre(f.responsable) !== normalizarNombre(responsable)) {
+          return res.status(403).json({ error: `El cierre del ${f.fecha} es de ${f.responsable}: solo esa persona lo puede firmar` });
+        }
+        if (f.fecha > hoy || f.fecha < minimo) {
+          return res.status(400).json({ error: `El cierre del ${f.fecha} es de hace más de ${CIERRE_MAX_ATRAS_DIAS} días y ya no se puede firmar` });
+        }
+        const { items, cumplidos, total, error: errItems } = leerItemsCierre(p.items);
+        if (errItems) return res.status(400).json({ error: `Cierre del ${f.fecha}: ${errItems}` });
+        const nota = String(p.nota ?? '').trim();
+        if (cumplidos < total && !nota) return res.status(400).json({ error: `Cierre del ${f.fecha}: explica lo que no se cumplió` });
+        const observaciones = [
+          String(f.observaciones || '').replace(CIERRE_PENDIENTE_FIRMA, '').trim(),
+          nota,
+          `Confirmado y firmado ${f.fecha === hoy ? '' : 'después, '}el ${dia}/${mes}/${anio}, por ${responsable}.`
+        ].filter(Boolean).join(' ');
+        if (observaciones.length > 1000) return res.status(400).json({ error: `Cierre del ${f.fecha}: la explicación es muy larga` });
+        cambios.push({ id: Number(f.id), fecha: f.fecha, fila: { responsable, items, cumplidos, total, observaciones } });
+      }
+
+      // Primero todas las firmas: si una falla no se toca ningún cierre
+      const subidas = await Promise.all(cambios.map(c => subirFirmaCierre(c.fecha, firma)));
+      const fallo = subidas.find(s => s.error);
+      if (fallo) {
+        console.error('Error subiendo la firma de varios cierres:', fallo.error);
+        await supabaseAdmin.storage.from(BUCKET).remove(subidas.map(s => s.path));
+        return res.status(502).json({ error: 'No se pudo guardar la firma; intenta otra vez' });
+      }
+
+      const ahora = new Date().toISOString();
+      const firmados = [], omitidos = [], sinUso = [];
+      await Promise.all(cambios.map(async (c, i) => {
+        // .is(firma_path, null): si otro equipo lo firmó entretanto no se pisa
+        const { data, error } = await supabaseAdmin.from('cierres_bodega')
+          .update({ ...c.fila, firma_path: subidas[i].path, actualizado_en: ahora })
+          .eq('id', c.id).is('firma_path', null).select('id').maybeSingle();
+        if (error) console.error(`Error firmando el cierre ${c.id}:`, error);
+        if (error || !data) { omitidos.push({ id: c.id, fecha: c.fecha }); sinUso.push(subidas[i].path); }
+        else firmados.push({ id: c.id, ...c.fila, actualizado_en: ahora, firmado: true });
+      }));
+      if (sinUso.length) await supabaseAdmin.storage.from(BUCKET).remove(sinUso);
+      if (!firmados.length) return res.status(500).json({ error: 'No se pudo firmar ningún cierre; recarga la lista e intenta otra vez' });
+      return res.status(200).json({ firmados, omitidos });
     }
 
     // ── CIERRES DE BODEGA: pestaña "Cierres" del panel (coordinador) ──

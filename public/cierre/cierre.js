@@ -21,6 +21,8 @@ const apiRequestJSON = entorno.apiRequestJSON || globalThis.apiRequestJSON;
  *   GET  /api/conteos?accion=cierres&dias=N  -> historial de los últimos días
  *   POST /api/conteos?accion=cierre          -> guarda (409 'cierre_existe'
  *        si ya hay uno ese día; se reenvía con reemplazar: true)
+ *   POST /api/conteos?accion=cierre_firmar   -> firma única: el responsable
+ *        confirma día por día los suyos que quedaron sin firma y firma una vez
  * Tabla: supabase/cierres_bodega.sql. El catálogo de puntos está en
  * shared/cierre-checklist.js (compartido con la pestaña Cierres del panel).
  */
@@ -44,6 +46,7 @@ const estado = {
   historial: 'cargando',         // 'cargando' | 'ok' | 'error': sin 'ok' no se sabe qué días faltan
   rehaciendo: false,
   guardando: false,
+  firmando: false,               // vista "Cierres sin firmar" abierta
   ultimoMensaje: ''
 };
 const reducirMovimiento = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -381,8 +384,9 @@ function primeraPendiente() {
 function mostrarModo() {
   const ex = cierreDe(estado.fecha);
   const verExistente = !!ex && !estado.rehaciendo;
-  $('existente').hidden = !verExistente;
-  $('form-cierre').hidden = verExistente;
+  $('existente').hidden = !verExistente || estado.firmando;
+  $('form-cierre').hidden = verExistente || estado.firmando;
+  pintarAvisoFirmas();
   $('aviso-rehacer').hidden = !estado.rehaciendo;
   if (verExistente) {
     const ok = ex.cumplidos === ex.total;
@@ -390,7 +394,7 @@ function mostrarModo() {
     $('ex-sello').textContent = ok ? '✓' : '!';
     $('ex-titulo').textContent = ok ? 'Cierre registrado' : `Cierre con ${ex.total - ex.cumplidos} falla${ex.total - ex.cumplidos > 1 ? 's' : ''}`;
     const cuando = FMT_FECHA_HORA.format(new Date(ex.actualizado_en || ex.creado_en));
-    $('ex-sub').textContent = `${ex.bodega} · ${ex.responsable} · ${ex.cumplidos}/${ex.total} cumplen · registrado ${cuando}`;
+    $('ex-sub').textContent = `${ex.bodega} · ${ex.responsable} · ${ex.cumplidos}/${ex.total} cumplen · registrado ${cuando}${ex.firmado === false ? ' · sin firma' : ''}`;
     const fallas = ITEMS.filter(i => ex.items?.[i.clave] === false);
     $('ex-fallas').innerHTML = fallas.map(i => `<li><span class="x" aria-hidden="true">✕</span>${esc(i.texto)} <small>${esc(i.seccion.titulo)}</small></li>`).join('');
     $('ex-fallas').hidden = !fallas.length;
@@ -478,11 +482,14 @@ async function cargarPersonas() {
   }
 }
 
-/* ── FIRMA ── */
-const firma = { ctx: null, trazos: 0, dibujando: false, ultimo: null };
+/* ── FIRMA ──
+ * Dos recuadros iguales: el del cierre del día y el de la firma única. */
+const nuevaFirma = (id, caja) => ({ id, caja, ctx: null, trazos: 0, dibujando: false, ultimo: null });
+const firma = nuevaFirma('firma', 'firma-caja');
+const firmaUnica = nuevaFirma('fu-firma', 'fu-firma-caja');
 
-function prepararFirma() {
-  const canvas = $('firma');
+function prepararFirma(firma) {
+  const canvas = $(firma.id);
   const ajustar = () => {
     const r = canvas.getBoundingClientRect();
     if (!r.width) return;
@@ -521,8 +528,8 @@ function prepararFirma() {
     firma.ctx.fillStyle = '#0d1b6e';
     firma.ctx.fill();
     firma.trazos++;
-    $('firma-caja').classList.add('firmada');
-    $('firma-caja').classList.remove('invalid');
+    $(firma.caja).classList.add('firmada');
+    $(firma.caja).classList.remove('invalid');
   });
   canvas.addEventListener('pointermove', e => {
     if (!firma.dibujando) return;
@@ -548,16 +555,16 @@ function prepararFirma() {
   canvas.addEventListener('pointercancel', fin);
 }
 
-function limpiarFirma() {
-  const c = $('firma');
-  firma.ctx?.clearRect(0, 0, c.width, c.height);
-  firma.trazos = 0;
-  $('firma-caja').classList.remove('firmada');
+function limpiarFirma(f = firma) {
+  const c = $(f.id);
+  f.ctx?.clearRect(0, 0, c.width, c.height);
+  f.trazos = 0;
+  $(f.caja).classList.remove('firmada');
 }
 
 // PNG liviano (máx. 600 px de ancho) para subir
-function firmaPNG() {
-  const c = $('firma');
+function firmaPNG(f = firma) {
+  const c = $(f.id);
   const escala = Math.min(1, 600 / c.width);
   const out = document.createElement('canvas');
   out.width = Math.round(c.width * escala);
@@ -646,7 +653,7 @@ async function enviar(body, resumen) {
     // Actualizar el historial local sin esperar a recargar
     const c = res.cierre;
     estado.cierres = estado.cierres.filter(x => !(x.fecha === c.fecha && normalizar(x.bodega) === normalizar(c.bodega)));
-    estado.cierres.unshift({ ...c, items: body.items, observaciones: body.observaciones || null });
+    estado.cierres.unshift({ ...c, items: body.items, observaciones: body.observaciones || null, firmado: !res.aviso_firma });
     mostrarOk(body, c, resumen, res.reemplazado);
   } catch (err) {
     manejarNoVinculado(err);
@@ -672,6 +679,216 @@ async function enviar(body, resumen) {
     btn.disabled = false;
     $('btn-guardar-txt').textContent = 'Guardar cierre';
   }
+}
+
+/* ── FIRMA ÚNICA ──
+ * Cierres guardados sin firma. Cada persona ve solo los suyos, los confirma
+ * uno por uno (ninguno viene marcado), corrige los puntos si hace falta y
+ * firma una sola vez. Los que no marca siguen sin firma. */
+const marcasFirma = new Map();        // id -> { ok, items, nota, abierto }
+
+function sinFirmar(persona) {
+  return estado.cierres
+    .filter(c => c.firmado === false && c.items && (persona === undefined || normalizar(c.responsable) === normalizar(persona)))
+    .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.id - b.id);
+}
+function personasSinFirmar() {
+  const m = new Map();
+  for (const c of sinFirmar()) {
+    const k = normalizar(c.responsable);
+    m.set(k, { nombre: c.responsable, n: (m.get(k)?.n || 0) + 1 });
+  }
+  return [...m.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+}
+const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+const diaLargo = f => `${mayus(FMT_SEMANA.format(aUTC(f)))} ${FMT_LARGA.format(aUTC(f)).replace(/ de \d{4}$/, '')}`;
+
+function pintarAvisoFirmas() {
+  const personas = personasSinFirmar();
+  $('aviso-firmas').hidden = !personas.length || estado.firmando || !$('vista-ok').hidden;
+  $('af-titulo').textContent = plural(personas.reduce((s, p) => s + p.n, 0), 'cierre sin firmar', 'cierres sin firmar');
+  $('af-detalle').textContent = personas.map(p => `${p.nombre}: ${p.n}`).join(' · ');
+}
+
+function verFirmas(abrir) {
+  estado.firmando = abrir;
+  document.querySelector('.hero').hidden = abrir;
+  document.querySelector('.dias-card').hidden = abrir;
+  $('vista-firmas').hidden = !abrir;
+  if (abrir) {
+    const personas = personasSinFirmar();
+    $('fu-persona').innerHTML = '<option value="">-- Selecciona --</option>' +
+      personas.map(p => `<option value="${esc(p.nombre)}">${esc(p.nombre)} (${p.n})</option>`).join('');
+    elegirQuienFirma();
+  }
+  if (!abrir) renderDias();
+  mostrarModo();
+  window.scrollTo(0, 0);
+}
+
+// Al cambiar de persona se borra todo: la firma de una no puede quedar en otra
+function elegirQuienFirma() {
+  marcasFirma.clear();
+  limpiarFirma(firmaUnica);
+  const persona = $('fu-persona').value;
+  const lista = persona ? sinFirmar(persona) : [];
+  for (const c of lista) marcasFirma.set(c.id, { ok: false, items: { ...c.items }, nota: '', abierto: false });
+  $('fu-dias').innerHTML = lista.map(c => `
+    <li class="fu-dia" data-cierre="${c.id}">
+      <div class="fu-fila">
+        <label class="fu-check">
+          <input type="checkbox">
+          <span><b>${esc(diaLargo(c.fecha))}</b><small class="fu-resumen"></small></span>
+        </label>
+        <button type="button" class="link-btn fu-ver" aria-expanded="false" aria-controls="fu-puntos-${c.id}" aria-label="Ver puntos del ${esc(diaLargo(c.fecha))}">Ver puntos</button>
+      </div>
+      <div class="fu-puntos" id="fu-puntos-${c.id}" hidden></div>
+      <div class="field fu-nota" hidden>
+        <label for="fu-nota-${c.id}">¿Qué pasó con lo que no se cumplió? <span class="req">*</span></label>
+        <textarea id="fu-nota-${c.id}" rows="2" maxlength="500"></textarea>
+      </div>
+    </li>`).join('');
+  $('fu-firma-card').hidden = !lista.length;
+  for (const c of lista) pintarDiaFirma(c.id);
+  pintarBotonFirmas();
+}
+
+function puntosHTML() {
+  return SECCIONES.map(s => `<p class="fu-seccion">${esc(s.titulo)}</p><ul class="items">${s.items.map(([k, texto]) => `
+    <li class="item" data-punto="${s.id}.${k}">
+      <span class="item-texto">${esc(texto)}</span>
+      <span class="seg" role="group" aria-label="${esc(texto)}">
+        <button type="button" class="seg-si" data-valor="1" aria-label="Cumple"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg></button>
+        <button type="button" class="seg-no" data-valor="0" aria-label="No cumple"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+        <button type="button" class="seg-na" data-valor="na" aria-label="No aplica: no hay en esta bodega">N/A</button>
+      </span>
+    </li>`).join('')}</ul>`).join('');
+}
+
+function contarItems(items) {
+  const v = ITEMS.map(i => items[i.clave]);
+  const total = v.filter(x => x !== null).length;
+  const cumplidos = v.filter(x => x === true).length;
+  return { total, cumplidos, fallas: total - cumplidos, noAplica: v.length - total };
+}
+
+function pintarDiaFirma(id) {
+  const m = marcasFirma.get(id);
+  const li = document.querySelector(`[data-cierre="${id}"]`);
+  const { total, cumplidos, fallas, noAplica } = contarItems(m.items);
+  const c = estado.cierres.find(x => x.id === id);
+  li.classList.toggle('marcado', m.ok);
+  li.querySelector('.fu-check input').checked = m.ok;
+  li.querySelector('.fu-resumen').textContent = `${c.bodega} · ${cumplidos} de ${total} cumplen${noAplica ? ` · ${plural(noAplica, 'no aplica', 'no aplican')}` : ''}`;
+  li.querySelector('.fu-nota').hidden = !fallas;
+  const ver = li.querySelector('.fu-ver'), puntos = li.querySelector('.fu-puntos');
+  ver.textContent = m.abierto ? 'Ocultar' : 'Ver puntos';
+  ver.setAttribute('aria-expanded', m.abierto);
+  puntos.hidden = !m.abierto;
+  if (!m.abierto) return;
+  if (!puntos.firstElementChild) puntos.innerHTML = puntosHTML();
+  for (const p of puntos.querySelectorAll('.item')) {
+    const v = m.items[p.dataset.punto];
+    p.classList.toggle('si', v === true);
+    p.classList.toggle('no', v === false);
+    p.classList.toggle('na', v === null);
+    p.querySelector('.seg-si').setAttribute('aria-pressed', v === true);
+    p.querySelector('.seg-no').setAttribute('aria-pressed', v === false);
+    p.querySelector('.seg-na').setAttribute('aria-pressed', v === null);
+  }
+}
+
+function pintarBotonFirmas() {
+  const n = [...marcasFirma.values()].filter(m => m.ok).length;
+  $('fu-guardar').disabled = !n || estado.guardando;
+  $('fu-guardar').textContent = estado.guardando ? 'Guardando...' : n ? `Firmar ${plural(n, 'cierre', 'cierres')}` : 'Marca los días que revisaste';
+}
+
+async function guardarFirmas(e) {
+  e.preventDefault();
+  if (estado.guardando) return;
+  const responsable = $('fu-persona').value;
+  const elegidos = sinFirmar(responsable).filter(c => marcasFirma.get(c.id)?.ok);
+  if (!elegidos.length) return;
+  const problema = (el, msg) => {
+    el.classList.add('invalid');
+    el.scrollIntoView({ behavior: reducirMovimiento ? 'auto' : 'smooth', block: 'center' });
+    notify(msg, 'warn');
+    vibrar([20, 40, 20]);
+  };
+  for (const c of elegidos) {
+    const m = marcasFirma.get(c.id);
+    const li = document.querySelector(`[data-cierre="${c.id}"]`);
+    const { total, fallas } = contarItems(m.items);
+    if (!total) return problema(li, `${diaLargo(c.fecha)}: todos los puntos están en "No aplica"`);
+    if (fallas && !m.nota.trim()) return problema(li.querySelector('.fu-nota'), `${diaLargo(c.fecha)}: explica lo que no se cumplió`);
+  }
+  if (!firmaUnica.trazos) return problema($('fu-firma-caja'), 'Falta tu firma');
+
+  const ok = await confirmar({
+    titulo: `Firmar ${plural(elegidos.length, 'cierre', 'cierres')}`,
+    mensaje: `${responsable}, confirmas que hiciste la revisión de cierre estos días:\n\n${elegidos.map(c => `• ${diaLargo(c.fecha)}`).join('\n')}`,
+    aceptar: 'Confirmar y firmar'
+  });
+  if (!ok) return;
+
+  estado.guardando = true;
+  pintarBotonFirmas();
+  try {
+    const { firmados, omitidos } = await apiRequestJSON('/api/conteos?accion=cierre_firmar', {
+      method: 'POST', headers: headersDispositivo(),
+      body: {
+        responsable, firma: firmaPNG(firmaUnica),
+        cierres: elegidos.map(c => ({ id: c.id, items: marcasFirma.get(c.id).items, nota: marcasFirma.get(c.id).nota.trim() }))
+      }
+    });
+    const nuevos = new Map(firmados.map(f => [f.id, f]));
+    estado.cierres = estado.cierres.map(c => nuevos.has(c.id) ? { ...c, ...nuevos.get(c.id) } : c);
+    verFirmas(false);
+    notify(`${plural(firmados.length, 'cierre firmado', 'cierres firmados')}`, 'success');
+    if (omitidos.length) {
+      notify(`No se pudieron firmar: ${omitidos.map(o => diaLargo(o.fecha)).join(', ')}. Revisa la lista otra vez.`, 'warn', 10000);
+      cargarHistorial();
+    }
+  } catch (err) {
+    manejarNoVinculado(err);
+    if (err.codigo === 'cierre_cambio' || err.status === 409) { verFirmas(false); cargarHistorial(); }
+    notify(`No se pudieron firmar los cierres: ${err.status ? err.message : 'sin conexión'}`, 'error');
+  } finally {
+    estado.guardando = false;
+    pintarBotonFirmas();
+  }
+}
+
+function iniciarFirmas() {
+  $('btn-firmas').addEventListener('click', () => verFirmas(true));
+  $('fu-volver').addEventListener('click', () => verFirmas(false));
+  $('fu-persona').addEventListener('change', elegirQuienFirma);
+  $('fu-limpiar').addEventListener('click', () => limpiarFirma(firmaUnica));
+  $('vista-firmas').addEventListener('submit', guardarFirmas);
+  const dia = e => { const id = Number(e.target.closest('[data-cierre]')?.dataset.cierre); return { id, m: marcasFirma.get(id) }; };
+  $('fu-dias').addEventListener('change', e => {
+    if (e.target.type !== 'checkbox') return;
+    const { id, m } = dia(e);
+    m.ok = e.target.checked;
+    vibrar(6);
+    pintarDiaFirma(id);
+    pintarBotonFirmas();
+  });
+  $('fu-dias').addEventListener('input', e => {
+    if (e.target.tagName !== 'TEXTAREA') return;
+    dia(e).m.nota = e.target.value;
+    e.target.closest('.fu-nota').classList.remove('invalid');
+  });
+  $('fu-dias').addEventListener('click', e => {
+    const { id, m } = dia(e);
+    if (!m) return;
+    const seg = e.target.closest('.seg button');
+    if (seg) m.items[seg.closest('.item').dataset.punto] = seg.dataset.valor === 'na' ? null : seg.dataset.valor === '1';
+    else if (e.target.closest('.fu-ver')) m.abierto = !m.abierto;
+    else return;
+    pintarDiaFirma(id);
+  });
 }
 
 /* ── CONFIRMACIÓN ── */
@@ -711,6 +928,7 @@ function mostrarOk(body, c, resumen, reemplazado) {
   document.querySelector('.ok-vista').classList.toggle('warn', !todo);
   $('form-cierre').hidden = true;
   $('existente').hidden = true;
+  $('aviso-firmas').hidden = true;
   document.querySelector('.hero').hidden = true;
   document.querySelector('.dias-card').hidden = true;
   $('vista-ok').hidden = false;
@@ -838,11 +1056,13 @@ function confeti() {
   $('form-cierre').addEventListener('change', e => e.target.closest('.field')?.classList.remove('invalid'));
   $('btn-rehacer').addEventListener('click', rehacer);
   $('btn-cancelar-rehacer').addEventListener('click', cancelarRehacer);
-  $('btn-limpiar-firma').addEventListener('click', limpiarFirma);
+  $('btn-limpiar-firma').addEventListener('click', () => limpiarFirma());
   $('form-cierre').addEventListener('submit', guardar);
   globalThis.sincronizarInvalidos?.($('form-cierre'));
 
-  prepararFirma();
+  prepararFirma(firma);
+  prepararFirma(firmaUnica);
+  iniciarFirmas();
   renderDias();
   mostrarModo();
   cargarPersonas();

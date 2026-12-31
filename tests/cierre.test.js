@@ -173,3 +173,79 @@ test('POST con todo en "No aplica" → 400', async () => {
   const res = await llamar('POST', 'cierre', cuerpo({ items: todo(null) }));
   assert.equal(res.statusCode, 400);
 });
+
+/* ── Firma única (accion=cierre_firmar) ── */
+const PENDIENTE = 'Pendiente de que el responsable confirme los puntos y firme.';
+const sinFirma = (id, extra = {}) => ({
+  id, fecha: hoyCR(), bodega: `Bodega ${id}`, responsable: 'Persona Uno', items: todo(true),
+  cumplidos: 26, total: 26, observaciones: null, firma_path: null, ...extra
+});
+const pedido = (extra = {}) => ({ responsable: 'Persona Uno', firma: FIRMA, cierres: [{ id: 1, items: todo(true) }], ...extra });
+const ayerCR = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Costa_Rica' }).format(new Date(Date.now() - 86400000));
+
+test('GET cierres dice si está firmado sin exponer la ruta de la firma', async () => {
+  simular([sinFirma(1), sinFirma(2, { firma_path: 'cierres/x.png' })]);
+  const { cierres } = (await llamar('GET', 'cierres')).body;
+  assert.deepEqual(cierres.map(c => c.firmado), [false, true]);
+  assert.ok(cierres.every(c => !('firma_path' in c)));
+});
+
+test('cierre_firmar: cada cierre recibe su propio archivo y la nota de cuándo se firmó', async () => {
+  subidas.length = 0;
+  const ll = simular([sinFirma(1, { fecha: ayerCR(), observaciones: `Registrado después. ${PENDIENTE}` }), sinFirma(2)]);
+  const items = todo(true); items['seguridad.alarma'] = false; items['electricos.aires'] = null;
+  const res = await llamar('POST', 'cierre_firmar', pedido({ cierres: [{ id: 1, items: todo(true) }, { id: 2, items, nota: 'La alarma no armó.' }] }));
+  assert.equal(res.statusCode, 200, JSON.stringify(res.body));
+  assert.equal(res.body.firmados.length, 2);
+  assert.deepEqual(res.body.omitidos, []);
+  const [a, b] = ll.update.map(u => u.fila);
+  assert.equal(new Set(subidas).size, 2);
+  assert.notEqual(a.firma_path, b.firma_path);
+  assert.match(a.observaciones, /^Registrado después\. Confirmado y firmado después, el \d\d\/\d\d\/\d{4}, por Persona Uno\.$/);
+  assert.match(b.observaciones, /^La alarma no armó\. Confirmado y firmado el /);
+  assert.equal(b.cumplidos, 24);
+  assert.equal(b.total, 25);
+  assert.ok(a.actualizado_en);
+});
+
+test('cierre_firmar: no firma lo de otra persona, lo ya firmado ni lo inválido, y no guarda nada', async () => {
+  const falla = todo(true); falla['infra.rejas'] = false;
+  const casos = [
+    [[sinFirma(1, { responsable: 'Persona Dos' })], {}, 403],
+    [[sinFirma(1, { firma_path: 'cierres/x.png' })], {}, 409],
+    [[], {}, 409],
+    [[sinFirma(1, { fecha: '2001-01-01' })], {}, 400],
+    [[sinFirma(1)], { firma: '' }, 400],
+    [[sinFirma(1)], { responsable: 'Alguien Más' }, 400],
+    [[sinFirma(1)], { cierres: [] }, 400],
+    [[sinFirma(1)], { cierres: [{ id: 1, items: todo(true) }, { id: 1, items: todo(true) }] }, 400],
+    [[sinFirma(1)], { cierres: [{ id: 1, items: falla }] }, 400],
+    [[sinFirma(1)], { cierres: [{ id: 1, items: {} }] }, 400],
+    // uno válido y uno ajeno: no se firma ninguno
+    [[sinFirma(1), sinFirma(2, { responsable: 'Persona Dos' })], { cierres: [{ id: 1, items: todo(true) }, { id: 2, items: todo(true) }] }, 403]
+  ];
+  for (const [filas, extra, codigo] of casos) {
+    subidas.length = 0;
+    const ll = simular(filas);
+    const res = await llamar('POST', 'cierre_firmar', pedido(extra));
+    assert.equal(res.statusCode, codigo, JSON.stringify([extra, res.body]));
+    assert.equal(ll.update.length + subidas.length, 0);
+  }
+});
+
+test('cierre_firmar: si otro equipo lo firmó mientras tanto no se pisa y se borra el archivo sobrante', async () => {
+  simular([sinFirma(1), sinFirma(2)]);
+  const original = supabaseAdmin.from;
+  supabaseAdmin.from = tabla => {
+    const q = original(tabla);
+    const update = q.update;
+    q.update = fila => { update(fila); let id; const u = { eq: (_, v) => { id = v; return u; }, is: () => u, select: () => u, maybeSingle: async () => ({ data: id === 1 ? null : { id }, error: null }) }; return u; };
+    return q;
+  };
+  subidas.length = 0; borradas.length = 0;
+  const res = await llamar('POST', 'cierre_firmar', pedido({ cierres: [{ id: 1, items: todo(true) }, { id: 2, items: todo(true) }] }));
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.body.firmados.map(f => f.id), [2]);
+  assert.deepEqual(res.body.omitidos.map(f => f.id), [1]);
+  assert.deepEqual(borradas, [subidas[0]]);
+});
