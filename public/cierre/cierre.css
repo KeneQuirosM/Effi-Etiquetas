@@ -140,6 +140,7 @@ body {
 .dias-head { display: flex; align-items: center; justify-content: space-between; padding: 0 14px 8px; gap: 8px; }
 .dias-leyenda { display: flex; gap: 10px; font-size: 12px; color: var(--neutral-600); }
 .dias-leyenda span { display: inline-flex; align-items: center; gap: 4px; }
+.dias-leyenda span[hidden] { display: none; }
 .dias-strip {
     display: flex; gap: 8px;
     overflow-x: auto;
@@ -590,6 +591,7 @@ body { --notify-bottom: 88px; }
 .pill.warn { background: var(--ds-warning-container); color: var(--ds-on-warning-container); }
 .pill.falta { background: var(--ds-error-container); color: var(--ds-on-error-container); }
 .pill.info { background: var(--ds-secondary-container); color: var(--ds-on-secondary-container); }
+.pill.nd { background: var(--ds-surface-container-high); color: var(--ds-on-surface-variant); }
 /* Textos largos (p. ej. "Televisores apagados/desconectados") no empujan los botones fuera de la fila */
 .item-texto { min-width: 0; overflow-wrap: anywhere; }
 .item .seg { flex-shrink: 0; }
