@@ -14,12 +14,35 @@ export async function requireUser(req, res) {
   }
 
   const { data: { user }, error } = await supabaseAdmin.auth.getUser(token);
+  // Auth caído o limitando no dice nada del token: con 401 el navegador
+  // cerraría una sesión que sigue siendo válida.
+  if (fallaTemporalAuth(error)) {
+    console.error('Auth no disponible:', error);
+    const [status, mensaje] = respuestaAuthNoDisponible(error);
+    res.status(status).json({ error: mensaje, codigo: 'auth_no_disponible' });
+    return null;
+  }
   if (error || !user) {
     res.status(401).json({ error: 'Token inválido' });
     return null;
   }
 
   return user;
+}
+
+// ¿El error es de Supabase Auth (caído, sin red, limitando) y no del token?
+export function fallaTemporalAuth(error) {
+  if (!error) return false;
+  const status = Number(error.status) || 0;
+  return status === 408 || status === 429 || status >= 500
+    || error.code === 'over_request_rate_limit'
+    || error.name === 'AuthRetryableFetchError' || error.name === 'AuthUnknownError';
+}
+
+export function respuestaAuthNoDisponible(error) {
+  return Number(error?.status) === 429 || error?.code === 'over_request_rate_limit'
+    ? [429, 'Demasiadas solicitudes. Intenta de nuevo en un momento.']
+    : [503, 'El servicio de sesiones no está disponible. Intenta de nuevo en un momento.'];
 }
 
 /**

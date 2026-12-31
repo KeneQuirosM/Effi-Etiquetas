@@ -40,7 +40,9 @@ function isTokenExpired(token) {
 }
 
 // Intenta renovar el token con el refresh_token guardado.
-// Devuelve true si tuvo éxito, false si hubo que cerrar sesión.
+// Devuelve true si tuvo éxito, false si hubo que cerrar sesión (el servidor
+// dijo que ya no vale) y lanza un error si la falla es momentánea (sin red,
+// 429, 5xx): en ese caso la sesión se conserva y se vuelve a intentar después.
 // Las llamadas simultáneas (p. ej. los 10 productos de un lote de la
 // importación JSON) comparten un solo intento: antes cada una renovaba por
 // su cuenta con el mismo refresh_token y repetía los avisos.
@@ -60,23 +62,19 @@ async function renovarToken() {
   const refreshToken = localStorage.getItem(REFRESH_KEY);
   if (!refreshToken) { lockCoord(); return false; }
   try {
-    const r = await fetch(API + '/api/refresh', {
-      method: 'POST',
-      signal,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refresh_token: refreshToken })
-    });
-    signal.throwIfAborted();
-    if (!r.ok) { lockCoord(); return false; }
-    const data = await r.json();
+    const data = await conReintentos(() => apiRequestJSON(API + '/api/refresh',
+      { method: 'POST', body: { refresh_token: refreshToken }, signal }), { intentos: 2 });
     signal.throwIfAborted();
     coordToken = data.token;
     localStorage.setItem(SESSION_KEY, data.token);
     localStorage.setItem(REFRESH_KEY, data.refresh_token);
     return true;
-  } catch {
-    if (!signal.aborted) lockCoord();
-    return false;
+  } catch (e) {
+    if (signal.aborted) return false;
+    if (e.status === 401 || e.status === 400) { lockCoord(); return false; }
+    const err = new Error('No se pudo renovar la sesión por una falla momentánea. Intenta de nuevo.');
+    err.status = e.status;
+    throw err;
   }
 }
 
@@ -658,10 +656,16 @@ function renderManageList() {
         onkeydown="if(event.key==='Enter') this.nextElementSibling.focus()">
       <input class="input-ubic" value="${esc(item.ubicacion||'')}" title="Ubicación (ej: A-3-2)" placeholder="Ubic."
         onkeydown="if(event.key==='Enter') this.nextElementSibling.click()">
-      <button class="btn-save-item" onclick="saveProductoEdit(${idx}, '${esc(String(item.id).replace(/'/g,"\\'"))}', this.closest('.inv-item'))" title="Guardar">✓</button>
-      <button onclick="removeProducto(${idx}, '${esc(String(item.id).replace(/'/g,"\\'"))}')" title="Eliminar">✕</button>
+      <button class="btn-save-item" title="Guardar">✓</button>
+      <button class="btn-del-item" title="Eliminar">✕</button>
     </div>
   `).join('');
+  // Con listeners y no con onclick="...('ID')": un ID con \' se salía del texto
+  // y ejecutaba código en la sesión de quien pulsara el botón
+  container.querySelectorAll('.inv-item').forEach((row, i) => {
+    row.querySelector('.btn-save-item').addEventListener('click', () => saveProductoEdit(idx, inv[i].id, row));
+    row.querySelector('.btn-del-item').addEventListener('click', () => removeProducto(idx, inv[i].id));
+  });
 }
 
 async function saveProductoEdit(tiendaIdx, originalId, row) {
@@ -4003,12 +4007,20 @@ document.addEventListener('DOMContentLoaded', async () => {
       activateCoord(savedToken, localStorage.getItem(REFRESH_KEY));
     } else {
       // Token expirado — intentar renovar con el refresh_token
-      const renewed = await tryRefreshToken();
+      // Con una falla momentánea se abre con el perfil guardado: el token vencido
+      // no sirve en el servidor y la siguiente llamada vuelve a renovarlo
+      let renewed = false;
+      try {
+        renewed = await tryRefreshToken();
+      } catch (e) {
+        activateCoord(savedToken, localStorage.getItem(REFRESH_KEY));
+        if (coordUnlocked) notify(e.message, 'warn');
+      }
       if (renewed) {
         activateCoord(coordToken, localStorage.getItem(REFRESH_KEY));
         if (coordUnlocked) notify('Sesión renovada', 'success');
       }
-      // Si falla, lockCoord() ya limpió localStorage
+      // Si ya no vale, lockCoord() ya limpió localStorage
     }
   }
 
