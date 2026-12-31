@@ -67,3 +67,25 @@ test('sin tienda elegida no se puede eliminar una tienda', async ({ page }) => {
   await abrir(page, 'panel/inventario', 1440, 900);
   await expect(page.locator('#m-eliminar-tienda')).toBeDisabled();
 });
+
+for (const w of [390, 1024, 1440]) {
+  test(`Manifiestos: cuadros rellenos de color con la cifra en blanco y alineada (${w})`, async ({ page }) => {
+    await prepararPagina(page);
+    await conCDNSimulados(page);
+    await page.setViewportSize({ width: w, height: 900 });
+    await page.goto('/manifiesto/manifiesto.html');
+    await expect(page.locator('.metric-card')).toHaveCount(5);
+    const leer = () => page.locator('.metric-card').evaluateAll(cs => cs.map(c => {
+      const v = c.querySelector('.metric-value');
+      return { fondo: getComputedStyle(c).backgroundColor, cifra: getComputedStyle(v).color,
+        fila: Math.round(c.getBoundingClientRect().top), y: Math.round(v.getBoundingClientRect().top), cabe: c.scrollWidth <= c.clientWidth };
+    }));
+    const r = await leer();
+    expect(new Set(r.map(x => x.fondo)).size).toBe(5);
+    expect(r.every(x => x.cifra === 'rgb(255, 255, 255)' && x.cabe)).toBe(true);
+    for (const x of r) expect(x.y).toBe(r.find(o => o.fila === x.fila).y);
+    // En papel no se imprimen los fondos: la cifra tiene que ser oscura
+    await page.emulateMedia({ media: 'print' });
+    expect((await leer()).every(x => x.cifra === 'rgb(0, 0, 0)')).toBe(true);
+  });
+}
