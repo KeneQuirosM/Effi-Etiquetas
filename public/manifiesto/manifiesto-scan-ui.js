@@ -189,6 +189,19 @@
     resaltarUltimaFila();
   };
 
+  // Lectura que solo cambió su fila: se resalta esa y se quita la anterior
+  const actualizarFilasOriginal = window.actualizarFilasEscaneo;
+  if (typeof actualizarFilasOriginal === 'function') {
+    window.actualizarFilasEscaneo = function () {
+      const fila = actualizarFilasOriginal.apply(this, arguments);
+      if (fila) {
+        document.querySelectorAll('#guiasTableBody .fila-ultima').forEach(tr => tr.classList.remove('fila-ultima'));
+        resaltarFila(fila);
+      }
+      return fila;
+    };
+  }
+
   /* ── Campo de escaneo siempre listo ─────────────────── */
   const campo = document.getElementById('scanInput');
   const contenedorCampo = document.getElementById('scanField');
@@ -251,7 +264,10 @@
     //    formato tiene su propia fila); 2) si no hay, la de la misma guía normalizada
     const fila = filas.find(tr => textoGuia(tr) === ultimaGuiaTexto) ||
                  filas.find(tr => { const t = textoGuia(tr); return t !== null && normalizarGuia(t) === ultimaGuiaNorm; });
-    if (!fila) return;
+    if (fila) resaltarFila(fila);
+  }
+
+  function resaltarFila(fila) {
     fila.classList.add('fila-ultima');
 
     const contenedor = fila.closest('.guias-table-wrapper');

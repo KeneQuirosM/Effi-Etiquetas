@@ -196,6 +196,35 @@ function debounce(fn, ms = 200) {
   };
 }
 
+/* ── LISTAS LARGAS POR TANDAS ───────────────────────────
+ * Vacía "lista" y pinta "filas" de a "tanda": la primera de inmediato y las
+ * demás cuando se acerca el final al desplazarse. agregar(trozo) inserta las
+ * filas al final; "fila" es el selector de cada una. "minimo" pinta al menos
+ * esa cantidad de entrada (para no perder el lugar al volver a pintar).
+ * Los totales y las exportaciones deben salir de los datos, no del DOM.
+ */
+function pintarPorTandas(lista, filas, { fila, agregar, tanda = 60, minimo = 0 }) {
+  lista._tandas?.disconnect();
+  lista._tandas = null;
+  lista.replaceChildren();
+  let n = Math.max(tanda, minimo);
+  agregar(filas.slice(0, n));
+  if (n >= filas.length) return;
+  if (typeof IntersectionObserver !== 'function') return agregar(filas.slice(n));
+  const ojo = new IntersectionObserver(entradas => {
+    if (!entradas.some(e => e.isIntersecting)) return;
+    ojo.disconnect();
+    if (lista._tandas !== ojo) return;
+    agregar(filas.slice(n, n + tanda));
+    n += tanda;
+    if (n < filas.length) vigilar(); else lista._tandas = null;
+  });
+  // Se vigilan las últimas filas: la que sigue se pinta antes de llegar al final
+  const vigilar = () => [...lista.querySelectorAll(fila)].slice(-15).forEach(el => ojo.observe(el));
+  lista._tandas = ojo;
+  vigilar();
+}
+
 /* ── PROTECCIÓN DE RUTAS ────────────────────────────────
  * Las páginas protegidas (todas menos index.html, que es el login)
  * no deben mostrar contenido a quien tenga el link directo sin haber

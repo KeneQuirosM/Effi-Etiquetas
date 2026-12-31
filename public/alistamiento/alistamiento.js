@@ -818,7 +818,7 @@ let groupPrintEnabled = true;
 
 async function loadGroupPrintSetting() {
     try {
-        const res = await fetch('/api/config');
+        const res = await fetch('/api/config?sin_logos=1');
         if (!res.ok) return;
         const config = await res.json();
         groupPrintEnabled = config[GROUP_PRINT_KEY] !== 'false';
