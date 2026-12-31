@@ -112,6 +112,13 @@ Replaces the Google Sheet "PACKING / CORTE". All business rules live in `mercado
 
 Crosses an uploaded Effi export with `GET /api/tiendas`, all in the browser. `repartirFilasPorTienda` assigns each store text of the Excel to the DB stores by Effi ID first ("58425 - NAME"), then equal name, then partial name; two different IDs never match even with the same name (Effi has two "Steak and Beer Costa Rica", 52048 and 58425), and it always runs over every store, excluded ones included. A row with "Proveedor Dropshipping" belongs only to that proveedor's inventory (the Mercado INVENTARIO rule), and article codes ignore leading zeros (catalog "02" = Excel 2). Unlike Mercado, voided rows (`Vigencia`) are not filtered out. Regression test: `tests/e2e/conteo-unidades.spec.js`.
 
+### File comparisons (Manifiestos, Alistamiento, Trazabilidad)
+
+Regression tests: `tests/e2e/comparaciones-archivos.spec.js` (real xlsx/pdf-lib, pdf.js stubbed with `window.__pdf`).
+- **Manifiestos**: Excel and PDF/OCR must recognize the same guía formats (`guiaRegex` and `extraerGuiasDeTexto`; change both). `handleFile` touches no state until it has a manifest with guías: a damaged, empty or wrong file keeps the previous manifest and its progress, and only the last chosen file counts (`cargaVigente`). `manifiesto-sesion.js` hooks in through `antesDeReemplazarManifiesto` and `alFallarCargaManifiesto` (resumes autosave).
+- **Alistamiento**: a page with no guía of its own continues the previous one; phones and cédulas are not guías (`extractCandidateGuideNumbers`).
+- **Trazabilidad**: text dates with slashes are day/month unless the column proves month/day (`normalizarFechasTexto`). Stores cross by name because Movimientos usually has no ID; same-name stores are split by ID only when every row brings one (`calcularSeparacion`), otherwise they stay together with a warning.
+
 ### Panel tabs "Hoy" and "Vencimientos"
 
 Read-only follow-up of data other modules already store; no tables or SQL of their own. Queries in `api/_seguimiento.js`, served as branches of the conteos handler; UI in `public/panel-hoy.js`, `public/panel-vencimientos.js` and `public/panel-seguimiento.css` (all `?v=<date>` in `index.html`, bump it when changing them), loaded after `cola-etiquetas.js`. Both JS files touch no DOM at load so `tests/seguimiento.test.js` can import them (`VencimientosCore`, `HoyCore`).
