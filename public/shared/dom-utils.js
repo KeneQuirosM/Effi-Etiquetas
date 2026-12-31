@@ -278,3 +278,14 @@ function conectarAcciones(raiz, acciones, volver) {
     });
   }
 }
+
+// Los formularios marcan sus errores con la clase "invalid" en .field: la refleja
+// en aria-invalid para que un lector de pantalla también los anuncie.
+function sincronizarInvalidos(form) {
+  const aplicar = campo => campo.querySelectorAll('input:not([type="checkbox"]):not([type="radio"]), select, textarea').forEach(c => {
+    if (campo.classList.contains('invalid')) c.setAttribute('aria-invalid', 'true');
+    else c.removeAttribute('aria-invalid');
+  });
+  new MutationObserver(cambios => new Set(cambios.map(m => m.target)).forEach(el => { if (el.matches('.field')) aplicar(el); }))
+    .observe(form, { attributes: true, subtree: true, attributeFilter: ['class'] });
+}

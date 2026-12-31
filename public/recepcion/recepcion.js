@@ -377,6 +377,7 @@ function nuevaRecepcion() {
   $('f-foto').addEventListener('change', onFotoSeleccionada);
   $('f-foto-galeria').addEventListener('change', onFotoSeleccionada);
   $('form-recepcion').addEventListener('submit', guardarRecepcion);
+  globalThis.sincronizarInvalidos?.($('form-recepcion'));
   $('form-recepcion').addEventListener('input', e => {
     const f = e.target.closest('.field.invalid');
     if (f) f.classList.remove('invalid');
