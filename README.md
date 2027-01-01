@@ -222,7 +222,7 @@ effi-etiquetas/
 │   └── remediacion/etapa1/          # scripts de referencia, reversión y 06_VERIFICACION.sql
 ├── google/
 │   ├── conteos-sheets.gs     # Apps Script receptor de conteos
-│   ├── inventario-prueba.gs  # Apps Script de prueba: lee el inventario de una tienda en Drive
+│   ├── inventario-tiendas.gs # Apps Script: junta en una hoja el inventario que las tiendas tienen en Drive
 │   └── README.md             # instalación de los dos scripts
 ├── .env.example              # variables requeridas documentadas
 ├── package.json
