@@ -222,7 +222,8 @@ effi-etiquetas/
 │   └── remediacion/etapa1/          # scripts de referencia, reversión y 06_VERIFICACION.sql
 ├── google/
 │   ├── conteos-sheets.gs     # Apps Script receptor de conteos
-│   └── README.md             # instalación de la copia a Google Sheets
+│   ├── inventario-prueba.gs  # Apps Script de prueba: lee el inventario de una tienda en Drive
+│   └── README.md             # instalación de los dos scripts
 ├── .env.example              # variables requeridas documentadas
 ├── package.json
 ├── supabase-schema.sql       # schema base (16 tablas + RLS + upsert_config)

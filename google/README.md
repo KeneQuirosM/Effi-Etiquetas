@@ -52,3 +52,32 @@ Después de editar el código en Apps Script: **Implementar → Gestionar implem
 - La hoja debe quedarse en la cuenta de quien publicó el script (el script escribe como esa persona).
 - Si se renombra una tienda, sus conteos nuevos van a una pestaña con el nombre nuevo; los anteriores quedan en la pestaña vieja.
 - No editar a mano la columna **Registro**: es la que se usa para no duplicar filas y para borrar.
+
+---
+
+# Prueba de lectura del inventario de una tienda
+
+`google/inventario-prueba.gs` lee la hoja de inventario que una tienda compartió por Drive y deja el resultado en una hoja nueva, **"Prueba de inventario"**, en la cuenta de quien lo ejecuta. Sirve para ver si los datos se pueden usar antes de conectarlos al sistema.
+
+- La hoja de la tienda **solo se lee**. Basta con poder verla; no hay que instalar nada en ella.
+- No guarda nada en el sistema de Efficommerce ni se ejecuta solo: corre únicamente al pulsar **Ejecutar**.
+
+## Pasos
+1. Abrir la hoja de la tienda en el navegador, en la pestaña del inventario, y copiar el enlace.
+2. Con esa misma cuenta de Google, entrar a `script.google.com` → **Nuevo proyecto**.
+3. Borrar lo que trae `Código.gs` y pegar completo `google/inventario-prueba.gs`.
+4. Llenar `ENLACE` y `TIENDA` al inicio del archivo. Opcional: `URL_SISTEMA`, la dirección del sistema, para comparar los ID con los productos registrados.
+5. Guardar, elegir la función **`probar`** y pulsar **Ejecutar**.
+6. Aceptar los permisos. Si aparece "Google no verificó esta app": **Configuración avanzada → Ir a (nombre del proyecto)**. Google pide permiso sobre todas las hojas de la cuenta porque no ofrece uno más limitado para abrir una hoja por su enlace; el script solo abre la del `ENLACE` y la de resultados.
+7. Abrir el enlace que aparece al final del **Registro de ejecución**.
+
+## Qué revisar en el resultado
+- **Resumen**: qué columna se usó para cada dato y el total de unidades. Comparar ese total con el de la hoja de la tienda.
+- **Inventario**: las filas que se pudieron leer.
+- **Revisar**: filas sin ID, sin cantidad o con una cantidad dudosa (por ejemplo `1.250` escrito como texto). "Se usó: No" significa que no entraron en el total.
+- **Solo en el sistema**: productos registrados que no están en la hoja (solo con `URL_SISTEMA`).
+
+## Si algo falla
+- **Eligió mal una columna**: poner su letra o su título en `COLUMNAS`, por ejemplo `cantidad: 'F'`.
+- **No encontró las columnas**: el registro muestra las primeras filas; llenar `PESTANA` o `FILA_ENCABEZADOS`.
+- **No se pudo abrir la hoja**: la cuenta no tiene acceso, o el archivo es un Excel. En ese caso, abrirlo, usar **Archivo → Guardar como hoja de cálculo de Google** y probar con el enlace de la copia.
