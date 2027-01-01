@@ -34,6 +34,7 @@ export const PERMISOS = {
   'tab-recepciones':  [true, false, 'Pestaña Recepciones'],
   'tab-cierres':      [true, false, 'Pestaña Cierres de bodega'],
   'tab-salidas':      [true, false, 'Pestaña Salidas por ID (mercado)'],
+  'tab-existencias':  [true, false, 'Pestaña Existencias de las tiendas'],
   // Secciones de Configuración (Cambiar contraseña siempre está)
   'cfg-logos':        [true, false, 'Configuración: Logos'],
   'cfg-qr':           [true, false, 'Configuración: QR de ubicación'],

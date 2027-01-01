@@ -3,13 +3,14 @@
  *
  * Lee la hoja de inventario que cada tienda compartió por Drive y junta todo
  * en una sola hoja de tu propia cuenta ("Inventario de tiendas"), para revisar
- * si los datos sirven antes de conectarlos al sistema.
+ * si los datos sirven, y opcionalmente lo manda al panel del sistema.
  *
  *  - Las hojas de las tiendas solo se leen: este script nunca escribe en ellas.
  *  - Si una tienda falla, sigue con las demás y conserva lo último que se leyó
  *    de ella, con su fecha.
- *  - No guarda nada en el sistema de Efficommerce. Si pones URL_SISTEMA, solo
- *    consulta su lista de productos para comparar los ID.
+ *  - Con URL_SISTEMA compara los ID con los productos del sistema. Si además se
+ *    ejecutó "configurar", manda las existencias a la pestaña "Existencias" del
+ *    panel. Sin eso, todo queda solo en tu hoja.
  *
  * Uso (detalle en google/README.md):
  *   1. script.google.com → Nuevo proyecto → pegar este archivo completo.
@@ -33,7 +34,8 @@ const TIENDAS = [
   // (con la letra de la columna o su título exacto)
 ];
 
-// Opcional: dirección del sistema (https://...) para comparar los ID
+// Opcional: dirección del sistema (https://...) para comparar los ID y, si ya
+// ejecutaste "configurar", mandar las existencias al panel
 const URL_SISTEMA = '';
 
 // Google corta cada ejecución a los 6 minutos: pasado este tiempo no se
@@ -201,7 +203,8 @@ function leerFilas_(valores, textos, enc, formatoFecha) {
       fila: i + 1, id, nombre, visto,
       cantidad: cantidad_(valores[i][m.cantidad]),
       lote: texto(i, 'lote'),
-      vencimiento: esFecha ? formatoFecha(cruda) : texto(i, 'vencimiento'),
+      vencimiento: esFecha ? formatoFecha(cruda, 'dd/MM/yyyy') : texto(i, 'vencimiento'),
+      venceISO: esFecha ? formatoFecha(cruda, 'yyyy-MM-dd') : '',
       ubicacion: texto(i, 'ubicacion')
     };
 
@@ -256,11 +259,13 @@ function comparar_(buenas, tiendas, nombreTienda) {
   };
 }
 
+function baseSistema_() { return (/^https:\/\/[^\/\s]+/.exec(URL_SISTEMA.trim()) || [])[0] || ''; }
+
 // Lista de tiendas del sistema, una sola consulta para todas: { tiendas } o { error }
 function consultarSistema_() {
   const url = URL_SISTEMA.trim();
   if (!url) return null;
-  const base = (/^https:\/\/[^\/\s]+/.exec(url) || [])[0];
+  const base = baseSistema_();
   if (!base) return { error: 'URL_SISTEMA debe empezar con https://' };
   try {
     const r = UrlFetchApp.fetch(base + '/api/tiendas', { muteHttpExceptions: true });
@@ -269,6 +274,45 @@ function consultarSistema_() {
     return Array.isArray(tiendas) ? { tiendas } : { error: 'El sistema no devolvió la lista de tiendas.' };
   } catch (err) {
     return { error: 'No se pudo consultar el sistema: ' + err.message };
+  }
+}
+
+/* ── ENVÍO AL PANEL ──────────────────────────────────── */
+
+// Ejecutar UNA vez a mano, cuando los números ya cuadren. Genera la clave
+// compartida con Vercel (si ya existía, muestra la misma) y activa el envío.
+function configurar() {
+  const props = PropertiesService.getScriptProperties();
+  let clave = props.getProperty('CLAVE');
+  if (!clave) {
+    clave = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+    props.setProperty('CLAVE', clave);
+  }
+  Logger.log('Clave para Vercel (INVENTARIO_SECRET): ' + clave);
+}
+
+// Manda una tienda al panel; si no se pudo leer, manda el error para que allá
+// se vea que los datos son viejos. Devuelve 'Sí', o por qué no se envió.
+function enviar_(t, res, base, clave) {
+  const datos = !res.ok ? { tienda: t.nombre, error: res.error } : {
+    tienda: t.nombre,
+    filas: res.r.buenas.map(f => ({
+      codigo: f.id, nombre: f.nombre, cantidad: f.cantidad, lote: f.lote, vencimiento: f.venceISO || f.vencimiento, ubicacion: f.ubicacion
+    })),
+    filas_fuera: res.r.fuera,
+    aviso: dudas_(res)
+  };
+  try {
+    const r = UrlFetchApp.fetch(base + '/api/tiendas?accion=inventario', {
+      method: 'post', contentType: 'application/json', headers: { 'X-Inventario-Clave': clave },
+      payload: JSON.stringify(datos), muteHttpExceptions: true
+    });
+    if (r.getResponseCode() === 200) return 'Sí';
+    let error = '';
+    try { error = JSON.parse(r.getContentText()).error; } catch (err) { /* no respondió la API */ }
+    return 'No: ' + (error || 'el sistema respondió con el error ' + r.getResponseCode());
+  } catch (err) {
+    return 'No: ' + err.message;
   }
 }
 
@@ -285,6 +329,7 @@ function actualizar() {
     const destino = abrirResultado_();
     const previo = leerPrevio_(destino, lista);
     const sistema = consultarSistema_();
+    const base = baseSistema_(), clave = PropertiesService.getScriptProperties().getProperty('CLAVE');
 
     // Primero las que llevan más tiempo sin intentarse
     const turno = lista.slice().sort((a, b) => {
@@ -294,12 +339,15 @@ function actualizar() {
     const resultados = new Map();
     turno.forEach(t => {
       if (Date.now() - inicio > LIMITE_MS) return;
-      resultados.set(t.clave, leerTienda_(t, destino.getId(), sistema));
+      const res = leerTienda_(t, destino.getId(), sistema);
+      res.envio = base && clave ? enviar_(t, res, base, clave) : '';
+      resultados.set(t.clave, res);
     });
 
     const estados = escribirTodo_(destino, lista, resultados, previo);
     estados.forEach(e => Logger.log(e));
     if (sistema && sistema.error) Logger.log('Comparación con el sistema: ' + sistema.error);
+    if (!base || !clave) Logger.log('No se envió nada al panel: ' + (clave ? 'falta URL_SISTEMA.' : 'falta ejecutar "configurar" (ver google/README.md).'));
     if (resultados.size < lista.length) {
       Logger.log('Faltaron ' + (lista.length - resultados.size) + ' tienda(s) por tiempo: vuelve a ejecutar "actualizar" para seguir con ellas.');
     }
@@ -358,7 +406,7 @@ function leerTienda_(t, idResultado, sistema) {
         'Mira en el registro cómo se ve la hoja y agrega pestana, filaTitulos o columnas a su línea.');
     }
     const zona = origen.getSpreadsheetTimeZone();
-    const r = leerFilas_(valores, textos, enc, d => Utilities.formatDate(d, zona, 'dd/MM/yyyy'));
+    const r = leerFilas_(valores, textos, enc, (d, formato) => Utilities.formatDate(d, zona, formato));
     // Una hoja vaciada por error no debe borrar lo último que se leyó
     if (!r.buenas.length) {
       throw new Error('Ninguna fila de la pestaña "' + hoja.getName() + '" tiene producto y cantidad válidos.');
@@ -414,7 +462,7 @@ const TABLAS = {
     nombre: 'Resumen', numericas: [5, 6, 7, 8, 9, 13, 14, 15],
     titulos: ['Tienda', 'Estado', 'Datos del', 'Último intento', 'Productos', 'Unidades', 'Filas usadas',
       'Filas que no se pudieron usar', 'Productos en más de una fila', 'Pestaña', 'Columna de cantidad', 'Columna de ID',
-      'ID en la hoja y el sistema', 'ID solo en la hoja', 'ID solo en el sistema', 'Detalle']
+      'ID en la hoja y el sistema', 'ID solo en la hoja', 'ID solo en el sistema', 'Detalle', 'Enviado al panel']
   },
   inventario: {
     nombre: 'Inventario', numericas: [2, 5],
@@ -426,7 +474,7 @@ const TABLAS = {
   },
   soloSistema: { nombre: 'Solo en el sistema', numericas: [], titulos: ['Tienda', 'ID', 'Producto'] }
 };
-const COL_ESTADO = 1, COL_DATOS = 2, COL_INTENTO = 3, COL_DETALLE = 15;
+const COL_ESTADO = 1, COL_DATOS = 2, COL_INTENTO = 3, COL_DETALLE = 15, COL_ENVIO = 16;
 
 function abrirResultado_() {
   const props = PropertiesService.getScriptProperties();
@@ -488,6 +536,7 @@ function escribirTodo_(ss, lista, resultados, previo) {
       fila[COL_ESTADO] = fila[COL_DATOS] ? 'Error, con datos anteriores' : 'Error';
       fila[COL_INTENTO] = ahora;
       fila[COL_DETALLE] = res.error;
+      fila[COL_ENVIO] = res.envio === 'Sí' ? 'Sí, el error' : res.envio;
     } else if (!fila[COL_ESTADO]) {
       fila[COL_ESTADO] = 'Pendiente';
     }
@@ -502,21 +551,26 @@ function escribirTodo_(ss, lista, resultados, previo) {
     const f = salida.resumen[i], res = resultados.get(t.clave);
     return t.nombre + ': ' + (!res ? 'sin leer en esta ejecución'
       : res.ok ? f[4] + ' productos, ' + f[5] + ' unidades' + (f[COL_DETALLE] ? '. ' + f[COL_DETALLE] : '')
-        : 'ERROR. ' + res.error);
+        : 'ERROR. ' + res.error) + (res && res.envio.startsWith('No') ? '. NO SE ENVIÓ AL PANEL. ' + res.envio.slice(4) : '');
   });
+}
+
+function tituloColumna_(res, i) { return letra_(i) + ' (' + (res.titulos[i].replace(/\s+/g, ' ').trim() || 'sin título') + ')'; }
+
+function dudas_(res) {
+  const { mapa, dudas } = res.enc;
+  return CAMPOS.filter(c => dudas[c.clave]).map(c => c.titulo + ': se usó la columna ' + tituloColumna_(res, mapa[c.clave]) +
+    ', pero también podría ser ' + dudas[c.clave].map(i => tituloColumna_(res, i)).join(', ') + '.').join(' ');
 }
 
 function filaResumen_(t, res, ahora) {
   const { enc, r, cruce } = res, hayCruce = cruce && !cruce.error;
-  const titulo = i => letra_(i) + ' (' + (res.titulos[i].replace(/\s+/g, ' ').trim() || 'sin título') + ')';
-  const columna = clave => enc.mapa[clave] === undefined ? 'No encontrada' : titulo(enc.mapa[clave]);
-  const detalle = CAMPOS.filter(c => enc.dudas[c.clave]).map(c =>
-    c.titulo + ': usé ' + columna(c.clave) + ', pero también podría ser ' + enc.dudas[c.clave].map(titulo).join(', ') + '.');
-  if (cruce && cruce.error) detalle.push(cruce.error);
+  const columna = clave => enc.mapa[clave] === undefined ? 'No encontrada' : tituloColumna_(res, enc.mapa[clave]);
+  const detalle = [dudas_(res), cruce && cruce.error].filter(Boolean);
   const revisar = r.fuera || detalle.length;
   return [t.nombre, revisar ? 'Leída, revisar' : 'Leída', ahora, ahora, r.productos, r.unidades, r.buenas.length, r.fuera, r.repetidos,
     res.pestana, columna('cantidad'), columna('id'),
-    hayCruce ? cruce.coinciden : '', hayCruce ? cruce.soloHoja : '', hayCruce ? cruce.soloSistema.length : '', detalle.join(' ')];
+    hayCruce ? cruce.coinciden : '', hayCruce ? cruce.soloHoja : '', hayCruce ? cruce.soloSistema.length : '', detalle.join(' '), res.envio];
 }
 
 // Escribe encima y después limpia lo que sobra: así un fallo a medias no deja

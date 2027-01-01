@@ -61,7 +61,7 @@ Después de editar el código en Apps Script: **Implementar → Gestionar implem
 
 - Las hojas de las tiendas **solo se leen**. Basta con poder verlas; no hay que instalar nada en ellas.
 - Una misma cuenta de Google debe poder ver todas las hojas (mejor una cuenta de la empresa).
-- No guarda nada en el sistema de Efficommerce.
+- Solo manda datos al sistema si se hace el paso "Mostrarlo en el panel" de más abajo.
 
 ## Pasos
 1. Con la cuenta que ve las hojas, entrar a `script.google.com` → **Nuevo proyecto**.
@@ -91,6 +91,18 @@ Las demás se leen igual. La que falló conserva lo último que se leyó: su est
 - **No encontró las columnas**: el registro muestra las primeras filas de la hoja; agregar `pestana: 'Nombre'` o `filaTitulos: 3`.
 - **La pestaña del enlace ya no existe**: copiar el enlace de nuevo con la pestaña correcta abierta.
 - **No se pudo abrir la hoja**: la cuenta no tiene acceso, o el archivo es un Excel. En ese caso, pedir a la tienda que lo guarde como hoja de cálculo de Google (una copia propia sirve para probar, pero no se actualiza).
+
+## Mostrarlo en el panel (cuando los números cuadren)
+Las existencias aparecen en Panel de coordinador → **Existencias**. Se hace una sola vez, con la versión del sistema que trae esa pestaña ya publicada:
+
+1. **Base de datos**: respaldo, ejecutar `supabase/remediacion/etapa1/06_VERIFICACION.sql`, después `supabase/inventario_tiendas.sql` completo y otra vez la verificación (todo debe decir OK).
+2. **Clave**: en Apps Script elegir la función **`configurar`** → **Ejecutar**. En el registro aparece `Clave para Vercel (INVENTARIO_SECRET): ...`.
+3. **Vercel**: Settings → Environment Variables → agregar `INVENTARIO_SECRET` con esa clave en Production, y después **Deployments → (último) → Redeploy**.
+4. **Script**: poner la dirección del sistema en `URL_SISTEMA` (por ejemplo `https://mi-sistema.vercel.app`), guardar y ejecutar **`actualizar`**. La columna **Enviado al panel** del Resumen debe decir "Sí".
+
+La clave es secreta: quien la tenga puede cambiar las existencias. El nombre de cada tienda en `TIENDAS` debe ser igual al del sistema (no importan mayúsculas ni tildes); si no, esa tienda no se envía y el Resumen lo dice.
+
+Para quitar una tienda del panel hay que sacarla de `TIENDAS` y borrar su fila en el SQL Editor: `DELETE FROM inventario_tiendas WHERE tienda_id = <id>;` (sus productos se borran con ella).
 
 ## Actualizar solo cada hora (cuando los números cuadren)
 En el proyecto de Apps Script: **Activadores** (icono de reloj) → **Añadir activador** → función `actualizar`, fuente **Según tiempo**, **Temporizador por horas**, **Cada hora** → **Guardar**. Para detenerlo, borrar el activador. Si son muchas tiendas y una ejecución no alcanza, la siguiente empieza por las que faltaron.

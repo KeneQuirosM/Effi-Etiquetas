@@ -463,6 +463,7 @@ function switchTab(id) {
   if (id === 'tab-salidas') window.abrirSalidas?.();   // panel-salidas.js
   if (id === 'tab-hoy') window.abrirHoy?.();           // panel-hoy.js
   if (id === 'tab-vencimientos') window.abrirVencimientos?.();   // panel-vencimientos.js
+  if (id === 'tab-existencias') window.abrirExistencias?.();     // panel-existencias.js
   if (id === 'tab-config') {
     if (puede('cfg-conteos')) cargarOpcionesConteos();
     if (puede('cfg-disp')) cargarDispositivos();
@@ -762,6 +763,7 @@ function lockCoord(motivo) {
   window.limpiarSalidas?.();
   window.limpiarHoy?.();
   window.limpiarVencimientos?.();
+  window.limpiarExistencias?.();
   dispositivosLista = [];
   permisosRoles = inactividadRoles = null;
   limpiarDatosTraslado();
@@ -3452,6 +3454,7 @@ async function cargarPerfil() {
       if (!puede('tab-cierres')) limpiarDatosCierres();
       if (!puede('tab-salidas')) window.limpiarSalidas?.();
       if (!puede('tab-conteos')) window.limpiarVencimientos?.();
+      if (!puede('tab-existencias')) window.limpiarExistencias?.();
       window.limpiarHoy?.();   // sus bloques dependen de varios permisos: se vuelve a pedir
       if (puede('tab-hoy') && document.getElementById('tab-hoy').classList.contains('active')) window.abrirHoy?.();
       if (!puede('tab-recepciones')) {
@@ -3505,7 +3508,8 @@ function permisosUI() {
       ['tab-hoy', 'Hoy'], ['tab-add-item', 'Agregar producto'], ['tab-add-tienda', 'Nueva tienda'],
       ['tab-manage', 'Gestionar inventario'], ['tab-devol', 'Devoluciones'],
       ['tab-conteos', 'Conteos y vencimientos'], ['tab-impresion', 'Impresión'], ['tab-recepciones', 'Recepciones'],
-      ['tab-cierres', 'Cierres de bodega'], ['tab-salidas', 'Salidas por ID (mercado)']
+      ['tab-cierres', 'Cierres de bodega'], ['tab-salidas', 'Salidas por ID (mercado)'],
+      ['tab-existencias', 'Existencias de las tiendas']
     ] },
     { titulo: 'Secciones de Configuración', items: [
       ['cfg-logos', 'Logos'], ['cfg-qr', 'QR de ubicación'], ['cfg-grupo', 'Imprimir por grupo (Alistamiento)'],

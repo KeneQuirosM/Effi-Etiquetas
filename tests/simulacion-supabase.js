@@ -29,10 +29,10 @@ export function crearRespuesta() {
  *   usuarios: { token: user }            → auth.getUser(token)
  *   tablas:   { tabla: filas | { error } } → from(tabla).select()... (filtra por eq y aplica range)
  *   rpc:      { nombre: args => resultado }
- * Devuelve el registro de llamadas: { rpc: [], insert: [], update: [], from: [] }.
+ * Devuelve el registro de llamadas: { rpc: [], insert: [], update: [], upsert: [], from: [] }.
  */
 export function instalarSimulacion(cliente, { usuarios = {}, tablas = {}, rpc = {} } = {}) {
-  const llamadas = { rpc: [], insert: [], update: [], from: [] };
+  const llamadas = { rpc: [], insert: [], update: [], upsert: [], from: [] };
 
   cliente.auth.getUser = async token =>
     usuarios[token]
@@ -72,7 +72,7 @@ export function instalarSimulacion(cliente, { usuarios = {}, tablas = {}, rpc = 
       insert: fila => { estado.op = 'insert'; estado.fila = fila; llamadas.insert.push({ tabla, fila }); return q; },
       update: fila => { estado.op = 'update'; estado.fila = fila; llamadas.update.push({ tabla, fila }); return q; },
       delete: () => { estado.op = 'delete'; return q; },
-      upsert: () => { estado.op = 'upsert'; return q; },
+      upsert: fila => { estado.op = 'upsert'; llamadas.upsert.push({ tabla, fila }); return q; },
       then: (ok, err) => Promise.resolve(resolver()).then(ok, err)
     };
     return q;

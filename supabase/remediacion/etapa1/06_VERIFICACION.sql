@@ -99,6 +99,26 @@ SELECT 'regresion_etiquetas_cola_cerrada',
             ELSE 'RLS sin políticas; anon/authenticated sin privilegios' END
 
 UNION ALL
+-- Regresión: Existencias (supabase/inventario_tiendas.sql): las dos tablas con
+-- RLS, sin políticas ni privilegios públicos, y la función solo para
+-- service_role. Mientras no se haya ejecutado ese archivo cuenta como OK.
+SELECT 'regresion_inventario_tiendas_cerrado',
+       CASE WHEN to_regclass('public.inventario_productos') IS NULL THEN 'OK'
+            WHEN (SELECT bool_and(c.relrowsecurity
+                                  AND NOT has_table_privilege('anon', c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE')
+                                  AND NOT has_table_privilege('authenticated', c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE'))
+                         AND count(*) = 2
+                  FROM pg_class c WHERE c.oid IN (to_regclass('public.inventario_tiendas'), to_regclass('public.inventario_productos')))
+             AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename IN ('inventario_tiendas', 'inventario_productos'))
+             AND NOT has_function_privilege('anon', to_regprocedure('public.inventario_reemplazar(int,jsonb,int,text)'), 'EXECUTE')
+             AND NOT has_function_privilege('authenticated', to_regprocedure('public.inventario_reemplazar(int,jsonb,int,text)'), 'EXECUTE')
+             AND has_function_privilege('service_role', to_regprocedure('public.inventario_reemplazar(int,jsonb,int,text)'), 'EXECUTE')
+            THEN 'OK' ELSE 'FALLA' END,
+       CASE WHEN to_regclass('public.inventario_productos') IS NULL
+            THEN 'todavía no creado (ejecuta supabase/inventario_tiendas.sql)'
+            ELSE 'RLS sin políticas; solo service_role' END
+
+UNION ALL
 -- S2: 0 políticas en las 12 tablas de StockForge (NH-11)
 SELECT 'S2_stockforge_sin_politicas',
        CASE WHEN count(p.policyname) = 0 THEN 'OK' ELSE 'FALLA' END,

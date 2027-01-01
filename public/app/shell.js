@@ -22,7 +22,7 @@ const RUTAS = {
 
 // Subrutas del panel: #/panel/<slug> <-> pestaña de index.js
 const PANEL_TABS = {
-  hoy: 'tab-hoy', vencimientos: 'tab-vencimientos',
+  hoy: 'tab-hoy', vencimientos: 'tab-vencimientos', existencias: 'tab-existencias',
   productos: 'tab-add-item', tiendas: 'tab-add-tienda', inventario: 'tab-manage', configuracion: 'tab-config',
   usuarios: 'tab-users', bitacora: 'tab-bitacora', devoluciones: 'tab-devol', conteos: 'tab-conteos',
   impresion: 'tab-impresion', recepciones: 'tab-recepciones', cierres: 'tab-cierres', salidas: 'tab-salidas',

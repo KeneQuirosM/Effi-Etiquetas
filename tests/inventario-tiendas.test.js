@@ -69,9 +69,9 @@ const hoja = (filas, op) => new Hoja('Inventario', filas, { soloLectura: true, .
 const simple = (...filas) => hoja([['ID', 'Producto', 'Stock'], ...filas.map(([id, n, c]) => [id, n, num(c)])]);
 
 // hojas: { a: [Hoja], b: [Hoja] }; tiendas: lo que iría en TIENDAS
-function preparar(hojas, tiendas, { url = '', sistema = [] } = {}) {
+function preparar(hojas, tiendas, { url = '', sistema = [], recibir = () => [200, { ok: true }] } = {}) {
   const libros = new Map(Object.entries(hojas).map(([k, h]) => [idDe(k), new Libro(idDe(k), h)]));
-  const props = new Map(), registro = [], pedidos = [], abiertas = [];
+  const props = new Map(), registro = [], pedidos = [], abiertas = [], enviados = [];
   const reloj = { ahora: Date.parse('2027-01-04T15:00:00Z'), porHoja: 0 };
   class Fecha extends Date {
     constructor(...a) { super(...(a.length ? a : [reloj.ahora])); }
@@ -90,12 +90,19 @@ function preparar(hojas, tiendas, { url = '', sistema = [] } = {}) {
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props.get(k) ?? null, setProperty: (k, v) => props.set(k, v) }) },
     LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
     Utilities: {
-      formatDate: (d, _, f) => f.startsWith('yyyy') ? d.toISOString().slice(0, 16).replace('T', ' ')
-        : d.toISOString().slice(0, 10).split('-').reverse().join('/')
+      formatDate: (d, _, f) => f === 'dd/MM/yyyy' ? d.toISOString().slice(0, 10).split('-').reverse().join('/')
+        : d.toISOString().slice(0, f.length).replace('T', ' '),
+      getUuid: () => '0123abcd-0123-0123-0123-0123456789ab'
     },
     Logger: { log: t => registro.push(t) },
     UrlFetchApp: {
-      fetch: u => { pedidos.push(u); return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ tiendas: sistema }) }; }
+      fetch: (u, op) => {
+        if (op?.method === 'post') {
+          enviados.push({ url: u, clave: op.headers['X-Inventario-Clave'], ...JSON.parse(op.payload) });
+          const [codigo, cuerpo] = recibir(JSON.parse(op.payload));
+          return { getResponseCode: () => codigo, getContentText: () => JSON.stringify(cuerpo) };
+        }
+        pedidos.push(u); return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ tiendas: sistema }) }; }
     }
   });
   const codigo = CODIGO.replace("const URL_SISTEMA = '';", `const URL_SISTEMA = ${JSON.stringify(url)};`);
@@ -105,10 +112,11 @@ function preparar(hojas, tiendas, { url = '', sistema = [] } = {}) {
   lista(tiendas);
   const tabla = n => libros.get('resultado').getSheetByName(n).celdas;
   return {
-    actualizar: () => { abiertas.length = 0; registro.length = 0; vm.runInContext('actualizar()', ctx); },
+    actualizar: () => { abiertas.length = 0; registro.length = 0; enviados.length = 0; vm.runInContext('actualizar()', ctx); },
+    configurar: () => vm.runInContext('configurar()', ctx),
     filas: n => tabla(n).slice(1).map(f => [...f]),
     dato: (tienda, titulo) => tabla('Resumen').find(f => f[0] === tienda)?.[tabla('Resumen')[0].indexOf(titulo)],
-    lista, libros, registro, pedidos, abiertas, reloj
+    lista, libros, registro, pedidos, abiertas, enviados, reloj
   };
 }
 
@@ -218,6 +226,40 @@ test('compara los ID con el sistema en una sola consulta, sin contar los ceros a
   assert.deepEqual(p.filas('Solo en el sistema'), [['Tienda Uno', '8', 'Gel']]);
   assert.match(p.dato('Tienda U', 'Detalle'), /Parecidas: TIENDA UNO/);
   assert.equal(p.dato('Tienda U', 'Unidades'), 3);
+});
+
+test('manda las existencias al panel solo después de configurar, y también los errores', () => {
+  const vence = { v: new Date('2027-05-10T12:00:00Z'), t: '5/10/27' };
+  const p = preparar({
+    a: [hoja([['ID', 'Producto', 'Stock', 'Cantidad', 'Vence'], ['007', 'Crema', num(4), num(9), vence], ['8', 'Gel', num(1), num(1), 'mayo'], ['9', 'X', '?', num(1), '']])],
+    b: [simple(['1', 'B', 3])]
+  }, [{ tienda: 'Uno', enlace: enlace('a') }, { tienda: 'Otra', enlace: enlace('b') }, { tienda: 'Rota', enlace: enlace('z') }], {
+    url: 'https://ejemplo.test/', sistema: [],
+    recibir: d => d.tienda === 'Otra' ? [404, { error: 'No hay una tienda llamada "Otra" en el sistema' }] : [200, { ok: true }]
+  });
+  p.actualizar();
+  assert.equal(p.enviados.length, 0);
+  assert.match(p.registro.join('\n'), /falta ejecutar "configurar"/);
+
+  p.configurar();
+  const clave = /INVENTARIO_SECRET\): (\w{64})$/.exec(p.registro.at(-1))[1];
+  p.configurar();
+  assert.ok(p.registro.at(-1).endsWith(clave));
+  p.actualizar();
+  const uno = p.enviados.find(e => e.tienda === 'Uno');
+  assert.equal(uno.url, 'https://ejemplo.test/api/tiendas?accion=inventario');
+  assert.equal(uno.clave, clave);
+  assert.deepEqual(uno.filas, [
+    { codigo: '007', nombre: 'Crema', cantidad: 4, lote: '', vencimiento: '2027-05-10', ubicacion: '' },
+    { codigo: '8', nombre: 'Gel', cantidad: 1, lote: '', vencimiento: 'mayo', ubicacion: '' }
+  ]);
+  assert.equal(uno.filas_fuera, 1);
+  assert.match(uno.aviso, /se usó la columna C \(Stock\).*D \(Cantidad\)/);
+  assert.match(p.enviados.find(e => e.tienda === 'Rota').error, /no tiene acceso/);
+  assert.equal(p.dato('Uno', 'Enviado al panel'), 'Sí');
+  assert.equal(p.dato('Rota', 'Enviado al panel'), 'Sí, el error');
+  assert.match(p.dato('Otra', 'Enviado al panel'), /^No: No hay una tienda/);
+  assert.match(p.registro.join('\n'), /Otra: .*NO SE ENVIÓ AL PANEL. No hay una tienda/);
 });
 
 test('explica los errores de la lista', () => {

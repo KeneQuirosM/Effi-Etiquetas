@@ -109,12 +109,13 @@ La aplicación es una SPA: `index.html` tiene el menú lateral persistente y cad
 - **Cierre de bodega, firma única**: si hay cierres guardados sin firma, la pantalla lo avisa arriba ("Cierres sin firmar"). Cada persona elige su nombre, marca solo los días en que hizo la revisión (ninguno viene marcado), corrige los puntos si algo no cumplió y firma una sola vez; esa firma queda en los días marcados, con la nota de la fecha en que se firmó. Solo se pueden firmar los propios y de los últimos 60 días
 - **Hoy** (Panel de Coordinador > pestaña "Hoy", permiso "Hoy", es la pestaña inicial): lo que necesita atención en este momento, sin abrir pestaña por pestaña: recepciones vencidas, por vencer o sin ajuste, avance de los cortes de hoy, etiquetas por imprimir, conteos sin copiar a Google Sheets, cierres de bodega que faltan (el último día laboral y, después de la hora de salida, el de hoy) y vencimientos en 30 días. Cada perfil ve solo los bloques de las pestañas que tiene permitidas. Se refresca sola cada 2 minutos
 - **Vencimientos** (Panel de Coordinador > pestaña "Vencimientos", con el permiso de Conteos): productos contados que ya vencieron (últimos 90 días) o vencen en 30, 60 o 90 días, por tienda y lote, con filtro por plazo, tienda y texto. Muestra lo contado, no lo que queda: las salidas no se descuentan
+- **Existencias** (Panel de Coordinador > pestaña "Existencias", permiso "Existencias de las tiendas"): el inventario que cada tienda lleva en su Drive, leído por `google/inventario-tiendas.gs`. Busca un producto en todas las tiendas a la vez; filtra sin existencias, por acabarse (5 o menos) y tiendas por revisar (con error o sin leer en más de un día). Cada tienda dice de cuándo son sus datos. Es lo que dice la hoja: el sistema no descuenta salidas ni suma conteos. Instalación en `google/README.md`
 
 ---
 
 ## Base de datos
 
-La BD tiene 31 tablas en Supabase PostgreSQL. **Todas tienen RLS activado y ninguna política**: con la anon key o el JWT de un usuario no se puede leer ni escribir ninguna tabla ni ejecutar ninguna función directamente. Toda lectura y escritura pasa por la API (`api/*.js`), que usa la service role y aplica perfiles y permisos. Las tablas principales tampoco conceden INSERT/UPDATE/DELETE/TRUNCATE a `anon` ni `authenticated`, y las funciones solo las ejecuta `service_role` (con `search_path` fijo). El estado aplicado en producción y la regla para cambios están en [`supabase/ESTADO_PRODUCCION.md`](supabase/ESTADO_PRODUCCION.md).
+La BD tiene 33 tablas en Supabase PostgreSQL. **Todas tienen RLS activado y ninguna política**: con la anon key o el JWT de un usuario no se puede leer ni escribir ninguna tabla ni ejecutar ninguna función directamente. Toda lectura y escritura pasa por la API (`api/*.js`), que usa la service role y aplica perfiles y permisos. Las tablas principales tampoco conceden INSERT/UPDATE/DELETE/TRUNCATE a `anon` ni `authenticated`, y las funciones solo las ejecuta `service_role` (con `search_path` fijo). El estado aplicado en producción y la regla para cambios están en [`supabase/ESTADO_PRODUCCION.md`](supabase/ESTADO_PRODUCCION.md).
 
 **Core (etiquetas e inventario)** — `supabase-schema.sql`:
 - `tiendas` — catálogo de tiendas
@@ -148,6 +149,10 @@ El guardado del almacén reemplaza el estado completo en una sola transacción c
 **Dispositivos vinculados** — `supabase/dispositivos.sql`:
 - `dispositivos` — equipos autorizados a enviar Conteos y Devoluciones (nombre y hash de su credencial). Sin acceso público: solo la API la lee
 
+**Existencias de las tiendas** — `supabase/inventario_tiendas.sql`:
+- `inventario_tiendas` — una fila por tienda: cuándo se leyó su hoja de Drive, el último intento y su error
+- `inventario_productos` — lo que decía la hoja en la última lectura buena. La función `inventario_reemplazar` cambia la lectura de una tienda en una sola transacción
+
 **Mercado y Alistamiento** — `supabase/mercado.sql` (sin acceso público: solo la API, porque guarda nombres de clientes):
 - `mercado_cortes` — encabezado de cada corte (fecha, horario, archivo, responsables, personas, totales, BASE, validación)
 - `mercado_lineas` — el mercado: una fila por artículo y ubicación con su cantidad
@@ -173,6 +178,7 @@ effi-etiquetas/
 │   ├── _auth.js              # requireUser(): valida el token del coordinador
 │   ├── _rateLimit.js         # rate limit en memoria por IP y acción, para endpoints públicos
 │   ├── _seguimiento.js       # lecturas de las pestañas "Hoy" y "Vencimientos"
+│   ├── _inventario.js        # existencias de las tiendas (ramas de tiendas.js)
 │   ├── _sheets.js            # envío opcional de conteos a Google Sheets
 │   ├── auth.js               # login con Supabase Auth
 │   ├── refresh.js            # renovar token JWT (auto-refresh en frontend)
@@ -189,6 +195,7 @@ effi-etiquetas/
 │   ├── index.html/js/css     # generador de etiquetas + panel de coordinador ("/")
 │   ├── panel-salidas.js/css  # pestaña "Salidas" del panel (salidas por ID y tienda; ?v= en index.html)
 │   ├── panel-hoy.js, panel-vencimientos.js, panel-seguimiento.css  # pestañas "Hoy" y "Vencimientos" (?v= en index.html)
+│   ├── panel-existencias.js  # pestaña "Existencias" (usa panel-seguimiento.css; ?v= en index.html)
 │   ├── decoracion.js         # decoración de temporada
 │   ├── navidad.css           # tema Navidad (solo pantalla)
 │   ├── halloween.css         # tema Halloween (solo pantalla)
@@ -218,11 +225,12 @@ effi-etiquetas/
 │   ├── devoluciones_registro.sql    # tabla + función devoluciones_por_dia
 │   ├── conteos.sql                  # tablas, bucket y trasladar_parcial_conteo
 │   ├── dispositivos.sql             # dispositivos vinculados por QR
+│   ├── inventario_tiendas.sql       # existencias leídas del Drive de las tiendas
 │   ├── ESTADO_PRODUCCION.md         # estado de seguridad aplicado y regla para cambios
 │   └── remediacion/etapa1/          # scripts de referencia, reversión y 06_VERIFICACION.sql
 ├── google/
 │   ├── conteos-sheets.gs     # Apps Script receptor de conteos
-│   ├── inventario-tiendas.gs # Apps Script: junta en una hoja el inventario que las tiendas tienen en Drive
+│   ├── inventario-tiendas.gs # Apps Script: lee el inventario que las tiendas tienen en Drive y lo manda al panel
 │   └── README.md             # instalación de los dos scripts
 ├── .env.example              # variables requeridas documentadas
 ├── package.json
@@ -257,6 +265,7 @@ El coordinador usa el mismo usuario en el generador de etiquetas y en STOCKFORGE
    4. `supabase/conteos.sql`
    5. `supabase/dispositivos.sql`
    6. `supabase/mercado.sql`
+   7. `supabase/recepciones.sql`, `supabase/cierres_bodega.sql`, `supabase/etiquetas_cola.sql`, `supabase/bitacora.sql` y `supabase/inventario_tiendas.sql`
 3. Ir a **Authentication → Users → Invite User** → crear el coordinador (luego se pueden agregar más desde la pestaña Usuarios)
 4. Copiar desde **Project Settings → API**:
    - Project URL → `SUPABASE_URL`
@@ -276,6 +285,9 @@ ALLOWED_ORIGIN=https://tu-proyecto.vercel.app,https://tu-dominio-custom.com
 # Opcionales (copia de conteos a Google Sheets, ver google/README.md)
 SHEETS_WEBHOOK_URL=
 SHEETS_WEBHOOK_SECRET=
+
+# Opcional (existencias de las tiendas desde Drive, ver google/README.md)
+INVENTARIO_SECRET=
 ```
 
 > `ALLOWED_ORIGIN` acepta una lista separada por comas (útil para permitir a la vez el dominio de producción y los dominios de preview de Vercel). No hay wildcard: si el origen de la petición no está en la lista, el navegador bloquea la respuesta cross-origin. En desarrollo local (`vercel dev`, mismo origen para frontend y API) no hace falta configurarla.

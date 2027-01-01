@@ -57,7 +57,7 @@ export function salidasSinteticas(desde, hasta) {
 
 export const CONFIG = { mostrar_ubicacion: 'true', decoracion_tema: 'ninguna' };
 
-const PERMISOS_TODOS = ['tab-hoy','tab-add-item','tab-add-tienda','tab-manage','tab-devol','tab-conteos','tab-impresion','tab-recepciones','tab-cierres','tab-salidas',
+const PERMISOS_TODOS = ['tab-hoy','tab-add-item','tab-add-tienda','tab-manage','tab-devol','tab-conteos','tab-impresion','tab-recepciones','tab-cierres','tab-salidas','tab-existencias',
   'cfg-logos','cfg-qr','cfg-grupo','cfg-nav','cfg-decoracion','cfg-conteos','cfg-disp','cfg-feriados','cfg-json',
   'nav-masiva','nav-almacen','nav-devoluciones','nav-manifiestos','nav-rotulo','nav-alistamiento','nav-conteos','nav-recepcion',
   'nav-cierre','nav-trazabilidad','nav-reporte','nav-mercado','mercado-gestion','almacen-editar'];
@@ -100,6 +100,7 @@ export async function prepararPagina(page, { config = CONFIG, tiendas = TIENDAS,
     if (rutas[clave]) { const r = await rutas[clave]({ u, cuerpo, metodo }); return json(r.status ?? 200, r.body ?? r); }
     switch (clave) {
       case 'GET /api/tiendas': return json(200, tiendas);
+      case 'GET /api/tiendas?accion=inventario': return json(200, { ahora: '2026-12-02T16:00:00.000Z', tiendas: [], productos: [] });
       case 'GET /api/config': return json(200, config);
       case 'GET /api/config?accion=logos':
         return json(200, Object.fromEntries(Object.entries(config).filter(([k]) => ['sf_logo', 'effi_rotulo_logo_v1', 'effi_rotulo_logo2_v1'].includes(k))));

@@ -1,8 +1,8 @@
-/* Pestañas "Hoy" y "Vencimientos" del panel de coordinador (panel-hoy.js y
- * panel-vencimientos.js). Enlazado con ?v=<fecha> en index.html: súbela al
+/* Pestañas "Hoy", "Vencimientos" y "Existencias" del panel de coordinador
+ * (panel-hoy.js, panel-vencimientos.js y panel-existencias.js). Enlazado con ?v=<fecha> en index.html: súbela al
  * cambiar este archivo o esos JS.
  */
-#tab-hoy, #tab-vencimientos {
+#tab-hoy, #tab-vencimientos, #tab-existencias {
   --sg-linea: var(--neutral-200);
   --sg-tinta: var(--neutral-800);
   --sg-tinta2: var(--neutral-600);
@@ -14,7 +14,7 @@
 .sg-error { color: var(--sg-rojo); }
 
 /* ── Hoy: una lista por urgencia y, debajo, lo que está al día ── */
-#tab-hoy, #tab-vencimientos { max-width: 1120px; }
+#tab-hoy, #tab-vencimientos, #tab-existencias { max-width: 1120px; }
 .hoy-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; margin-bottom: 12px; }
 .hoy-cab p { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; font-size: 13px; color: var(--sg-tinta2); }
 .hoy-cab strong { font-size: 16px; font-weight: 600; color: var(--sg-tinta); }
@@ -83,12 +83,12 @@
 .sg-metrica strong { font-size: 22px; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .sg-metrica span { font-size: 13px; }
 .sg-metrica small { font-size: 12px; color: var(--sg-tinta2); }
-.sg-metrica.sg-t-vencido:not(.cero) strong { color: var(--sg-rojo); }
-.sg-metrica.sg-t-30:not(.cero) strong { color: var(--sg-ambar); }
+.sg-metrica:is(.sg-t-vencido, .sg-t-agotado):not(.cero) strong { color: var(--sg-rojo); }
+.sg-metrica:is(.sg-t-30, .sg-t-bajo, .sg-t-revisar):not(.cero) strong { color: var(--sg-ambar); }
 .vc-filtros { grid-template-columns: 1fr 1.4fr; }
 .sg-pill { display: inline-block; padding: 1px 8px; border-radius: var(--radius-pill); font-size: 12px; white-space: nowrap; background: var(--neutral-100); color: var(--sg-tinta2); }
-.sg-pill.sg-t-vencido { background: var(--sg-rojo-f); color: var(--sg-rojo); }
-.sg-pill.sg-t-30 { background: var(--sg-ambar-f); color: var(--sg-ambar); }
+.sg-pill:is(.sg-t-vencido, .sg-t-agotado) { background: var(--sg-rojo-f); color: var(--sg-rojo); }
+.sg-pill:is(.sg-t-30, .sg-t-bajo) { background: var(--sg-ambar-f); color: var(--sg-ambar); }
 .vc-grupo { margin-bottom: 12px; background: #fff; border: 1px solid var(--sg-linea); border-radius: var(--radius-lg); overflow: hidden; }
 .vc-grupo h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0; padding: 12px 16px; font-size: 14px; font-weight: 700; color: var(--sg-tinta); }
 .vc-grupo h3 small { flex: none; font-size: 13px; font-weight: 500; color: var(--sg-tinta2); }
@@ -104,6 +104,13 @@
 .vc-tabla small { font-size: 12px; color: var(--sg-tinta2); }
 .vc-prod b { display: block; font-weight: 600; }
 .vc-tabla .vc-num { text-align: right; }
+/* ── Existencias: mismos grupos y métricas que Vencimientos ── */
+.ex-estado { margin: -6px 0 0; padding: 0 16px 12px; font-size: 13px; line-height: 20px; color: var(--sg-tinta2); overflow-wrap: anywhere; }
+.vc-tabla.ex-tabla th:nth-child(1) { width: 40%; }
+.vc-tabla.ex-tabla th:nth-child(2) { width: 14%; }
+.vc-tabla.ex-tabla th:nth-child(4) { width: 18%; }
+.vc-tabla.ex-tabla :is(th, td):nth-child(3) { padding-left: 24px; }
+.ex-lotes span { display: block; }
 .vc-nota { margin: 8px 0 0; font-size: 12px; color: var(--sg-tinta2); }
 
 @media (max-width: 760px) {
@@ -129,5 +136,7 @@
   .vc-tabla tr { display: flex; flex-direction: column; align-items: flex-start; }
   .vc-prod { order: -2; }
   .vc-plazo { order: -1; }
+  .vc-tabla.ex-tabla td:nth-child(3) { padding-left: 0; }
+  .ex-tabla td:empty { display: none; }
   .vc-tabla td[data-et]::before { content: attr(data-et) ": "; color: var(--sg-tinta2); }
 }
