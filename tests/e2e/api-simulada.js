@@ -100,7 +100,10 @@ export async function prepararPagina(page, { config = CONFIG, tiendas = TIENDAS,
     if (rutas[clave]) { const r = await rutas[clave]({ u, cuerpo, metodo }); return json(r.status ?? 200, r.body ?? r); }
     switch (clave) {
       case 'GET /api/tiendas': return json(200, tiendas);
-      case 'GET /api/tiendas?accion=inventario': return json(200, { ahora: '2026-12-02T16:00:00.000Z', tiendas: [], productos: [] });
+      case 'GET /api/tiendas?accion=inventario': return json(200, { ahora: '2026-12-02T16:00:00.000Z', puede_comparar: false, tiendas: [], productos: [], salidas: [],
+        comparacion: { fechas: [], fecha: null, comparaciones: [], descuadres: [] }, inventarios: [], catalogo: [] });
+      case 'POST /api/mercado?accion=guias_repetidas': return json(200, { repetidas: [] });
+      case 'POST /api/mercado?accion=existencias': return json(200, { activo: false });
       case 'GET /api/config': return json(200, config);
       case 'GET /api/config?accion=logos':
         return json(200, Object.fromEntries(Object.entries(config).filter(([k]) => ['sf_logo', 'effi_rotulo_logo_v1', 'effi_rotulo_logo2_v1'].includes(k))));

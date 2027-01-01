@@ -2,7 +2,7 @@ import { supabaseAdmin, selectAll } from './_supabase.js';
 import { setCors } from './_cors.js';
 import { requirePermiso } from './_permisos.js';
 import { registrar, nombreTienda } from './_bitacora.js';
-import { leerInventario, recibirInventario } from './_inventario.js';
+import { leerInventario, recibirInventario, compararInventario, enlazarInventario } from './_inventario.js';
 
 // Crear: Nueva Tienda o importación JSON. Renombrar: Nueva Tienda. Eliminar: Gestionar Inventario.
 const PERMISO_METODO = {
@@ -18,7 +18,11 @@ export default async function handler(req, res) {
 
   try {
 
-    // ── Existencias leídas del Drive de cada tienda (api/_inventario.js) ──
+    // ── Existencias: inventario de la plataforma y su comparación con Drive (api/_inventario.js) ──
+    if (req.query?.accion === 'comparar' || req.query?.accion === 'enlazar') {
+      if (req.method !== 'POST') return res.status(405).json({ error: 'Método no permitido' });
+      return await (req.query.accion === 'comparar' ? compararInventario : enlazarInventario)(req, res);
+    }
     if (req.query?.accion === 'inventario') {
       if (req.method === 'GET') return await leerInventario(req, res);
       if (req.method === 'POST') return await recibirInventario(req, res);

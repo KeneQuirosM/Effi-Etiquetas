@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="/shared/tokens.css">
 <link rel="stylesheet" href="/shared/componentes.css">
 <link rel="stylesheet" href="/shared/ds.css">
-  <link rel="stylesheet" href="mercado.css?v=20261225">
+  <link rel="stylesheet" href="mercado.css?v=20270102">
 </head>
 <body>
 
@@ -43,6 +43,9 @@
 </header>
 
 <main class="mk-main">
+
+  <!-- Artículos del corte abierto que no alcanzan en el inventario de la plataforma -->
+  <div id="aviso-stock" role="status" hidden></div>
 
   <!-- ══ CORTE ══ -->
   <section class="mk-panel" id="panel-corte" role="tabpanel">
@@ -269,6 +272,6 @@
 <script src="/shared/a11y.js"></script>
 <!-- ?v=: cambiarlo al modificar estos archivos para que el navegador no use la copia vieja -->
 <script src="mercado-core.js?v=20261108"></script>
-<script src="mercado.js?v=20261225"></script>
+<script src="mercado.js?v=20270102"></script>
 </body>
 </html>

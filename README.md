@@ -109,13 +109,13 @@ La aplicación es una SPA: `index.html` tiene el menú lateral persistente y cad
 - **Cierre de bodega, firma única**: si hay cierres guardados sin firma, la pantalla lo avisa arriba ("Cierres sin firmar"). Cada persona elige su nombre, marca solo los días en que hizo la revisión (ninguno viene marcado), corrige los puntos si algo no cumplió y firma una sola vez; esa firma queda en los días marcados, con la nota de la fecha en que se firmó. Solo se pueden firmar los propios y de los últimos 60 días
 - **Hoy** (Panel de Coordinador > pestaña "Hoy", permiso "Hoy", es la pestaña inicial): lo que necesita atención en este momento, sin abrir pestaña por pestaña: recepciones vencidas, por vencer o sin ajuste, avance de los cortes de hoy, etiquetas por imprimir, conteos sin copiar a Google Sheets, cierres de bodega que faltan (el último día laboral y, después de la hora de salida, el de hoy) y vencimientos en 30 días. Cada perfil ve solo los bloques de las pestañas que tiene permitidas. Se refresca sola cada 2 minutos
 - **Vencimientos** (Panel de Coordinador > pestaña "Vencimientos", con el permiso de Conteos): productos contados que ya vencieron (últimos 90 días) o vencen en 30, 60 o 90 días, por tienda y lote, con filtro por plazo, tienda y texto. Muestra lo contado, no lo que queda: las salidas no se descuentan
-- **Existencias** (Panel de Coordinador > pestaña "Existencias", permiso "Existencias de las tiendas"): el inventario que cada tienda lleva en su Drive, leído por `google/inventario-tiendas.gs`. Busca un producto en todas las tiendas a la vez; filtra sin existencias, por acabarse (5 o menos) y tiendas por revisar (con error o sin leer en más de un día). Cada tienda dice de cuándo son sus datos. Es lo que dice la hoja: el sistema no descuenta salidas ni suma conteos. Instalación en `google/README.md`
+- **Existencias** (Panel de Coordinador > pestaña "Existencias", permiso "Existencias de las tiendas"): el inventario de la plataforma, por tienda e ID. Baja solo con cada mercado guardado (una guía repetida descuenta una vez; borrar el corte devuelve sus unidades) y no sube por nada más que la comparación con el Drive de cada tienda, a las 5 p. m. o con "Comparar ahora": anota los descuadres con su posible causa y deja la plataforma igual a Drive, que solo se lee. Tres vistas: Inventario (lista con orden, filtros y páginas), Comparación (descuadres por día) y Tiendas (cómo va cada lectura y de qué tienda se descuenta cada inventario del mercado). Mercado y Alistamiento avisa al subir o abrir un corte qué artículos están sin stock o no alcanzan, sin bloquear nada. Instalación en `google/README.md`
 
 ---
 
 ## Base de datos
 
-La BD tiene 33 tablas en Supabase PostgreSQL. **Todas tienen RLS activado y ninguna política**: con la anon key o el JWT de un usuario no se puede leer ni escribir ninguna tabla ni ejecutar ninguna función directamente. Toda lectura y escritura pasa por la API (`api/*.js`), que usa la service role y aplica perfiles y permisos. Las tablas principales tampoco conceden INSERT/UPDATE/DELETE/TRUNCATE a `anon` ni `authenticated`, y las funciones solo las ejecuta `service_role` (con `search_path` fijo). El estado aplicado en producción y la regla para cambios están en [`supabase/ESTADO_PRODUCCION.md`](supabase/ESTADO_PRODUCCION.md).
+La BD tiene 35 tablas en Supabase PostgreSQL. **Todas tienen RLS activado y ninguna política**: con la anon key o el JWT de un usuario no se puede leer ni escribir ninguna tabla ni ejecutar ninguna función directamente. Toda lectura y escritura pasa por la API (`api/*.js`), que usa la service role y aplica perfiles y permisos. Las tablas principales tampoco conceden INSERT/UPDATE/DELETE/TRUNCATE a `anon` ni `authenticated`, y las funciones solo las ejecuta `service_role` (con `search_path` fijo). El estado aplicado en producción y la regla para cambios están en [`supabase/ESTADO_PRODUCCION.md`](supabase/ESTADO_PRODUCCION.md).
 
 **Core (etiquetas e inventario)** — `supabase-schema.sql`:
 - `tiendas` — catálogo de tiendas
@@ -150,8 +150,10 @@ El guardado del almacén reemplaza el estado completo en una sola transacción c
 - `dispositivos` — equipos autorizados a enviar Conteos y Devoluciones (nombre y hash de su credencial). Sin acceso público: solo la API la lee
 
 **Existencias de las tiendas** — `supabase/inventario_tiendas.sql`:
-- `inventario_tiendas` — una fila por tienda: cuándo se leyó su hoja de Drive, el último intento y su error
-- `inventario_productos` — lo que decía la hoja en la última lectura buena. La función `inventario_reemplazar` cambia la lectura de una tienda en una sola transacción
+- `inventario_tiendas` — una fila por tienda: última comparación con su hoja de Drive, último intento y su error
+- `inventario_productos` — lo que decía la hoja en la última comparación. Lo que queda = esto menos las salidas de los mercados guardados después (`inventario_actual`)
+- `inventario_comparaciones`, `inventario_descuadres` — historial de comparaciones y sus diferencias. La función `inventario_comparar` las anota y actualiza la plataforma en una sola transacción
+- `mercado_inventarios.tienda_id` — de qué tienda se descuenta cada inventario del mercado
 
 **Mercado y Alistamiento** — `supabase/mercado.sql` (sin acceso público: solo la API, porque guarda nombres de clientes):
 - `mercado_cortes` — encabezado de cada corte (fecha, horario, archivo, responsables, personas, totales, BASE, validación)
@@ -286,8 +288,9 @@ ALLOWED_ORIGIN=https://tu-proyecto.vercel.app,https://tu-dominio-custom.com
 SHEETS_WEBHOOK_URL=
 SHEETS_WEBHOOK_SECRET=
 
-# Opcional (existencias de las tiendas desde Drive, ver google/README.md)
+# Opcionales (existencias de las tiendas y su comparación con Drive, ver google/README.md)
 INVENTARIO_SECRET=
+INVENTARIO_SCRIPT_URL=
 ```
 
 > `ALLOWED_ORIGIN` acepta una lista separada por comas (útil para permitir a la vez el dominio de producción y los dominios de preview de Vercel). No hay wildcard: si el origen de la petición no está en la lista, el navegador bloquea la respuesta cross-origin. En desarrollo local (`vercel dev`, mismo origen para frontend y API) no hace falta configurarla.

@@ -1,7 +1,7 @@
 /* ══ HOY (pestaña inicial del panel de coordinador) ══
  * Lo que necesita atención en este momento, sin abrir pestaña por pestaña:
  * recepciones, avance del corte, etiquetas pendientes, conteos sin copiar a
- * Google Sheets, cierre de bodega y vencimientos.
+ * Google Sheets, cierre de bodega, existencias y vencimientos.
  * GET /api/conteos?accion=hoy (permiso 'tab-hoy') trae solo los bloques cuya
  * pestaña puede ver el perfil; un bloque que falló llega como { error: true }.
  *
@@ -140,6 +140,19 @@ const HOY_BLOQUES = {
       estado: alerta ? 'Falta un cierre' : r.laboral && sinHoy.length ? 'Pendiente de hoy' : r.laboral ? 'Hecho' : 'Al día', lineas, accion };
   },
 
+  existencias(r) {
+    if (!r) return null;
+    const { agotados_total: n, agotados, descuadres, con_error: fallas, fecha } = r;
+    const partes = [];
+    if (n) partes.push(`${hoyNum(n)} sin stock por los mercados`);
+    if (descuadres) partes.push(hoyPlural(descuadres, 'descuadre', 'descuadres'));
+    if (fallas) partes.push(hoyPlural(fallas, 'tienda sin leer', 'tiendas sin leer'));
+    const lineas = agotados.map(a => hoyLinea(a.nombre || `ID ${a.codigo}`, a.tienda, a.existencia < 0 ? `Faltan ${hoyNum(-a.existencia)}` : 'Quedó en 0'));
+    if (n > agotados.length) lineas.push(`<span>y ${hoyNum(n - agotados.length)} más</span>`);
+    return { titulo: 'Existencias', tono: n ? 'alerta' : partes.length ? 'aviso' : 'ok', estado: partes.join(', ') || 'Cuadran con Drive', lineas,
+      nota: fecha ? `Última comparación: ${hoyDia(fecha)}` : '', accion: '<a href="#/panel/existencias">Ver existencias</a>' };
+  },
+
   vencimientos(conteos, d) {
     const lotes = agruparVencimientos(conteos, d.hoy);
     const yaVencidos = lotes.filter(l => l.dias < 0), vencidos = yaVencidos.length, pronto = lotes.filter(l => l.dias >= 0);
@@ -159,7 +172,7 @@ function renderHoy(d) {
   const bloques = Object.entries(HOY_BLOQUES).map(([k, armar]) => {
     if (d[k] === undefined) return null;          // el perfil no ve esa pestaña
     const b = d[k]?.error
-      ? { titulo: { recepciones: 'Recepciones', cortes: 'Avance del corte', etiquetas: 'Etiquetas por imprimir', sheets: 'Copia en Google Sheets', cierres: 'Cierre de bodega', vencimientos: 'Vencimientos' }[k],
+      ? { titulo: { recepciones: 'Recepciones', cortes: 'Avance del corte', etiquetas: 'Etiquetas por imprimir', sheets: 'Copia en Google Sheets', cierres: 'Cierre de bodega', existencias: 'Existencias', vencimientos: 'Vencimientos' }[k],
           tono: 'aviso', estado: 'No se pudo consultar', lineas: [], accion: '' }
       : armar(d[k], d);
     return b && { k, ...b };

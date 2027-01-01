@@ -1,5 +1,6 @@
 import { supabaseAdmin, selectAll } from './_supabase.js';
 import { sheetsHabilitado } from './_sheets.js';
+import { faltaSQLInventario } from './_inventario.js';
 
 /**
  * Lecturas de las pestañas "Vencimientos" y "Hoy" del panel de coordinador
@@ -72,6 +73,14 @@ async function cierres(hoy) {
     .order('fecha', { ascending: false }).order('id', { ascending: false }).limit(MAX_FILAS));
 }
 
+// Existencias: lo que se agotó con los mercados y la última comparación con
+// Drive. null si no se usa (sin el SQL o sin ninguna tienda leída).
+async function existencias() {
+  const { data, error } = await supabaseAdmin.rpc('inventario_resumen');
+  if (error) { if (faltaSQLInventario(error)) return null; throw error; }
+  return data?.tiendas ? data : null;
+}
+
 /**
  * Bloques de la pestaña "Hoy". Cada uno pide el permiso de la pestaña de donde
  * salen sus datos (sin él ni se consulta ni aparece) y falla por separado: un
@@ -86,6 +95,7 @@ export async function leerHoy(permisos, hoy, ahoraMs) {
     etiquetas: ['tab-impresion', () => etiquetas(limite)],
     sheets: ['tab-conteos', sheets],
     cierres: ['tab-cierres', () => cierres(hoy)],
+    existencias: ['tab-existencias', existencias],
     vencimientos: ['tab-conteos', async () => dato(await leerVencimientos(sumarDias(hoy, -VENC_ATRAS_DIAS), sumarDias(hoy, HOY_VENC_DIAS)))]
   };
   const bloques = await Promise.all(Object.entries(fuentes)

@@ -3,14 +3,18 @@
  *
  * Lee la hoja de inventario que cada tienda compartió por Drive y junta todo
  * en una sola hoja de tu propia cuenta ("Inventario de tiendas"), para revisar
- * si los datos sirven, y opcionalmente lo manda al panel del sistema.
+ * si los datos sirven, y opcionalmente lo manda al sistema, que lo compara con
+ * el inventario de la plataforma (pestaña "Existencias" del panel).
  *
  *  - Las hojas de las tiendas solo se leen: este script nunca escribe en ellas.
  *  - Si una tienda falla, sigue con las demás y conserva lo último que se leyó
  *    de ella, con su fecha.
  *  - Con URL_SISTEMA compara los ID con los productos del sistema. Si además se
- *    ejecutó "configurar", manda las existencias a la pestaña "Existencias" del
- *    panel. Sin eso, todo queda solo en tu hoja.
+ *    ejecutó "configurar", cada ejecución es una comparación: el sistema anota
+ *    los descuadres y la plataforma queda igual a la hoja de la tienda. Sin eso,
+ *    todo queda solo en tu hoja.
+ *  - "programar" deja la comparación automática de las 5 p. m.
+ *  - Publicado como aplicación web, atiende el botón "Comparar ahora" del panel.
  *
  * Uso (detalle en google/README.md):
  *   1. script.google.com → Nuevo proyecto → pegar este archivo completo.
@@ -35,12 +39,15 @@ const TIENDAS = [
 ];
 
 // Opcional: dirección del sistema (https://...) para comparar los ID y, si ya
-// ejecutaste "configurar", mandar las existencias al panel
+// ejecutaste "configurar", comparar las existencias con las de la plataforma
 const URL_SISTEMA = '';
 
 // Google corta cada ejecución a los 6 minutos: pasado este tiempo no se
 // empieza otra tienda y la siguiente ejecución sigue con las que faltaron.
 const LIMITE_MS = 4 * 60 * 1000;
+
+// Hora de la comparación automática, en Costa Rica (17 = 5 p. m.)
+const HORA_COMPARACION = 17;
 
 /* ── DETECCIÓN DE COLUMNAS ───────────────────────────── */
 
@@ -291,10 +298,45 @@ function configurar() {
   Logger.log('Clave para Vercel (INVENTARIO_SECRET): ' + clave);
 }
 
-// Manda una tienda al panel; si no se pudo leer, manda el error para que allá
-// se vea que los datos son viejos. Devuelve 'Sí', o por qué no se envió.
-function enviar_(t, res, base, clave) {
-  const datos = !res.ok ? { tienda: t.nombre, error: res.error } : {
+// Ejecutar UNA vez a mano: deja "actualizar" corriendo todos los días a las
+// 5 p. m. (Google puede adelantarse o atrasarse unos 15 minutos). Si ya había
+// otro activador de "actualizar", lo reemplaza.
+function programar() {
+  ScriptApp.getProjectTriggers().filter(a => a.getHandlerFunction() === 'actualizar').forEach(a => ScriptApp.deleteTrigger(a));
+  ScriptApp.newTrigger('actualizar').timeBased().everyDays(1).atHour(HORA_COMPARACION).nearMinute(0).inTimezone('America/Costa_Rica').create();
+  Logger.log('Listo: la comparación corre sola todos los días cerca de las ' + HORA_COMPARACION + ':00.');
+}
+
+// Botón "Comparar ahora" del panel (publicado como aplicación web). Solo
+// responde a quien trae la clave, y solo lee: la comparación la hace el sistema.
+//   { clave, accion: 'tiendas' }        → { ok, tiendas: [nombre] }
+//   { clave, accion: 'leer', tienda }   → { ok, lectura }
+function doPost(e) {
+  let salida;
+  try {
+    const pedido = JSON.parse(e.postData.contents);
+    const clave = PropertiesService.getScriptProperties().getProperty('CLAVE');
+    if (!clave || pedido.clave !== clave) throw new Error('La clave del script no coincide con INVENTARIO_SECRET de Vercel.');
+    const lista = revisarLista_(TIENDAS);
+    if (pedido.accion === 'tiendas') {
+      salida = { ok: true, tiendas: lista.map(t => t.nombre) };
+    } else if (pedido.accion === 'leer') {
+      const t = lista.find(x => x.clave === normal_(pedido.tienda));
+      if (!t) throw new Error('La tienda "' + pedido.tienda + '" no está en la lista TIENDAS del script.');
+      salida = { ok: true, lectura: lectura_(t, leerTienda_(t, PropertiesService.getScriptProperties().getProperty('RESULTADO_TIENDAS'), null)) };
+    } else {
+      throw new Error('Acción desconocida.');
+    }
+  } catch (err) {
+    salida = { ok: false, error: err.message };
+  }
+  return ContentService.createTextOutput(JSON.stringify(salida)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// Una tienda como la espera el sistema; si no se pudo leer, va el error para
+// que allá se vea que los datos son viejos.
+function lectura_(t, res) {
+  return !res.ok ? { tienda: t.nombre, error: res.error } : {
     tienda: t.nombre,
     filas: res.r.buenas.map(f => ({
       codigo: f.id, nombre: f.nombre, cantidad: f.cantidad, lote: f.lote, vencimiento: f.venceISO || f.vencimiento, ubicacion: f.ubicacion
@@ -302,6 +344,11 @@ function enviar_(t, res, base, clave) {
     filas_fuera: res.r.fuera,
     aviso: dudas_(res)
   };
+}
+
+// Manda una tienda al sistema para compararla. Devuelve 'Sí', o por qué no se envió.
+function enviar_(t, res, base, clave) {
+  const datos = lectura_(t, res);
   try {
     const r = UrlFetchApp.fetch(base + '/api/tiendas?accion=inventario', {
       method: 'post', contentType: 'application/json', headers: { 'X-Inventario-Clave': clave },

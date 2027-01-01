@@ -22,6 +22,7 @@ const GRUPOS_BITACORA = {
   dispositivos: ['dispositivo_'],
   usuarios:     ['usuario_', 'permisos_', 'inactividad_'],
   mercado:      ['mercado_'],
+  existencias:  ['inventario_'],
   almacen:      ['almacen_']
 };
 

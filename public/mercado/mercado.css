@@ -221,6 +221,18 @@ input:disabled, select:disabled { background-color: var(--neutral-50); color: va
 .mk-ul { padding-left: 20px; font-size: 14px; }
 .mk-aviso { padding: 10px 12px; border-radius: 8px; background: var(--warning-bg); color: var(--warning-text); font-size: 14px; font-weight: 500; }
 
+/* ── Existencias: lo que no alcanza para el corte abierto ── */
+#aviso-stock { margin-bottom: 12px; }
+.mk-stock { background: var(--ds-surface-container-lowest); border: 1px solid var(--danger-border); border-radius: var(--radius-lg); }
+.mk-stock summary { padding: 12px 16px; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--bad); }
+.mk-stock ul { list-style: none; max-height: 260px; overflow-y: auto; }
+.mk-stock li { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 16px; padding: 8px 16px; border-top: 1px solid var(--ds-outline-variant); font-size: 14px; overflow-wrap: anywhere; }
+.mk-stock strong { font-weight: 600; }
+.mk-stock small { display: block; font-size: 13px; color: var(--neutral-600); }
+.mk-stock-n { flex: none; font-variant-numeric: tabular-nums; color: var(--neutral-600); }
+#aviso-stock > p { padding: 4px 0; }
+.mk-falta { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: var(--radius-sm); background: var(--danger-bg); color: var(--bad); font-size: 12px; font-weight: 600; white-space: nowrap; }
+
 /* ── Tablas ── */
 .mk-tabla-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .mk-tabla { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 20px; }
@@ -372,7 +384,7 @@ input:disabled, select:disabled { background-color: var(--neutral-50); color: va
 @media print {
   @page { margin: 12mm; }
   body { background: #fff; font-size: 11pt; }
-  .mk-header, .mk-drop, .mk-no-print, .mk-acciones, .mk-seg, #validacion, .mk-aviso { display: none !important; }
+  .mk-header, .mk-drop, .mk-no-print, .mk-acciones, .mk-seg, #validacion, .mk-aviso, #aviso-stock, .mk-falta { display: none !important; }
   .mk-main { padding: 0; max-width: none; }
   .mk-card { box-shadow: none; border: none; padding: 0; }
   .mk-tabla-wrap { overflow: visible; }

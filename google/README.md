@@ -61,7 +61,7 @@ Después de editar el código en Apps Script: **Implementar → Gestionar implem
 
 - Las hojas de las tiendas **solo se leen**. Basta con poder verlas; no hay que instalar nada en ellas.
 - Una misma cuenta de Google debe poder ver todas las hojas (mejor una cuenta de la empresa).
-- Solo manda datos al sistema si se hace el paso "Mostrarlo en el panel" de más abajo.
+- Solo manda datos al sistema si se hace "Conectarlo con la plataforma", más abajo.
 
 ## Pasos
 1. Con la cuenta que ve las hojas, entrar a `script.google.com` → **Nuevo proyecto**.
@@ -92,17 +92,36 @@ Las demás se leen igual. La que falló conserva lo último que se leyó: su est
 - **La pestaña del enlace ya no existe**: copiar el enlace de nuevo con la pestaña correcta abierta.
 - **No se pudo abrir la hoja**: la cuenta no tiene acceso, o el archivo es un Excel. En ese caso, pedir a la tienda que lo guarde como hoja de cálculo de Google (una copia propia sirve para probar, pero no se actualiza).
 
-## Mostrarlo en el panel (cuando los números cuadren)
-Las existencias aparecen en Panel de coordinador → **Existencias**. Se hace una sola vez, con la versión del sistema que trae esa pestaña ya publicada:
+## Conectarlo con la plataforma (cuando los números cuadren)
+Con esto la pestaña **Existencias** (Panel de coordinador) pasa a tener el inventario de la plataforma:
+
+- Baja sola con cada mercado que se guarda en Mercado y Alistamiento. Si se borra el corte, las unidades vuelven.
+- Al subir un mercado avisa qué artículos están sin stock o no alcanzan.
+- A las 5 p. m., o con **Comparar ahora**, lee el Drive de cada tienda, anota los descuadres y deja la plataforma igual a Drive. **El Drive solo se lee, nunca se escribe.**
+
+Se hace una sola vez, con la versión del sistema que trae esto ya publicada:
 
 1. **Base de datos**: respaldo, ejecutar `supabase/remediacion/etapa1/06_VERIFICACION.sql`, después `supabase/inventario_tiendas.sql` completo y otra vez la verificación (todo debe decir OK).
 2. **Clave**: en Apps Script elegir la función **`configurar`** → **Ejecutar**. En el registro aparece `Clave para Vercel (INVENTARIO_SECRET): ...`.
-3. **Vercel**: Settings → Environment Variables → agregar `INVENTARIO_SECRET` con esa clave en Production, y después **Deployments → (último) → Redeploy**.
-4. **Script**: poner la dirección del sistema en `URL_SISTEMA` (por ejemplo `https://mi-sistema.vercel.app`), guardar y ejecutar **`actualizar`**. La columna **Enviado al panel** del Resumen debe decir "Sí".
+3. **Dirección del sistema**: ponerla en `URL_SISTEMA` (por ejemplo `https://mi-sistema.vercel.app`) y guardar.
+4. **Publicar el script**, para el botón "Comparar ahora": **Implementar → Nueva implementación → Aplicación web** · **Ejecutar como: Yo** · **Quién tiene acceso: Cualquier usuario** → **Implementar**, y copiar la URL que termina en `/exec`. Sin la clave del paso 2 el script rechaza cualquier petición.
+5. **Vercel**: Settings → Environment Variables → agregar en Production, y después **Deployments → (último) → Redeploy**:
+
+   | Nombre | Valor |
+   |---|---|
+   | `INVENTARIO_SECRET` | la clave del paso 2 |
+   | `INVENTARIO_SCRIPT_URL` | la URL del paso 4 |
+6. **Primera carga**: ejecutar **`actualizar`**. La columna **Enviado al panel** del Resumen debe decir "Sí". Como todavía no había inventario en la plataforma, esta vez no hay descuadres.
+7. **Las 5 p. m.**: elegir la función **`programar`** → **Ejecutar**. Desde ahí la comparación corre sola todos los días (Google puede adelantarse o atrasarse unos 15 minutos). Para detenerla, borrar el activador en **Activadores** (icono de reloj).
+8. **Enlaces**: en Existencias → **Tiendas**, revisar de qué tienda se descuenta cada inventario del mercado. Los que tienen el mismo ID de Effi o el mismo nombre se enlazan solos; los demás se escogen ahí.
+
+Cada ejecución de `actualizar` es una comparación: no hay que ponerle un activador por horas.
 
 La clave es secreta: quien la tenga puede cambiar las existencias. El nombre de cada tienda en `TIENDAS` debe ser igual al del sistema (no importan mayúsculas ni tildes); si no, esa tienda no se envía y el Resumen lo dice.
 
-Para quitar una tienda del panel hay que sacarla de `TIENDAS` y borrar su fila en el SQL Editor: `DELETE FROM inventario_tiendas WHERE tienda_id = <id>;` (sus productos se borran con ella).
+**Si se cambia la lista `TIENDAS` o el código**, hay que publicar de nuevo para que "Comparar ahora" lo tome: **Implementar → Gestionar implementaciones → editar (lápiz) → Versión: Nueva versión → Implementar**. La URL no cambia.
 
-## Actualizar solo cada hora (cuando los números cuadren)
-En el proyecto de Apps Script: **Activadores** (icono de reloj) → **Añadir activador** → función `actualizar`, fuente **Según tiempo**, **Temporizador por horas**, **Cada hora** → **Guardar**. Para detenerlo, borrar el activador. Si son muchas tiendas y una ejecución no alcanza, la siguiente empieza por las que faltaron.
+Para quitar una tienda hay que sacarla de `TIENDAS` y borrar su fila en el SQL Editor: `DELETE FROM inventario_tiendas WHERE tienda_id = <id>;` (sus productos se borran con ella; el historial de comparaciones queda).
+
+## Qué significa un descuadre
+Es la diferencia entre lo que la plataforma esperaba y lo que dice Drive. El más común es **"En Drive no han descontado lo que salió"**: si se compara antes de que la tienda haga sus descargues, la plataforma vuelve a quedar con las unidades que ya salieron. Por eso conviene comparar cuando ya terminaron.

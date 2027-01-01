@@ -3635,6 +3635,8 @@ const BITACORA_ACCIONES = {
   mercado_inventario:      ['Mercado', 'edit'],
   mercado_config:          ['Mercado', 'edit'],
   mercado_ubicaciones:     ['Mercado', 'edit'],
+  inventario_comparar:     ['Existencias', 'ok'],
+  inventario_enlazar:      ['Existencias', 'edit'],
   almacen_guardar:         ['Almacén', 'edit']
 };
 let bitacoraAbierta = false;

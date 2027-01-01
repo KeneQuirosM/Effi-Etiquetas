@@ -5,6 +5,7 @@ import { registrar } from './_bitacora.js';
 import { rateLimit } from './_rateLimit.js';
 import { exigirDispositivo } from './_dispositivo.js';
 import { leerPersonas, normalizarNombre } from './_personas.js';
+import { revisarExistencias, faltaSQLInventario } from './_inventario.js';
 
 /**
  * Mercado y Alistamiento (public/mercado/). El Excel del corte se procesa
@@ -27,6 +28,8 @@ import { leerPersonas, normalizarNombre } from './_personas.js';
  *   GET    ?accion=alistado&id=N       solo el avance (para refrescar)
  *   POST   ?accion=alistar             { id, linea, alistado, quien }    (público)
  *   POST   ?accion=guias_repetidas     { guias: [texto] } → las que ya salieron en otro corte
+ *   POST   ?accion=existencias         { guias: [{ inventario, guia, id, cantidad }] } → artículos
+ *                                       que no alcanzan en el inventario de la plataforma
  *   POST   ?accion=corte               guarda un corte nuevo, con quien  (público)
  *   POST   ?accion=asignar             { id, personas, asignaciones, quien, ...} (público)
  *   POST   ?accion=inventario          { nombre, alias, persona }        (gestión)
@@ -257,6 +260,20 @@ export default async function handler(req, res) {
     }
 
     // ════ GUÍAS QUE YA SALIERON EN OTRO CORTE (al subir un Excel) ════
+    // Sin el SQL de existencias no hay nada que avisar: el mercado sigue igual
+    if (req.method === 'POST' && accion === 'existencias') {
+      if (!(await accesoPublico(req, res, 120, 'existencias'))) return;
+      const lista = Array.isArray(req.body?.guias) ? req.body.guias : [];
+      if (!lista.length || lista.length > MAX_LINEAS * 5) return res.status(400).json({ error: 'Lista de guías no válida' });
+      const guias = lista.map(g => ({ inventario: txt(g?.inventario, 200), guia: txt(g?.guia, 60), id: txt(g?.id, 60), cantidad: num(g?.cantidad) }));
+      try {
+        return res.status(200).json(await revisarExistencias(guias));
+      } catch (error) {
+        if (faltaSQLInventario(error)) return res.status(200).json({ activo: false });
+        return errorBD(res, error, 'No se pudieron revisar las existencias');
+      }
+    }
+
     if (req.method === 'POST' && accion === 'guias_repetidas') {
       if (!(await accesoPublico(req, res, 60, 'repetidas'))) return;
       const guias = [...new Set((Array.isArray(req.body?.guias) ? req.body.guias : []).map(g => txt(g, 60)).filter(Boolean))];

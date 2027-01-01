@@ -99,24 +99,27 @@ SELECT 'regresion_etiquetas_cola_cerrada',
             ELSE 'RLS sin políticas; anon/authenticated sin privilegios' END
 
 UNION ALL
--- Regresión: Existencias (supabase/inventario_tiendas.sql): las dos tablas con
--- RLS, sin políticas ni privilegios públicos, y la función solo para
--- service_role. Mientras no se haya ejecutado ese archivo cuenta como OK.
+-- Regresión: Existencias (supabase/inventario_tiendas.sql): todas las tablas
+-- inventario_* con RLS, sin políticas ni privilegios públicos, y las funciones
+-- solo para service_role. Sin ejecutar ese archivo no existen y cuenta como OK.
 SELECT 'regresion_inventario_tiendas_cerrado',
        CASE WHEN to_regclass('public.inventario_productos') IS NULL THEN 'OK'
             WHEN (SELECT bool_and(c.relrowsecurity
                                   AND NOT has_table_privilege('anon', c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE')
                                   AND NOT has_table_privilege('authenticated', c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE'))
-                         AND count(*) = 2
-                  FROM pg_class c WHERE c.oid IN (to_regclass('public.inventario_tiendas'), to_regclass('public.inventario_productos')))
-             AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename IN ('inventario_tiendas', 'inventario_productos'))
-             AND NOT has_function_privilege('anon', to_regprocedure('public.inventario_reemplazar(int,jsonb,int,text)'), 'EXECUTE')
-             AND NOT has_function_privilege('authenticated', to_regprocedure('public.inventario_reemplazar(int,jsonb,int,text)'), 'EXECUTE')
-             AND has_function_privilege('service_role', to_regprocedure('public.inventario_reemplazar(int,jsonb,int,text)'), 'EXECUTE')
+                         AND count(*) = 4
+                  FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND c.relname LIKE 'inventario\_%')
+             AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename LIKE 'inventario\_%')
+             AND (SELECT bool_and(NOT has_function_privilege('anon', p.oid, 'EXECUTE')
+                                  AND NOT has_function_privilege('authenticated', p.oid, 'EXECUTE')
+                                  AND has_function_privilege('service_role', p.oid, 'EXECUTE')
+                                  AND EXISTS (SELECT 1 FROM unnest(p.proconfig) c WHERE c LIKE 'search_path=%'))
+                         AND count(*) = 7
+                  FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname LIKE 'inventario\_%')
             THEN 'OK' ELSE 'FALLA' END,
        CASE WHEN to_regclass('public.inventario_productos') IS NULL
             THEN 'todavía no creado (ejecuta supabase/inventario_tiendas.sql)'
-            ELSE 'RLS sin políticas; solo service_role' END
+            ELSE '4 tablas con RLS sin políticas; 7 funciones solo para service_role' END
 
 UNION ALL
 -- S2: 0 políticas en las 12 tablas de StockForge (NH-11)

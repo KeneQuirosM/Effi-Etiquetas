@@ -353,9 +353,10 @@ function irA(tab) {
 
 function render() {
   renderCorteBar();
+  renderStock();
   if (S.tab === 'corte') renderCorte();
   if (S.tab === 'asignacion') renderAsignacion();
-  if (S.tab === 'persona') renderPersona();
+  if (S.tab === 'persona') { renderPersona(); renderStock(); }   // la persona puede haber cambiado
 }
 
 /* ── CORTE ACTUAL ───────────────────────────────────────── */
@@ -416,6 +417,7 @@ async function abrirCorte(id, tab, turno) {
     // El primer sondeo de la pestaña Por persona debe ver el corte validado.
     solicitudCorte = null;
     if (tab) irA(tab); else render();
+    revisarStock(S.corte);
   } catch (err) {
     if (!actual()) return;
     sincronizarCorte();
@@ -506,6 +508,7 @@ async function procesarArchivoCorte(file) {
     const t = resultado.totales;
     notify(`Corte procesado: ${fmt(t.filasExcel)} filas, ${fmt(t.unidadesExcel)} unidades`, 'success');
     revisarGuiasRepetidas(S.corte);
+    revisarStock(S.corte, true);
   } catch (err) {
     if (vigente()) notify(err.message || 'No se pudo leer el archivo', 'error', 8000);
   }
@@ -525,6 +528,87 @@ async function revisarGuiasRepetidas(corte) {
     }
     render();
   } catch { /* si falla la revisión, el corte se puede usar igual */ }
+}
+
+/* ── EXISTENCIAS ────────────────────────────────────────── */
+// "007" y "7" son el mismo artículo (igual que inventario_clave del SQL)
+const claveStock = (inventario, id) => `${inventario}\u0001${String(id).trim().toUpperCase().replace(/^0+(?=\d+$)/, '')}`;
+
+// Lo que pide este corte contra el inventario de la plataforma (api/_inventario.js).
+// Nunca bloquea: si no se usan las existencias o falla la consulta, el corte sigue igual.
+async function revisarStock(corte, avisar) {
+  const guias = corte.resultado.alistamiento.filter(a => a.idArticulo)
+    .map(a => ({ inventario: a.inventario, guia: a.guia, id: a.idArticulo, cantidad: a.cantidad }));
+  if (!guias.length) return;
+  const seq = corte.stockSeq = (corte.stockSeq || 0) + 1;
+  let stock;
+  try {
+    const d = await api('POST', '/api/mercado?accion=existencias', { guias });
+    const articulos = new Map((d.articulos || []).map(a => [claveStock(a[0], a[1]), a]));
+    const faltan = new Map();        // claveStock(inventario, id) → lo que se muestra
+    if (d.activo) {
+      corte.resultado.lineas.forEach(l => {
+        const a = l.idArticulo && articulos.get(claveStock(M.propio(d.tiendas, l.inventario), l.idArticulo));
+        const k = claveStock(l.inventario, l.idArticulo);
+        if (a && !faltan.has(k)) faltan.set(k, { id: l.idArticulo, desc: l.descripcion, inventario: l.inventario, pide: a[4], hay: a[5], enHoja: a[6] });
+      });
+    }
+    stock = { activo: !!d.activo, faltan, sinDatos: d.sin_datos || [] };
+  } catch {
+    stock = { activo: true, fallo: true, faltan: new Map(), sinDatos: [] };
+  }
+  if (corte.stockSeq !== seq) return;
+  corte.stock = stock;
+  if (S.corte !== corte) return;
+  const lista = [...stock.faltan.values()];
+  if (avisar && lista.length) {
+    notify(lista.length === 1 ? textoStock(lista[0]).join('. ') : `${fmt(lista.length)} artículos de este mercado no alcanzan. Arriba está la lista.`, 'warn', 9000);
+  }
+  render();
+}
+
+// [qué pasa, las cifras]. En un corte guardado (pide 0) quedó por debajo de cero.
+function textoStock(f) {
+  const que = `ID ${f.id} ${f.desc}`;
+  if (!f.enHoja) return [`${que} no está en el inventario de la tienda`, f.pide > 0 ? `Pide ${fmt(f.pide)}` : `Salieron ${fmt(-f.hay)}`];
+  if (!f.pide) return [`${que} se encuentra sin stock`, `Faltan ${fmt(-f.hay)}`];
+  if (f.hay <= 0) return [`${que} se encuentra sin stock`, `Pide ${fmt(f.pide)}, hay 0`];
+  return [`${que} no alcanza`, `Pide ${fmt(f.pide)}, hay ${fmt(f.hay)}`];
+}
+const faltaDe = l => S.corte.stock?.faltan.get(claveStock(l.inventario, l.idArticulo));
+const marcaStock = l => {
+  const f = faltaDe(l);
+  return f ? `<span class="mk-falta">${!f.enHoja ? 'No está en el inventario' : f.hay <= 0 ? 'Sin stock' : `Hay ${fmt(f.hay)}`}</span>` : '';
+};
+
+function renderStock() {
+  const cont = $('aviso-stock'), st = S.corte?.stock;
+  const visible = !!st?.activo && ['corte', 'asignacion', 'persona'].includes(S.tab);
+  cont.hidden = !visible;
+  if (!visible) { cont.replaceChildren(); return; }
+  // En "Por persona" solo lo que le toca a la persona elegida
+  const mias = S.tab === 'persona' && S.personaSel !== null
+    ? new Set(lineasDePersona(String(S.personaSel)).map(l => claveStock(l.inventario, l.idArticulo))) : null;
+  const lista = [...st.faltan].filter(([k]) => !mias || mias.has(k)).map(([, f]) => f)
+    .sort((a, b) => a.hay - b.hay || a.desc.localeCompare(b.desc, 'es'));
+  const partes = [];
+  if (lista.length) {
+    partes.push(`<details class="mk-stock"${S.stockCerrado ? '' : ' open'}>
+      <summary>${lista.length === 1 ? '1 artículo sin existencias suficientes' : `${fmt(lista.length)} artículos sin existencias suficientes`}</summary>
+      <ul>${lista.slice(0, 300).map(f => {
+        const [que, cifras] = textoStock(f);
+        return `<li><span><strong>${esc(que)}</strong><small>${esc(aliasDe(f.inventario) || f.inventario)}</small></span><span class="mk-stock-n">${esc(cifras)}</span></li>`;
+      }).join('')}</ul></details>`);
+  } else if (S.tab === 'corte' && !st.fallo && !S.corte.id && !st.sinDatos.length) {
+    partes.push('<p class="mk-ok-line">Hay existencias para todo este mercado.</p>');
+  }
+  if (S.tab === 'corte' && st.fallo) partes.push('<p class="mk-muted mk-small">No se pudieron revisar las existencias. El corte se puede usar igual.</p>');
+  if (S.tab === 'corte' && st.sinDatos.length) {
+    partes.push(`<p class="mk-muted mk-small">Sin revisar, porque su tienda no tiene inventario en la plataforma: ${esc(st.sinDatos.map(n => aliasDe(n) || n).join(', '))}.</p>`);
+  }
+  cont.hidden = !partes.length;
+  cont.innerHTML = partes.join('');
+  cont.querySelector('details')?.addEventListener('toggle', e => { S.stockCerrado = !e.target.open; });
 }
 
 function calcular(filas) {
@@ -705,7 +789,7 @@ function renderTablaMercado() {
       iAnt = l.inventario;
     }
     const p = S.corte.asignaciones[l.inventario];
-    html += `<tr${l.aviso ? ' class="aviso"' : ''}><td>${esc(l.descripcion)}</td><td class="mono">${esc(l.idArticulo)}</td>
+    html += `<tr${l.aviso ? ' class="aviso"' : ''}><td>${esc(l.descripcion)}${marcaStock(l)}</td><td class="mono">${esc(l.idArticulo)}</td>
       <td class="mono">${l.ubicacion ? esc(l.ubicacion) : (l.aviso ? '<span class="mk-bad-txt">No encontrada</span>' : '')}</td>
       <td class="num"><strong>${fmt(l.cantidad)}</strong></td><td class="hide-sm">${p ? esc(nombrePersona(p)) : '<span class="mk-warn-txt">Sin asignar</span>'}</td></tr>`;
   });
@@ -1145,6 +1229,7 @@ async function guardarCorte() {
       S.filasExcel = null;
       history.replaceState(null, '', `${location.pathname}?corte=${c.id}`);
       notify(`Corte guardado (#${c.id})`, 'success');
+      revisarStock(c);      // ya se descontó: queda lo que salió de más
     } else {
       const d = await api('POST', '/api/mercado?accion=asignar', { id: c.id, ...comunes });
       c.asignaciones = d.asignaciones;
@@ -1168,6 +1253,7 @@ $('per-selector').addEventListener('click', e => {
   S.personaSel = b.dataset.sel;
   guardarPrefs({ persona: S.personaSel });
   renderPersona();
+  renderStock();
 });
 document.querySelectorAll('[data-orden]').forEach(b => b.addEventListener('click', () => {
   S.orden = b.dataset.orden;
@@ -1261,7 +1347,7 @@ function renderPersona() {
         <input type="checkbox" data-linea="${l.i}"${al ? ' checked' : ''}${c.id ? '' : ' disabled'} aria-label="Alistado: ${esc(l.descripcion)}">
         <span class="mk-item-ubic mono">${l.ubicacion ? esc(l.ubicacion) : (l.aviso ? '<span class="mk-bad-txt">?</span>' : '<span class="mk-muted">-</span>')}</span>
         <span class="mk-item-cuerpo">
-          <span class="mk-item-desc">${esc(l.descripcion)}</span>
+          <span class="mk-item-desc">${esc(l.descripcion)}${marcaStock(l)}</span>
           <span class="mk-item-meta"><span class="mono">ID ${esc(l.idArticulo)}</span> · ${esc(aliasDe(l.inventario) || l.inventario)}${S.orden === 'ubicacion' ? ' · ' + esc(transpTxt(l.transportadora)) : ''}${al?.por ? ` · <span class="mk-por">alistó ${esc(al.por)}</span>` : ''}</span>
         </span>
         <span class="mk-item-cant">${fmt(l.cantidad)}</span>

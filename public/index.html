@@ -18,7 +18,7 @@
 <link rel="stylesheet" href="/shared/ds.css">
 <link rel="stylesheet" href="/index.css?v=20261225">
 <link rel="stylesheet" href="/panel-salidas.css?v=20261225">
-<link rel="stylesheet" href="/panel-seguimiento.css?v=20270101">
+<link rel="stylesheet" href="/panel-seguimiento.css?v=20270102">
 <link rel="stylesheet" href="/app/shell.css?v=20261231b">
 <link rel="stylesheet" href="/navidad.css">
 <link rel="stylesheet" href="/halloween.css">
@@ -1110,6 +1110,7 @@
             <option value="config">Configuración</option>
             <option value="dispositivos">Dispositivos</option>
             <option value="mercado">Mercado</option>
+            <option value="existencias">Existencias</option>
             <option value="almacen">Almacén (StockForge)</option>
             <option value="usuarios">Usuarios y permisos</option>
           </select>
@@ -1370,22 +1371,28 @@
     <!-- TAB: Existencias leídas del Drive de cada tienda (lógica en panel-existencias.js) -->
     <div id="tab-existencias" class="tab-content">
       <div class="hoy-cab">
-        <p class="section-label">Existencias según la hoja de cada tienda</p>
-        <button type="button" class="btn-action btn-ghost" onclick="cargarExistencias()">Actualizar</button>
+        <p id="ex-ultima"></p>
+        <button type="button" class="btn-action btn-primary" id="ex-comparar" disabled onclick="compararAhora()">Comparar ahora</button>
       </div>
-      <div class="vc-tramos" id="ex-metricas" role="group" aria-label="Filtrar existencias"></div>
-      <div class="devol-filtros vc-filtros">
-        <div class="form-group">
-          <label for="ex-tienda">Tienda</label>
-          <select id="ex-tienda" onchange="renderExistencias()"><option value="">Todas</option></select>
-        </div>
-        <div class="form-group">
-          <label for="ex-buscar">Buscar</label>
-          <input type="search" id="ex-buscar" placeholder="ID, producto, lote o ubicación" autocomplete="off" oninput="buscarExistencias()">
-        </div>
+      <p class="ex-progreso" id="ex-progreso" role="status"></p>
+      <div class="ui-segmentado" id="ex-vistas" role="group" aria-label="Vista de existencias">
+        <button type="button" data-vista-ex="inventario" aria-pressed="true" onclick="exCambiarVista('inventario')">Inventario</button>
+        <button type="button" data-vista-ex="comparacion" aria-pressed="false" onclick="exCambiarVista('comparacion')">Comparación <span class="ex-cuenta" hidden></span></button>
+        <button type="button" data-vista-ex="tiendas" aria-pressed="false" onclick="exCambiarVista('tiendas')">Tiendas <span class="ex-cuenta" hidden></span></button>
       </div>
-      <div id="ex-lista"></div>
-      <p class="vc-nota">Es lo que dice la hoja que lleva cada tienda en su Drive: el sistema no descuenta las salidas ni suma los conteos.</p>
+      <div data-panel-ex="inventario">
+        <div class="vc-tramos" id="ex-metricas" role="group" aria-label="Filtrar existencias"></div>
+        <div class="ex-filtros">
+          <input type="search" class="ui-input" id="ex-buscar" aria-label="Buscar en el inventario" placeholder="Buscar ID, producto, lote o ubicación" autocomplete="off" oninput="buscarExistencias()">
+          <select class="ui-select" id="ex-tienda" aria-label="Tienda" onchange="exFiltrosCambiaron()"><option value="">Todas las tiendas</option></select>
+          <label class="ex-mostrar">Mostrar
+            <select class="ui-select" id="ex-por-pagina" onchange="exFiltrosCambiaron()"><option>25</option><option>50</option><option>100</option></select>
+          </label>
+        </div>
+        <div class="ex-caja" id="ex-lista"></div>
+      </div>
+      <div data-panel-ex="comparacion" id="ex-comparacion" hidden></div>
+      <div data-panel-ex="tiendas" id="ex-tiendas" hidden></div>
     </div>
 
     <!-- TAB: Conteos registrados desde conteos.html (pantalla móvil pública) -->
@@ -1544,8 +1551,8 @@
 <script src="/panel-salidas.js?v=20261209"></script>
 <script src="/cola-etiquetas.js"></script>
 <script src="/panel-vencimientos.js?v=20261231"></script>
-<script src="/panel-hoy.js?v=20261226"></script>
-<script src="/panel-existencias.js?v=20270101"></script>
+<script src="/panel-hoy.js?v=20270102"></script>
+<script src="/panel-existencias.js?v=20270102"></script>
 <script src="/decoracion.js"></script>
 <script type="module" src="/app/shell.js"></script>
 </body>

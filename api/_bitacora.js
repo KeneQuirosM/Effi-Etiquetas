@@ -21,6 +21,7 @@ export const ACCIONES = [
   'permisos_cambiar', 'inactividad_cambiar',
   'mercado_corte_crear', 'mercado_corte_asignar', 'mercado_corte_borrar',
   'mercado_inventario', 'mercado_config', 'mercado_ubicaciones',
+  'inventario_comparar', 'inventario_enlazar',
   'almacen_guardar'
 ];
 

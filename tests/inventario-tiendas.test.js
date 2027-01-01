@@ -71,7 +71,7 @@ const simple = (...filas) => hoja([['ID', 'Producto', 'Stock'], ...filas.map(([i
 // hojas: { a: [Hoja], b: [Hoja] }; tiendas: lo que iría en TIENDAS
 function preparar(hojas, tiendas, { url = '', sistema = [], recibir = () => [200, { ok: true }] } = {}) {
   const libros = new Map(Object.entries(hojas).map(([k, h]) => [idDe(k), new Libro(idDe(k), h)]));
-  const props = new Map(), registro = [], pedidos = [], abiertas = [], enviados = [];
+  const props = new Map(), registro = [], pedidos = [], abiertas = [], enviados = [], activadores = ['actualizar', 'otra'], horario = [];
   const reloj = { ahora: Date.parse('2027-01-04T15:00:00Z'), porHoja: 0 };
   class Fecha extends Date {
     constructor(...a) { super(...(a.length ? a : [reloj.ahora])); }
@@ -88,6 +88,16 @@ function preparar(hojas, tiendas, { url = '', sistema = [], recibir = () => [200
       create: () => { const l = new Libro('resultado', [new Hoja('Hoja 1')]); libros.set(l.id, l); return l; }
     },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props.get(k) ?? null, setProperty: (k, v) => props.set(k, v) }) },
+    ScriptApp: {
+      getProjectTriggers: () => activadores.map(f => ({ getHandlerFunction: () => f })),
+      deleteTrigger: a => activadores.splice(activadores.indexOf(a.getHandlerFunction()), 1),
+      newTrigger: f => {
+        const pasos = [];
+        const t = new Proxy({}, { get: (_, m) => (...a) => { if (m === 'create') { activadores.push(f); horario.push(pasos); } else pasos.push([m, ...a]); return t; } });
+        return t;
+      }
+    },
+    ContentService: { MimeType: { JSON: 'json' }, createTextOutput: t => ({ setMimeType: () => JSON.parse(t) }) },
     LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
     Utilities: {
       formatDate: (d, _, f) => f === 'dd/MM/yyyy' ? d.toISOString().slice(0, 10).split('-').reverse().join('/')
@@ -114,6 +124,8 @@ function preparar(hojas, tiendas, { url = '', sistema = [], recibir = () => [200
   return {
     actualizar: () => { abiertas.length = 0; registro.length = 0; enviados.length = 0; vm.runInContext('actualizar()', ctx); },
     configurar: () => vm.runInContext('configurar()', ctx),
+    programar: () => { vm.runInContext('programar()', ctx); return { activadores, horario }; },
+    pedir: cuerpo => { ctx.evento = { postData: { contents: JSON.stringify(cuerpo) } }; return vm.runInContext('doPost(evento)', ctx); },
     filas: n => tabla(n).slice(1).map(f => [...f]),
     dato: (tienda, titulo) => tabla('Resumen').find(f => f[0] === tienda)?.[tabla('Resumen')[0].indexOf(titulo)],
     lista, libros, registro, pedidos, abiertas, enviados, reloj
@@ -260,6 +272,30 @@ test('manda las existencias al panel solo después de configurar, y también los
   assert.equal(p.dato('Rota', 'Enviado al panel'), 'Sí, el error');
   assert.match(p.dato('Otra', 'Enviado al panel'), /^No: No hay una tienda/);
   assert.match(p.registro.join('\n'), /Otra: .*NO SE ENVIÓ AL PANEL. No hay una tienda/);
+});
+
+test('Comparar ahora: solo responde con la clave, y lee sin guardar nada', () => {
+  const p = preparar({ a: [simple(['007', 'Crema', 4])] }, [{ tienda: 'Uno', enlace: enlace('a') }, { tienda: 'Rota', enlace: enlace('z') }]);
+  assert.match(p.pedir({ accion: 'tiendas' }).error, /clave/);      // sin "configurar" tampoco entra una clave vacía
+  p.configurar();
+  const clave = p.registro.at(-1).slice(-64);
+  assert.equal(p.pedir({ clave: 'otra', accion: 'tiendas' }).ok, false);
+  assert.deepEqual(p.pedir({ clave, accion: 'tiendas' }), { ok: true, tiendas: ['Uno', 'Rota'] });
+  const { lectura } = p.pedir({ clave, accion: 'leer', tienda: 'UNO' });
+  assert.deepEqual([lectura.tienda, lectura.filas[0].codigo, lectura.filas[0].cantidad, lectura.filas_fuera], ['Uno', '007', 4, 0]);
+  assert.match(p.pedir({ clave, accion: 'leer', tienda: 'Rota' }).lectura.error, /no tiene acceso/);
+  assert.match(p.pedir({ clave, accion: 'leer', tienda: 'Nadie' }).error, /no está en la lista/);
+  assert.equal(p.pedir({ clave, accion: 'borrar' }).ok, false);
+  assert.equal(p.libros.has('resultado'), false);
+  assert.equal(p.enviados.length, 0);
+});
+
+test('programar: deja un solo activador de "actualizar", a las 5 p. m. de Costa Rica', () => {
+  const p = preparar({}, []);
+  p.programar();
+  const { activadores, horario } = p.programar();
+  assert.deepEqual(activadores, ['otra', 'actualizar']);
+  assert.deepEqual(horario.at(-1).slice(1), [['everyDays', 1], ['atHour', 17], ['nearMinute', 0], ['inTimezone', 'America/Costa_Rica']]);
 });
 
 test('explica los errores de la lista', () => {
